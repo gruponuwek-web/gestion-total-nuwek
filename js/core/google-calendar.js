@@ -467,7 +467,9 @@ function agSetCalView(v){ agCalView=v; try{ localStorage.setItem('nuwekAgView2',
 
 /* actividades del portal de la persona: pendientes con fecha (responsable o en el equipo, como en la lista de Agenda) */
 function gcalPortalItems(pid){
-  return personSubtasks(pid,true).concat(participationSubs(pid)).filter(it=>it.s.date&&!it.s.done&&!it.s.isSeries&&store.project(it.t.projectId));
+  /* [AGENDA · CALENDARIO POR CLIENTE 2026-11-27] si es el calendario de un cliente: lo de esa empresa, de cualquier integrante */
+  const L=(typeof agIsCli==='function'&&agIsCli(pid))?clientSubtasks(pid.slice(AG_CLI.length),true):personSubtasks(pid,true).concat(participationSubs(pid));
+  return L.filter(it=>it.s.date&&!it.s.done&&!it.s.isSeries&&store.project(it.t.projectId));
 }
 function gcalPortalEv(it){
   const f=kbFrente(it.t), p=store.project(it.t.projectId), c=p&&store.client(p.clientId);
@@ -487,7 +489,7 @@ function gcalDayList(iso,portal,goog){
   return L.sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:0);
 }
 function gcalAgenda(pid,days){
-  const self=pid===session, per=store.person(pid)||{name:'—'};
+  const self=pid===session, per=(typeof agIsCli==='function'&&agIsCli(pid)?store.client(pid.slice(AG_CLI.length)):store.person(pid))||{name:'—'};
   const on=self&&gcalConnected(); if(on) gcalLoad(false);
   if(on&&gcalCanWrite()&&!(gcal.push&&gcal.push.running)&&Date.now()-(gcal.autoAt||0)>10*60000){ gcal.autoAt=Date.now(); setTimeout(()=>{ gcalPushMine().then(()=>gcalLoad(true,true)); },0); }
   const auth=gcal.cal?'?authuser='+encodeURIComponent(gcal.cal):'';

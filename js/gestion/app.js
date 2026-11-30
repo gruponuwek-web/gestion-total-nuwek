@@ -345,6 +345,16 @@ let kbScope='mes', kbAnchor=todayISO(), kbGroup='frente', kbPerson='', kbClient=
 let gestSub='asig', gestScope='mes', gestAnchor=todayISO(), gestProject='', gestPerson='', gestClients=[], gestProjects=[], gestPeople=[], gestFilterId=null;
 let svcOpen={}, teamOpen={};
 let agPerson='u_car', agStart=mondayOf(todayISO()), agSel=null, agListDrag=null;   // la semana empieza en lunes (antes «hoy» y al recargar salía mié–dom)
+/* [AGENDA · CALENDARIO POR CLIENTE 2026-11-27] agClient: empresa elegida en «Cliente» ('' = se ve por persona, como siempre).
+   Con un cliente elegido, la lista y el calendario muestran solo las subtareas de los proyectos de esa empresa, de cualquier integrante. */
+let agClient='';
+/* [AGENDA · VOLVER AL CALENDARIO 2026-11-27] al saltar desde la Agenda a la página de un cliente o a un proyecto (ruta del detalle
+   de la tarea) se recuerda qué calendario veías (cliente o persona y semana) para ofrecer «↩ Volver al calendario de …». */
+let agReturn=null;
+function agRemember(){ agReturn=view==='op_agenda'?{client:agClient,person:agPerson,start:agStart}:null; }
+function agReturnGo(){ const r=agReturn; if(!r) return; agReturn=null; agClient=r.client&&store.client(r.client)?r.client:''; agPerson=r.person||currentUser; agStart=r.start||mondayOf(todayISO()); agBack=null; view='op_agenda'; modalTask=null; opSelTask=null; render(); }
+function agReturnBtn(){ if(!agReturn) return ''; const n=agReturn.client?(store.client(agReturn.client)||{}).name:store.person(agReturn.person).name;
+  return `<button class="btn ghost sm" style="margin-left:12px" onclick="agReturnGo()" title="Regresa a la Agenda con el mismo calendario y la misma semana">↩ Volver al calendario de ${esc(n||'')}</button>`; }
 const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 /* ===== Secciones tipo acordeón (Vencidas, Hoy, …) — se recuerda cuáles dejaste cerradas ===== */
 function accClosed(){ try{ return JSON.parse(localStorage.getItem('accClosed')||'{}'); }catch(_){ return {}; } }
@@ -725,7 +735,7 @@ function pinSubmit(){
 const SESSION_TTL_MS=12*60*60*1000;
 function saveSession(){ try{ if(session) localStorage.setItem('nuwekSession',JSON.stringify({uid:session,exp:Date.now()+SESSION_TTL_MS})); }catch(_){} }
 function clearSession(){ try{ localStorage.removeItem('nuwekSession'); sessionStorage.removeItem('nuwekNav'); }catch(_){} }
-function saveNav(){ try{ sessionStorage.setItem('nuwekNav',JSON.stringify({view,selClient,selProject,selTab,modalTask,opSelTask,gestSub,gestScope})); }catch(_){} }
+function saveNav(){ try{ sessionStorage.setItem('nuwekNav',JSON.stringify({view,selClient,selProject,selTab,modalTask,opSelTask,gestSub,gestScope,agClient,agStart,agReturn})); }catch(_){} }   // [AGENDA · VOLVER AL CALENDARIO] el cliente, la semana y el «volver» sobreviven al refrescar
 function restoreSession(){
   try{ const raw=localStorage.getItem('nuwekSession'); if(!raw) return false; const o=JSON.parse(raw);
     if(!o||!o.uid||Date.now()>o.exp) { clearSession(); return false; }
@@ -742,7 +752,8 @@ function restoreSession(){
       if(typeof n.selTab==='string') selTab=n.selTab;
       if(n.modalTask&&store.task(n.modalTask)) modalTask=n.modalTask;
       if(n.opSelTask&&store.task(n.opSelTask)) opSelTask=n.opSelTask;
-      if(n.gestSub) gestSub=n.gestSub; if(n.gestScope) gestScope=n.gestScope; }
+      if(n.gestSub) gestSub=n.gestSub; if(n.gestScope) gestScope=n.gestScope;
+      if(n.agClient&&store.client(n.agClient)) agClient=n.agClient; if(typeof n.agStart==='string') agStart=n.agStart; if(n.agReturn&&typeof n.agReturn==='object') agReturn=n.agReturn; }
     applyRoute(location.hash);   // [URL POR SECCIÓN] si la dirección trae una sección (#/clientes/…), manda sobre lo guardado
     return true; }catch(_){ return false; } }
 function logout(){ if(typeof gcalForget==='function') gcalForget(false); if(typeof notionForget==='function') notionForget(); session=null; loginUser=null; loginPin=''; loginErr=''; clearSession(); render(); }
@@ -865,7 +876,7 @@ function viewCliente(){
   };
   const allP=store.projectsOf(c.id); const projs=allP.filter(p=>p.status!=='concluded'&&p.status!=='cancelled').map(projCard).join(''); const concl=allP.filter(p=>p.status==='concluded'||p.status==='cancelled');
   const conclHtml=concl.length?`<details class="cl-concl" style="margin-top:14px"><summary class="sec-title" style="cursor:pointer"><h2 style="display:inline">Concluidos y cancelados <span class="muted" style="font-size:.85rem">· ${concl.length}</span></h2></summary><div class="grid cols-2" style="margin-top:8px">${concl.map(projCard).join('')}</div></details>`:'';
-  return `<div class="crumb"><a onclick="go('clientes')">Clientes</a> › ${c.name}</div>
+  return `<div class="crumb"><a onclick="go('clientes')">Clientes</a> › ${c.name}${agReturnBtn()}</div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px">
         <div><div class="pill green">Cliente</div>${c.activo===false?' <span class="pill gray">Inactivo</span>':''}<h2 style="margin:8px 0 2px;font-size:1.5rem">${c.name}</h2><div class="muted">${c.razon||''}</div></div>
@@ -1522,8 +1533,21 @@ function isoWeekday(iso){ const [y,m,d]=iso.split('-').map(Number); return new D
 function participationSubs(pid){ const out=[]; store.d.tasks.forEach(t=>(t.subtasks||[]).forEach(s=>{ if(!s.done&&(s.team||[]).includes(pid)&&s.personId!==pid) out.push({s,t,part:true}); })); return out; }
 function personSubtasks(pid,onlyPending){ const out=[]; store.d.tasks.forEach(t=>(t.subtasks||[]).forEach(s=>{ if(s.personId===pid && (!onlyPending||!s.done)) out.push({s,t}); })); return out; }
 function mondayOf(iso){ const wd=isoWeekday(iso); const diff=wd===0?-6:(1-wd); return addDaysISO(iso,diff); }
-function openAgenda(){ agPerson=currentUser; agStart=mondayOf(todayISO()); view='op_agenda'; modalTask=null; opSelTask=null; render(); }
-function setAgPerson(p){ agPerson=p; render(); }
+function openAgenda(){ agPerson=currentUser; agReturn=null; agStart=mondayOf(todayISO()); view='op_agenda'; modalTask=null; opSelTask=null; render(); }
+function setAgPerson(p){ if(!p) return; agPerson=p; agClient=''; render(); }
+/* [AGENDA · CALENDARIO POR CLIENTE 2026-11-27] el calendario recibe un «pid»: el id de la persona o, si se eligió un cliente,
+   'cl:'+id del cliente (prefijo distinto de 'cli:', que usan las sesiones del portal de clientes). */
+const AG_CLI='cl:';
+function setAgClient(c){ agClient=c||''; agSel=null; render(); }
+function agIsCli(pid){ return typeof pid==='string'&&pid.indexOf(AG_CLI)===0; }
+function agKey(){ return agClient?AG_CLI+agClient:agPerson; }
+function clientSubtasks(cid,onlyPending){ const out=[]; store.d.tasks.forEach(t=>{ const p=store.project(t.projectId); if(!p||p.clientId!==cid) return; (t.subtasks||[]).forEach(s=>{ if(!onlyPending||!s.done) out.push({s,t}); }); }); return out; }
+/* ¿la subtarea va en este calendario? persona: responsable o en el equipo · cliente: es de un proyecto de esa empresa */
+function agMine(s,t,pid){ if(agIsCli(pid)){ const p=store.project(t.projectId); return !!p&&p.clientId===pid.slice(AG_CLI.length); } return s.personId===pid||(s.team||[]).includes(pid); }
+function agPart(s,pid){ return !agIsCli(pid)&&s.personId!==pid; }   // 🫱🏽‍🫲🏾 solo tiene sentido en el calendario de una persona
+/* quién la puede mover: en el de cliente, admin/PM cualquiera; un colaborador solo las suyas */
+function agCanEditSub(s){ return agClient?(!isColab()||s.personId===currentUser):agCanEdit(); }
+function agWhoName(s){ return s.personId?store.person(s.personId).name:'Sin responsable'; }
 /* [AGENDA · VOLVER A LA SEMANA 2026-10-23] al abrir una actividad de otra semana se recuerda dónde estabas (agBack)
    para ofrecer «↩ Volver»; moverte con ‹ › u Hoy lo olvida */
 let agBack=null;
@@ -1545,21 +1569,22 @@ function agCalendar(days,pid){
   /* [AGENDA · SIN HORA 2026-10-23] franja de arriba: actividades con día pero sin hora y eventos de Google de todo el día.
      Se arrastran a la cuadrícula para darles horario (se guarda solo, también en Google). Misma altura en todas las columnas. */
   const ad=days.map(day=>{ const L=[];
-    store.d.tasks.forEach(t=>(t.subtasks||[]).forEach(s=>{ if(s.date!==day||s.time||s.done||s.isSeries||!(s.personId===pid||(s.team||[]).includes(pid))||!store.project(t.projectId)) return;
-      const part=s.personId!==pid, drag=canEdit&&!part;
+    store.d.tasks.forEach(t=>(t.subtasks||[]).forEach(s=>{ if(s.date!==day||s.time||s.done||s.isSeries||!agMine(s,t,pid)||!store.project(t.projectId)) return;
+      const part=agPart(s,pid), drag=agCanEditSub(s)&&!part;
       L.push(`<div class="ag-ad${part?' part':''}" style="border-left-color:${tipoCol(s,t)}" ${drag?`draggable="true" ondragstart="agListStart(event,'${t.id}','${s.id}')" ondragend="agListEnd()"`:''} onclick="openAgItem('${t.id}','${s.id}')" title="${esc(s.name)} · ${esc(t.name)}${drag?' · arrastra a una hora para agendarla':''}">${part?'🫱🏽‍🫲🏾 ':''}${esc(s.name)}</div>`); }));
     if(typeof gcalAllDayChips==='function') L.push(...gcalAllDayChips(day,pid));
     return L; });
   const adMax=Math.max(0,...ad.map(L=>L.length)), adH=adMax?Math.min(adMax,4)*24+8:0;   // máx. 4 filas; si hay más, la franja se desplaza
   const adStrip=i=>adH?`<div class="ag-ad-row" style="height:${adH}px">${ad[i].join('')}</div>`:'';
   const cols=days.map((day,di)=>{
-    const subs=[]; store.d.tasks.forEach(t=>(t.subtasks||[]).forEach(s=>{ if(s.date===day && s.time && (s.personId===pid||(s.team||[]).includes(pid))) subs.push({s,t,part:s.personId!==pid}); }));
+    const subs=[]; store.d.tasks.forEach(t=>(t.subtasks||[]).forEach(s=>{ if(s.date===day && s.time && agMine(s,t,pid)) subs.push({s,t,part:agPart(s,pid)}); }));
     const off=[];
     const blocks=subs.map(it=>{ const [hh,mm]=(it.s.time||'10:00').split(':').map(Number); const startMin=hh*60+mm; if(startMin<H0*60||startMin>=H1*60){ off.push(it); return ''; }
       const top=(startMin-H0*60)/60*rowH; const dur=+it.s.durMin||30; const height=Math.max(dur/60*rowH,20); const f=kbFrente(it.t); const c=store.client(store.project(it.t.projectId).clientId);
       const sel=agSel&&agSel.sid===it.s.id;
-      const canDrag=canEdit&&!it.part;
-      return `<div class="ag-block${sel?' sel':''}${it.s.done?' done':''}${it.part?' part':''}" data-tid="${it.t.id}" data-sid="${it.s.id}" ${canDrag&&typeof gcalColorMenu==='function'?`oncontextmenu="gcalColorMenu(event,'p','${it.t.id}','${it.s.id}')"`:''} style="top:${top}px;height:${height}px;border-left:6px solid ${tipoCol(it.s,it.t)}" title="${esc(it.s.name)} · ${c.name} · ${f.name} · ${it.s.time} · ${fmtDurShort(dur)}" ${canDrag?`onpointerdown="agBlockDown(event)"`:`onclick="openAgItem('${it.t.id}','${it.s.id}')"`}><div class="ag-bl-nm">${tipoDot(it.s,it.t)}${it.part?'🫱🏽‍🫲🏾 ':''}${urgMark(it.s.urgent||it.t.urgent)}${it.s.done?'✓ ':(it.s.date&&it.s.date<todayISO()?'⚠️ ':'')}${esc(it.s.name)}</div><div class="ag-bl-sub">${c.name} · <span style="color:${f.color};font-weight:700">${f.name}</span></div><div class="ag-bl-mt">${it.s.time} · ${fmtDurShort(dur)}</div>${canDrag?'<div class="ag-rs" title="Arrastra para cambiar la duración" onpointerdown="agResizeDown(event)"></div>':''}${canDrag&&typeof GCAL_CBTN==='function'?GCAL_CBTN('p',it.t.id,it.s.id):''}${typeof gcalSubMeet==='function'&&gcalSubMeet(it.s)?GCAL_JOIN_MINI(gcalSubMeet(it.s)):''}</div>`;
+      const canDrag=agCanEditSub(it.s)&&!it.part;
+      const sub2=agIsCli(pid)?'👤 '+esc(agWhoName(it.s)):c.name;   // en el calendario de un cliente se ve quién la hace
+      return `<div class="ag-block${sel?' sel':''}${it.s.done?' done':''}${it.part?' part':''}" data-tid="${it.t.id}" data-sid="${it.s.id}" ${canDrag&&typeof gcalColorMenu==='function'?`oncontextmenu="gcalColorMenu(event,'p','${it.t.id}','${it.s.id}')"`:''} style="top:${top}px;height:${height}px;border-left:6px solid ${tipoCol(it.s,it.t)}" title="${esc(it.s.name)} · ${c.name} · ${f.name} · ${it.s.time} · ${fmtDurShort(dur)}" ${canDrag?`onpointerdown="agBlockDown(event)"`:`onclick="openAgItem('${it.t.id}','${it.s.id}')"`}><div class="ag-bl-nm">${tipoDot(it.s,it.t)}${it.part?'🫱🏽‍🫲🏾 ':''}${urgMark(it.s.urgent||it.t.urgent)}${it.s.done?'✓ ':(it.s.date&&it.s.date<todayISO()?'⚠️ ':'')}${esc(it.s.name)}</div><div class="ag-bl-sub">${sub2} · <span style="color:${f.color};font-weight:700">${f.name}</span></div><div class="ag-bl-mt">${it.s.time} · ${fmtDurShort(dur)}</div>${canDrag?'<div class="ag-rs" title="Arrastra para cambiar la duración" onpointerdown="agResizeDown(event)"></div>':''}${canDrag&&typeof GCAL_CBTN==='function'?GCAL_CBTN('p',it.t.id,it.s.id):''}${typeof gcalSubMeet==='function'&&gcalSubMeet(it.s)?GCAL_JOIN_MINI(gcalSubMeet(it.s)):''}</div>`;
     }).join('');
     if(off.length) anyOff=true;
     const lines=[]; for(let k=0;k<slots;k++) lines.push(`<div class="ag-line" style="top:${k*rowH}px"></div>`);
@@ -1652,14 +1677,18 @@ function agListDrop(ev){ if(!agListDrag) return; ev.preventDefault(); const body
   },60); }
 function agNotes(days){ let h=''; const si=agSelInfo();
   if(si&&si.t.dueDate&&!days.includes(si.t.dueDate)) h+=`<button class="ag-note dl" onclick="agGoDeadline()" title="Ir a la semana del deadline">🏁 Deadline de «${esc(si.t.name)}»: ${dLabel(si.t.dueDate)} ${si.t.dueDate<days[0]?'←':'→'}</button>`;
-  const wk=[]; store.d.tasks.forEach(t=>(t.subtasks||[]).forEach(x=>{ if(x.personId===agPerson&&x.date&&x.time&&!x.done&&[0].includes(isoWeekday(x.date))&&x.date>=addDaysISO(days[0],-1)&&x.date<=addDaysISO(days[days.length-1],1)) wk.push(x); }));   // [AGENDA · LUNES A SÁBADO] el sábado ya se ve; solo se avisa del domingo
+  const wk=[]; store.d.tasks.forEach(t=>(t.subtasks||[]).forEach(x=>{ if((agClient?agMine(x,t,agKey()):x.personId===agPerson)&&x.date&&x.time&&!x.done&&[0].includes(isoWeekday(x.date))&&x.date>=addDaysISO(days[0],-1)&&x.date<=addDaysISO(days[days.length-1],1)) wk.push(x); }));   // [AGENDA · LUNES A SÁBADO] el sábado ya se ve; solo se avisa del domingo
   const wkIn=wk.filter(x=>x.date>=days[0]&&x.date<=addDaysISO(days[days.length-1],1)); if(wkIn.length) h+=`<span class="ag-note" title="${esc(wkIn.map(x=>x.name).join(' · '))}">🗓️ ${wkIn.length} subtarea${wkIn.length>1?'s':''} en domingo</span>`;
   return h; }
 function viewAgenda(){
+  if(agClient&&(isColab()||!store.client(agClient))) agClient='';   // el cliente se borró o el perfil no ve clientes
+  const cli=agClient?store.client(agClient):null, key=agKey();
   const per=store.person(agPerson);
-  const persOpts=store.activeStaff().map(u=>`<option value="${u.id}" ${agPerson===u.id?'selected':''}>${u.name}</option>`).join('');
+  const persOpts=(cli?'<option value="" selected>—</option>':'')+store.activeStaff().map(u=>`<option value="${u.id}" ${!cli&&agPerson===u.id?'selected':''}>${u.name}</option>`).join('');
+  /* [AGENDA · CALENDARIO POR CLIENTE 2026-11-27] clientes activos (externos primero, luego internos) */
+  const cliOpts='<option value="">— Por persona —</option>'+store.d.clients.filter(c=>c.activo!==false||c.id===agClient).slice().sort((a,b)=>((a.tipo==='interno')-(b.tipo==='interno'))||(a.name||'').localeCompare(b.name||'','es')).map(c=>`<option value="${c.id}" ${agClient===c.id?'selected':''}>${esc(c.name)}${c.tipo==='interno'?' (interno)':''}</option>`).join('');
   const days=[0,1,2,3,4,5].map(i=>addDaysISO(agStart,i));   // [AGENDA · LUNES A SÁBADO 2026-10-23] antes eran 5 días (lun–vie)
-  let items=personSubtasks(agPerson,true).concat(participationSubs(agPerson));
+  let items=cli?clientSubtasks(agClient,true):personSubtasks(agPerson,true).concat(participationSubs(agPerson));
   { const ids=new Set(items.map(x=>x.s.id));   // la lista se rige por las subsubtareas: la subtarea madre se oculta si alguna de sus hijas ya está en la lista
     items=items.filter(it=>!(subIsParent(it.t,it.s) && subKids(it.t,it.s.id).some(k=>ids.has(k.id)))); }
   const today=todayISO(); const wkStr=addDaysISO(today,7);
@@ -1667,17 +1696,18 @@ function viewAgenda(){
   items.forEach(it=>{const d=it.s.date; if(!d)buckets.sinf.push(it); else if(d<today)buckets.venc.push(it); else if(d===today)buckets.hoy.push(it); else if(d<=wkStr)buckets.sem.push(it); else buckets.resto.push(it);});
   Object.values(buckets).forEach(a=>a.sort((x,y)=>{ const kx=(x.s.date||'9')+' '+(x.s.time||'99:99'), ky=(y.s.date||'9')+' '+(y.s.time||'99:99'); return kx<ky?-1:kx>ky?1:0; }));   // más temprano arriba; sin hora al final del día
   const row=it=>{const p=store.project(it.t.projectId),c=store.client(p.clientId),f=kbFrente(it.t);const overdue=it.s.date&&it.s.date<today;
-    const pend=(it.t.subtasks||[]).filter(x=>!x.done), sched=pend.filter(x=>x.date&&x.time).length; const sel=agSel&&agSel.sid===it.s.id; const canEdit=agCanEdit();
+    const pend=(it.t.subtasks||[]).filter(x=>!x.done), sched=pend.filter(x=>x.date&&x.time).length; const sel=agSel&&agSel.sid===it.s.id; const canEdit=agCanEditSub(it.s);
     return `<div class="ag-item${sel?' sel':''}${it.part?' part':''}" ${(canEdit&&!it.part)?`draggable="true" ondragstart="agListStart(event,'${it.t.id}','${it.s.id}')" ondragend="agListEnd()"`:''} onclick="openAgItem('${it.t.id}','${it.s.id}')" style="border-left:3px solid ${f.color}">
       <div class="ag-it-nm">${tipoDot(it.s,it.t)}${it.part?'🫱🏽‍🫲🏾 ':''}${urgMark(it.s.urgent||it.t.urgent||(it.s.parentId&&((it.t.subtasks||[]).find(x=>x.id===it.s.parentId)||{}).urgent))}${esc(it.s.name)} <span class="ag-cnt" title="Subtareas pendientes de esta tarea que ya tienen fecha y hora, de las pendientes totales">📅 ${sched}/${pend.length}</span></div>
       <div class="ag-it-tk">Tarea: ${esc(it.t.name)}</div>
-      <div class="ag-it-mt"><span>${c.name} · <span style="color:${f.color};font-weight:600">${f.name}</span></span><span class="ag-it-date">${overdue?'🔴 ':''}${it.s.date?dLabel(it.s.date):'sin fecha'}${it.t.dueDate?` <span class="ag-it-dl" title="Fecha límite de la tarea completa">🏁 ${dLabel(it.t.dueDate)}</span>`:''}</span></div>${(agPerson===currentUser&&store.commentsOf(it.t.id).some(cm=>(cm.mentions||[]).includes(currentUser)&&!(cm.readBy||[]).includes(currentUser)))?'<div class="ag-it-ping">👋 Te buscan en un comentario</div>':''}${(()=>{ if(!it.s.time) return ''; const m=toMin(it.s.time), d=+it.s.durMin||0, fin=(m!=null&&d)?String(Math.floor(((m+d)%1440)/60)).padStart(2,'0')+':'+String((m+d)%60).padStart(2,'0'):''; return `<div class="ag-it-hr" title="Hora y duración planeada (igual que en el calendario)">🕒 ${it.s.time}${fin?'–'+fin:''}${d?' · ⏳ '+fmtDurShort(d):''}</div>`; })()}</div>`;};
+      <div class="ag-it-mt"><span>${cli?'👤 '+esc(agWhoName(it.s)):c.name} · <span style="color:${f.color};font-weight:600">${f.name}</span></span><span class="ag-it-date">${overdue?'🔴 ':''}${it.s.date?dLabel(it.s.date):'sin fecha'}${it.t.dueDate?` <span class="ag-it-dl" title="Fecha límite de la tarea completa">🏁 ${dLabel(it.t.dueDate)}</span>`:''}</span></div>${(!cli&&agPerson===currentUser&&store.commentsOf(it.t.id).some(cm=>(cm.mentions||[]).includes(currentUser)&&!(cm.readBy||[]).includes(currentUser)))?'<div class="ag-it-ping">👋 Te buscan en un comentario</div>':''}${(()=>{ if(!it.s.time) return ''; const m=toMin(it.s.time), d=+it.s.durMin||0, fin=(m!=null&&d)?String(Math.floor(((m+d)%1440)/60)).padStart(2,'0')+':'+String((m+d)%60).padStart(2,'0'):''; return `<div class="ag-it-hr" title="Hora y duración planeada (igual que en el calendario)">🕒 ${it.s.time}${fin?'–'+fin:''}${d?' · ⏳ '+fmtDurShort(d):''}</div>`; })()}</div>`;};
   const sec=(title,icon,arr)=>accSec('ag',title,icon,arr,row);
   const total=buckets.venc.length+buckets.hoy.length+buckets.sem.length+buckets.resto.length+buckets.sinf.length;
   const list= total? sec('Vencidas','🔴',buckets.venc)+sec('Hoy','🟡',buckets.hoy)+sec('Esta semana','⚪',buckets.sem)+sec('Más adelante','🗓️',buckets.resto)+sec('Sin fecha','⚪',buckets.sinf) : '<div class="muted" style="padding:16px">Sin actividades pendientes.</div>';
-  return `<div class="op-hello"><h2>Agenda · ${per.name}</h2><div class="muted">Mira la semana de tu compañero para balancear su carga. ⏳ = duración planeada.</div></div>
+  return `<div class="op-hello"><h2>Agenda · ${cli?esc(cli.name):per.name}</h2><div class="muted">${cli?'Todo lo que se tiene con esta empresa, de cualquier integrante del equipo.':'Mira la semana de tu compañero para balancear su carga.'} ⏳ = duración planeada.</div></div>
     <div class="ag-ctl">
       <label class="filt"><span class="glabel">Persona</span><select class="filter-val" onchange="setAgPerson(this.value)">${persOpts}</select></label>
+      ${isColab()?'':`<label class="filt"><span class="glabel">Cliente</span><select class="filter-val" onchange="setAgClient(this.value)">${cliOpts}</select></label>`}
       <div class="kb-month"><button onclick="agShift(-7)" title="Semana anterior">‹</button><span class="kb-month-lbl">${agRangeLabel(days)}</span><button onclick="agShift(7)" title="Semana siguiente">›</button></div>
       <button class="btn ghost sm" onclick="agToday()">Hoy</button>
       ${agNotes(days)}
@@ -1685,7 +1715,7 @@ function viewAgenda(){
     ${tipoLegend()}
     <div class="ag-split">
       <div class="ag-left"><div class="op-list">${list}</div></div>
-      <div class="ag-right">${typeof gcalAgenda==='function'?gcalAgenda(agPerson,days):agCalendar(days,agPerson)}</div>
+      <div class="ag-right">${typeof gcalAgenda==='function'?gcalAgenda(key,days):agCalendar(days,key)}</div>
     </div>`;
 }
 
@@ -1707,8 +1737,8 @@ function viewProyecto(){
   else if(selTab==='scorecard') content=tabScorecard(p);
   else content=tabDatos(p);
   const crumb = colab
-    ? `<div class="crumb"><a onclick="go('op_tableros')">Tableros</a> › ${p.name}</div>`
-    : `<div class="crumb"><a onclick="go('clientes')">Clientes</a> › <a onclick="openClient('${c.id}')">${c.name}</a> › ${p.name}</div>`;
+    ? `<div class="crumb"><a onclick="go('op_tableros')">Tableros</a> › ${p.name}${agReturnBtn()}</div>`
+    : `<div class="crumb"><a onclick="go('clientes')">Clientes</a> › <a onclick="openClient('${c.id}')">${c.name}</a> › ${p.name}${agReturnBtn()}</div>`;
   const meta = colab ? `${p.months} meses · ${dLabel(p.startDate)}–${dLabel(p.endDate)}` : `${money(p.price)} · ${p.months} meses · ${dLabel(p.startDate)}–${dLabel(p.endDate)}`;
   const hubBtns = colab ? '' : `<div style="display:flex;gap:8px">${canManageProject()?`<button class="btn ghost sm" onclick="openProjectEdit('${p.id}')">✏️ Editar</button><button class="btn ghost sm" title="Eliminar proyecto" style="color:#c0392b" onclick="openProjectDel('${p.id}')">🗑️</button>`:''}${canCopy()?`<button class="btn ghost sm" onclick="openCopy('${p.id}')">⧉ Copiar tareas</button><button class="btn ghost sm" onclick="openImport('${p.id}')">⬆ Importar</button><button class="btn ghost sm" onclick="expOpen('${p.id}')">⬇ Exportar</button>`:''}<button class="btn ghost sm" onclick="openEtapaForm('${p.id}')">+ Etapa</button><button class="btn ghost sm" onclick="openFrenteForm('${p.id}')">+ Frente</button><button class="btn ghost sm" onclick="openKbTask('${p.id}')">+ Tarea</button></div>`;
   const cancBanner=p.status==='cancelled'?`<div class="card" style="border-left:4px solid #c0392b;background:#fdf1ef;margin-bottom:12px"><b>⛔ Servicio cancelado</b>${p.cancelacion&&p.cancelacion.fecha?' desde el <b>'+dLabel(p.cancelacion.fecha)+'</b>':''}${p.cancelacion&&p.cancelacion.motivo?'<div class="muted" style="margin-top:4px">Motivo: '+esc(p.cancelacion.motivo)+'</div>':''}<div class="muted" style="font-size:.8rem;margin-top:4px">Lo pendiente desde esa fecha quedó anulado (no entregado). Los pagos siguen vivos.</div></div>`:'';
@@ -2716,7 +2746,7 @@ function taskBody(t,panel){
         <div class="wiz-actions"><button class="btn ghost" onclick="cancelTaskEdit()">Cancelar</button><button class="btn" onclick="saveTaskEdit('${t.id}')">Guardar</button></div>
       ` : `
         <div class="m-title"><button class="urg-btn${t.urgent?' on':''}" title="${t.urgent?'Urgente: clic para quitar':'Marcar tarea como urgente'}" onclick="toggleTaskUrgent('${t.id}')">⚠️</button><h3>${dk(t)}${t.name}</h3><button type="button" class="copy-inline-btn" title="Copiar título" onclick="event.stopPropagation();copyTaskTitle('${t.id}')">📋 Copiar</button></div>
-        <div class="m-crumb-row"><div class="m-crumb">${c.name} » ${p.name} » <span style="color:${fr.color};font-weight:600">${fr.name}</span></div>${tags?`<div class="m-tags">${tags}</div>`:''}</div>
+        <div class="m-crumb-row"><div class="m-crumb">${isColab()?c.name:`<a onclick="crumbGoClient('${c.id}')" title="Ir a ${esc(c.name)}: sus citas, proyectos y tareas">${c.name}</a>`} » <a onclick="crumbGoProject('${p.id}')" title="Abrir el proyecto en el Gestor">${p.name}</a> » <span style="color:${fr.color};font-weight:600">${fr.name}</span></div>${tags?`<div class="m-tags">${tags}</div>`:''}</div>
         <div class="m-meta"><span>${avatar(resp,true)} <b>${resp.name}</b></span>${t.repeatCal?`<span class="rep-tag" title="Cada periodo se crea una tarea nueva con todas sus subtareas">↻ cada ${t.repeatCal.interval>1?t.repeatCal.interval+' ':''}${t.repeatCal.freq==='monthly'?(t.repeatCal.interval>1?'meses':'mes'):t.repeatCal.freq==='weekly'?(t.repeatCal.interval>1?'semanas':'semana'):'días'}</span>`:''}${t.repeatAfter?`<span class="rep-tag" title="Al marcarla Hecha se crea la siguiente">${repLabel(t.repeatAfter).replace('tras terminar','tras cerrarla')}</span>`:''}
           <select ${(isColab()&&!canEditTask(t))?'disabled title="Solo el responsable cambia el estado"':''} onchange="setTaskStatus('${t.id}',this.value)" style="padding:6px 10px;border-radius:7px;border:2px solid var(--line)">
             ${['to-do','in-progress','done','ajuste','on-hold'].map(s=>`<option value="${s}" ${t.status===s?'selected':''}>${statusLabel[s]}</option>`).join('')}
@@ -2773,6 +2803,10 @@ function openTaskHi(id,sids){ const sel=window.getSelection&&window.getSelection
   const t=store.task(id); if(t){ const c=subCollapsedMap(); let ch=false; ids.forEach(sid=>{ const sb=(t.subtasks||[]).find(x=>x.id===sid); if(sb&&sb.parentId){ const par=(t.subtasks||[]).find(x=>x.id===sb.parentId); if(c[sb.parentId]===undefined?!!(par&&par.isSeries):c[sb.parentId]){ c[sb.parentId]=0; ch=true; } } }); if(ch){ try{ localStorage.setItem('subCollapsed',JSON.stringify(c)); }catch(_){} } } }
   openTask(id); if(ids.length) setTimeout(()=>{ const el=document.querySelector(`.sub-item[data-sid="${ids[0]}"]`); if(el) el.scrollIntoView({block:'center',behavior:'smooth'}); },150); }
 function openTask(id){ const sel=window.getSelection&&window.getSelection().toString(); if(sel&&sel.trim().length>0) return; if(hiSub&&hiSub.tid!==id) hiClear(); modalTask=id;timingSub=null;editingTask=null;editingSub=null;draftAtt=[];draftMentions=[];subView='list';render();}
+/* [DETALLE · RUTA CLICABLE 2026-11-27] en la ruta «Cliente » Proyecto » Frente» del detalle de la tarea, el cliente lleva a su
+   página (citas, proyectos…) y el proyecto a su Gestor. Los colaboradores no entran a la página del cliente: para ellos el nombre queda como texto. */
+function crumbGoClient(cid){ agRemember(); closeTaskSilent(); openClient(cid); }
+function crumbGoProject(pid){ agRemember(); closeTaskSilent(); openProject(pid); }
 function closeTask(){ hiClear(); modalTask=null;timingSub=null;editingTask=null;editingSub=null;draftAtt=[];draftMentions=[];render();}
 function navTask(dir){const p=store.project(store.task(modalTask).projectId);const sib=store.tasksOf(p.id);let i=sib.findIndex(x=>x.id===modalTask);i=Math.max(0,Math.min(sib.length-1,i+dir));modalTask=sib[i].id;timingSub=null;editingTask=null;editingSub=null;draftAtt=[];draftMentions=[];render();}
 function setTaskStatus(id,s){const t=store.task(id);if(!canEditTask(t)){return;}store.updateTask(id,{status:s});logEvent(id,'Cambió el estado a '+(statusLabel[s]||s));render();}
@@ -3184,7 +3218,7 @@ async function boot(){
   late(pCm,'comments'); late(pTg,'tags'); late(pPg,'payments');
   if(!window.CLIENT_ONLY) restoreSession(); if(!session) restoreClientSession();
   if(session){ runAllCycles(); runAllSeries(); }
-  if(shareSesionAtLoad){ publicSes=shareSesionAtLoad; shareSesionAtLoad=null; }
+  if(shareSesionAtLoad){ publicSes=shareSesionAtLoad; shareSesionAtLoad=null; setTimeout(sesAutoAccion,80); }
   if(shareTaskIdAtLoad){ const sid=shareTaskIdAtLoad; shareTaskIdAtLoad=null; if(session){ openSharedTask(sid); } else { publicTaskId=sid; afterLoginTask=sid; } }
   bootDone=true;
   render();
@@ -4661,7 +4695,7 @@ function subEditModal(){
   const s=s0.isSeries?Object.assign({},s0,{personId:seriesTpl(s0).personId,date:(s0.series||{}).startDate,time:seriesTpl(s0).time,durMin:seriesTpl(s0).durMin,team:seriesTpl(s0).team,invitados:seriesTpl(s0).invitados}):s0; const sr=s0.series||{};
   const p=store.project(t.projectId)||{id:''}; const c=store.client(p.clientId)||{people:[]}; const people=c.people||[];
   const dateLocked=!canSubDate(); const dateOwn=!canSubDateOf(t,s0); const et=store.etapaOfDate(p.id,s.date); const etapas=store.etapasOf(p.id);
-  const persOpts=['<option value="">— Sin responsable —</option>',staffOptEls(s.personId,' (Nuwek)'),...people.map(pp=>`<option value="${pp.id}" ${pp.id===s.personId?'selected':''}>${esc(pp.name)} (Cliente)</option>`)].join('');
+  const persOpts=['<option value="">— Sin responsable —</option>',staffOptEls(s.personId,' (Nuwek)'),...people.map(pp=>`<option value="${pp.id}" ${pp.id===s.personId?'selected':''}>${esc(pp.name)} (Cliente)</option>`),...(c.id?['<option value="__newct">➕ Nuevo contacto del cliente…</option>']:[])].join('');
   const durSet=[...new Set([...DUR_OPTS,...(s.durMin?[+s.durMin]:[])])].sort((a,b)=>a-b);
   const durOpts=`<option value="">— Sin estimación —</option>`+durSet.map(m=>`<option value="${m}" ${m===(+s.durMin)?'selected':''}>${fmtDurShort(m)}</option>`).join('');
   const team=store.activeStaff().map(u=>`<label class="gf-opt"><input type="checkbox" class="sm-team" value="${u.id}" ${(s.team||[]).includes(u.id)?'checked':''}> ${esc(u.name)}</label>`).join('');
@@ -4686,7 +4720,7 @@ function subEditModal(){
       <div class="sm-pane" data-pane="datos">
         <div class="field"><label>Nombre</label><input id="sm-name" value="${esc(s.name)}"></div>
         <div class="sm-req-note">Obligatorios: responsable, fecha, hora y estimación de tiempo. Si falta alguno, el lápiz se queda en rojo.</div>
-        <div class="field row"><div><label>Responsable *</label><select id="sm-person" class="${bad(s.personId).trim()}">${persOpts}</select></div>
+        <div class="field row"><div><label>Responsable *</label><select id="sm-person" class="${bad(s.personId).trim()}" data-prev="${esc(s.personId||'')}" onchange="smPersonChange(this)">${persOpts}</select></div>
           <div><label>${s0.isSeries?'Inicio de la serie *':(isPar?'Fecha (la de su sub-subtarea más lejana)':'Fecha *')}</label><input id="sm-date" type="date" value="${s.date||''}" class="${isPar?'':bad(s.date).trim()}" oninput="smDateChange()" ${isPar?'disabled title="Se calcula sola con la sub-subtarea más lejana"':(dateOwn?`disabled title="${SUB_DATE_MSG}"`:'')}></div></div>
         <div class="field row"><div><label>${isPar?'Hora (no aplica)':'Hora *'}</label><input id="sm-time" type="time" value="${isPar?'':(s.time||'')}" class="${isPar?'':bad(s.time).trim()}" ${isPar?'disabled':''}></div>
           <div><label>${isPar?'Tiempo estimado (no aplica)':'Cuánto tardará *'}</label><select id="sm-dur" class="${isPar?'':bad(s.durMin).trim()}" ${isPar?'disabled':''}>${durOpts}</select></div></div>
@@ -4698,7 +4732,7 @@ function subEditModal(){
           <label class="gf-opt" style="margin-top:6px"><input type="checkbox" id="sm-fija" ${s0.fija?'checked':''} ${dateLocked?'disabled':''}> 📌 Fecha fija: no se mueve con las dependencias (ej. sesiones diarias a la misma hora)</label></div>`:''}
       </div>
       <div class="sm-pane" data-pane="nuwek" style="display:none"><div class="field"><label>Quién más del equipo Nuwek participa</label><div class="gf-list" onchange="smCount()">${team}</div><div class="hint">Les aparece en su calendario y les llega un aviso para confirmar que la vieron.</div></div></div>
-      <div class="sm-pane" data-pane="cli" style="display:none"><div class="field"><label>Quién del equipo del cliente participa</label><div class="gf-list" onchange="smCount()">${cli}</div></div></div>
+      <div class="sm-pane" data-pane="cli" style="display:none"><div class="field"><label>Quién del equipo del cliente participa</label><div class="gf-list" id="sm-cli-list" onchange="smCount()">${cli}</div></div>${c.id?smNewContactHtml(c):''}</div>
       ${!s0.isSeries?smSesionPane(s0,t,c):''}
       ${repAllowed?`<div class="sm-pane" data-pane="rep" style="display:none">
         <input type="hidden" id="sm-mode" value="${repMode}">
@@ -4717,6 +4751,33 @@ function smRepMode(mode){ const h=document.getElementById('sm-mode'); if(h) h.va
   document.querySelectorAll('.sm-sub').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
   document.querySelectorAll('.sm-rpane').forEach(p=>{ p.style.display=(p.dataset.rpane===mode)?'block':'none'; });
   if(mode==='cal'){ const f=document.getElementById('sm-freq'); if(f&&!f.value&&!f.disabled) f.value='weekly'; smFreqChange(); } smCount(); }
+/* ===== Nuevo contacto del cliente desde la edición de la subtarea (sin salir ni perder lo capturado) ===== */
+function smNewContactHtml(c){ return `<div id="sm-nc-open"><button type="button" class="btn ghost sm" onclick="smNcShow(false)">＋ Nuevo contacto de ${esc(c.name)}</button></div>
+  <div class="cp-add" id="sm-nc" style="display:none" data-resp="">
+    <div class="field"><label>Nombre *</label><input id="sm-nc-name" placeholder="Nombre completo" onkeydown="if(event.key==='Enter'){event.preventDefault();smNcAdd();}"></div>
+    <div class="field row"><div><label>Cargo</label><input id="sm-nc-role" placeholder="Ej. Coord. Marketing"></div><div><label>Correo</label><input id="sm-nc-email" type="email" placeholder="para que le llegue la invitación"></div></div>
+    <div class="field"><label>Teléfono</label><input id="sm-nc-phone"></div>
+    <div class="hint" id="sm-nc-hint">Se guarda en los contactos de ${esc(c.name)} y queda seleccionado en esta subtarea.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button type="button" class="btn ghost sm" onclick="smNcCancel()">Cancelar</button><button type="button" class="btn sm" onclick="smNcAdd()">Agregar y seleccionar</button></div></div>`; }
+function smPersonChange(sel){ if(sel.value!=='__newct'){ sel.dataset.prev=sel.value; return; } sel.value=sel.dataset.prev||''; smTab('cli'); smNcShow(true); }
+function smNcShow(forResp){ const box=document.getElementById('sm-nc'), op=document.getElementById('sm-nc-open'); if(!box) return; box.style.display='block'; if(op) op.style.display='none'; box.dataset.resp=forResp?'1':'';
+  const h=document.getElementById('sm-nc-hint'); if(h&&forResp) h.innerHTML='Se guarda en los contactos del cliente y queda como <b>responsable</b> de esta subtarea.'; setTimeout(()=>{ const e=document.getElementById('sm-nc-name'); if(e) e.focus(); },0); }
+function smNcCancel(){ const box=document.getElementById('sm-nc'), op=document.getElementById('sm-nc-open'); if(box){ box.style.display='none'; box.querySelectorAll('input').forEach(i=>i.value=''); } if(op) op.style.display=''; }
+function smNcAdd(){ if(!subEd) return; const n=(val('sm-nc-name')||'').trim(); if(!n){ alert('El contacto necesita un nombre.'); const e=document.getElementById('sm-nc-name'); if(e) e.focus(); return; }
+  const email=(val('sm-nc-email')||'').trim(); if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ alert('Revisa el correo: «'+email+'» no parece válido.'); return; }
+  const t=store.task(subEd.tid); const cid=(store.project(t&&t.projectId)||{}).clientId; const c=store.client(cid); if(!c){ alert('Este proyecto no tiene cliente asignado.'); return; }
+  const box=document.getElementById('sm-nc'); const forResp=!!(box&&box.dataset.resp);
+  let np=(c.people||[]).find(x=>(x.name||'').trim().toLowerCase()===n.toLowerCase());
+  if(np){ if(!confirm('«'+np.name+'» ya está en los contactos de '+c.name+'. ¿Seleccionarlo en esta subtarea?')) return; }
+  else { np=store.addClientPerson(cid,{name:n,role:(val('sm-nc-role')||'').trim(),email,phone:(val('sm-nc-phone')||'').trim()}); if(!np) return; logEvent(subEd.tid,'Agregó al contacto «'+n+'» de '+c.name+' desde la subtarea'); }
+  const list=document.getElementById('sm-cli-list');
+  if(list){ list.querySelectorAll(':scope > span.muted').forEach(x=>x.remove()); let cb=list.querySelector('.sm-cli[value="'+np.id+'"]');
+    if(!cb){ const lb=document.createElement('label'); lb.className='gf-opt'; lb.innerHTML=`<input type="checkbox" class="sm-cli" value="${np.id}"> ${esc(np.name)}${np.role?` <span class="muted">· ${esc(np.role)}</span>`:''}`; list.appendChild(lb); cb=lb.querySelector('input'); }
+    if(!forResp) cb.checked=true; }
+  const sel=document.getElementById('sm-person');
+  if(sel){ let op=sel.querySelector('option[value="'+np.id+'"]'); if(!op){ op=document.createElement('option'); op.value=np.id; op.textContent=np.name+' (Cliente)'; const nw=sel.querySelector('option[value="__newct"]'); sel.insertBefore(op,nw||null); }
+    if(forResp){ sel.value=np.id; sel.dataset.prev=np.id; sel.classList.remove('sm-miss'); } }
+  smNcCancel(); smCount(); if(forResp) smTab('datos'); }
 function smCount(){ const set=(id,n,txt)=>{ const e=document.getElementById(id); if(e){ e.textContent=n?(txt||n):''; e.style.display=n?'inline-flex':'none'; } };
   set('sm-n-nuwek',document.querySelectorAll('.sm-team:checked').length); set('sm-n-cli',document.querySelectorAll('.sm-cli:checked').length);
   const m=(document.getElementById('sm-mode')||{}).value; set('sm-n-rep',(m&&m!=='none')?1:0,'●'); }
@@ -4817,23 +4878,75 @@ function setCitaFilter(v){ citaFilter=v; render(); }
 function toggleCitaFilter(){ subOnlyCita=!subOnlyCita; render(); }
 function citaCard(it,showClient,cp){ const {s,t,p,c,est}=it; const link=s.shareToken?'':'';
   return `<div class="cita-row" style="border-left:4px solid ${est.c}"><div class="cita-when"><b>${s.date?dLabel(s.date):'sin fecha'}</b><span>${s.time||''}</span></div>
-    <div class="cita-main"><div class="cita-nm">${esc(s.name)}</div><div class="muted" style="font-size:.76rem">${showClient?esc(c.name)+' · ':''}${esc(p.name)} · ${esc(t.name)}</div>
-      ${citaUnidas(s).length?`<div class="cita-prop">🔗 Incluye: ${citaUnidas(s).map(u=>`<span>${esc(u.s.name)}</span>`).join('')}</div>`:''}${est.razon?`<div class="cita-razon">«${esc(est.razon)}»</div>`:''}${est.prop.length?`<div class="cita-prop">Propone: ${est.prop.map(x=>`<span>${esc(fmtPropuesta(x))}</span>`).join('')}</div>`:''}${!cp&&typeof notionMinutaHtml==='function'?notionMinutaHtml(s):''}</div>
-    <div class="cita-side"><span class="cita-st" style="background:${est.bg};color:${est.c}">${est.t}</span>${cp?`<div style="display:flex;gap:5px;margin-top:6px;justify-content:flex-end"><button class="btn sm" onclick="openCpSesion('${t.id}','${s.id}')">Ver y responder</button></div>`:`<div style="display:flex;gap:5px;margin-top:6px;justify-content:flex-end"><button class="btn ghost sm" title="Abrir la tarea" onclick="openTaskHi('${t.id}','${s.id}')">Abrir</button><button class="btn ghost sm" title="Editar la sesión (objetivo, lugar, temario)" onclick="editCita('${t.id}','${s.id}')">✏️</button><button class="btn ghost sm" title="Ver la página que ve el cliente" onclick="visitSession('${t.id}','${s.id}')">👁</button><button class="btn ghost sm" title="Copiar link de la sesión" onclick="copySessionLink('${t.id}','${s.id}')">🔗</button></div>`}</div></div>`; }
+    <div class="cita-main"><div class="cita-nm">${esc(s.name)}${it.isNew?'<span class="cf-new">Nueva</span>':''}</div><div class="muted" style="font-size:.76rem">${showClient?esc(c.name)+' · ':''}${esc(p.name)} · ${esc(t.name)}${it.birth&&it.birth!=='9'?' · agregada '+dLabel(it.birth.slice(0,10)):''}</div>
+      ${citaUnidas(s).length?`<div class="cita-prop">🔗 Incluye: ${citaUnidas(s).map(u=>`<span>${esc(u.s.name)}</span>`).join('')}</div>`:''}${est.razon?`<div class="cita-razon">«${esc(est.razon)}»</div>`:''}${est.prop.length?`<div class="cita-prop">Propone: ${est.prop.map(x=>`<span>${esc(fmtPropuesta(x))}</span>`).join('')}</div>`:''}${!cp&&typeof cmSentHtml==='function'?cmSentHtml(s):''}${!cp&&typeof notionMinutaHtml==='function'?notionMinutaHtml(s):''}</div>
+    <div class="cita-side"><span class="cita-st" style="background:${est.bg};color:${est.c}">${est.t}</span>${cp?`<div style="display:flex;gap:5px;margin-top:6px;justify-content:flex-end"><button class="btn sm" onclick="openCpSesion('${t.id}','${s.id}')">Ver y responder</button></div>`:`<div style="display:flex;gap:5px;margin-top:6px;justify-content:flex-end"><button class="btn ghost sm" title="Abrir la tarea" onclick="openTaskHi('${t.id}','${s.id}')">Abrir</button><button class="btn ghost sm" title="Editar la sesión (objetivo, lugar, temario)" onclick="editCita('${t.id}','${s.id}')">✏️</button><button class="btn ghost sm" title="Ver la página que ve el cliente" onclick="visitSession('${t.id}','${s.id}')">👁</button>${typeof cmBtnHtml==='function'?cmBtnHtml(t.id,s.id):''}<button class="btn ghost sm" title="Copiar link de la sesión" onclick="copySessionLink('${t.id}','${s.id}')">🔗</button></div>`}</div></div>`; }
 let citaSel=null;
 function selectCitaGrp(k){ citaSel=(citaSel===k?null:k); render(); }
 function visitSession(tid,sid){ const t=store.task(tid); const s=t&&(t.subtasks||[]).find(x=>x.id===sid); if(!s) return; let tok=s.shareToken; if(!tok){ tok=Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,8); store.updateSubtask(tid,sid,{shareToken:tok}); } window.open(sessionShareUrl(tid,sid,tok),'_blank','noopener'); }
 function editCita(tid,sid){ openSubEdit(tid,sid); setTimeout(()=>smTab('ses'),40); }
+/* ===== Filtros de Citas (ficha del cliente, vista del equipo) =====
+   Cuándo (hoy, ayer, semanas, meses, rango) · Empresa · Proyecto · Persona · Orden (recién agregadas primero por defecto).
+   El portal del cliente (cp) no usa estos filtros. */
+let citaF={cid:null,emp:'',proj:'',per:'',when:'todas',from:'',to:'',sort:'asc'};
+const CITA_WHEN=[['todas','Todas'],['hoy','Hoy'],['ayer','Ayer'],['manana','Mañana'],['sem','Esta semana'],['semAnt','Semana pasada'],['semSig','Próxima semana'],['mes','Este mes'],['mesAnt','Mes pasado'],['mesSig','Próximo mes'],['rango','📆 Rango…']];
+function setCitaF(k,v){ citaF[k]=v; if(k==='emp'){ citaF.proj=''; citaF.per=''; } if(k==='when'&&v==='rango'&&!citaF.from){ citaF.from=todayISO(); citaF.to=addDaysISO(todayISO(),7); } render(); }
+function clearCitaF(){ citaF=Object.assign(citaF,{emp:'',proj:'',per:'',when:'todas',from:'',to:''}); render(); }
+function citaWhenRange(w){ const td=todayISO(); const d=new Date(td+'T00:00:00'); const dow=(d.getDay()+6)%7; const mon=addDaysISO(td,-dow);
+  const ym=(y,m)=>{ const dt=new Date(y,m,1); const s=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0'); const last=new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate(); return [s+'-01',s+'-'+String(last).padStart(2,'0')]; };
+  const Y=d.getFullYear(), M=d.getMonth();
+  return ({hoy:[td,td],ayer:[addDaysISO(td,-1),addDaysISO(td,-1)],manana:[addDaysISO(td,1),addDaysISO(td,1)],sem:[mon,addDaysISO(mon,6)],semAnt:[addDaysISO(mon,-7),addDaysISO(mon,-1)],semSig:[addDaysISO(mon,7),addDaysISO(mon,13)],mes:ym(Y,M),mesAnt:ym(Y,M-1),mesSig:ym(Y,M+1),rango:[citaF.from||'0000-00-00',citaF.to||'9999-99-99']})[w]||null; }
+function citaPeople(s){ return [s.personId,...(s.team||[]),...(s.invitados||[])].filter(Boolean); }
+function citaFiltrosHtml(c,base,projs,pers,nShown){
+  const emps=store.d.clients.filter(x=>x.activo!==false||x.id===c.id).filter(x=>citasAll().some(y=>y.c.id===x.id)||x.id===c.id).sort((a,b)=>a.name.localeCompare(b.name));
+  const r=citaWhenRange(citaF.when); const fmt=x=>x?dLabel(x):'';
+  const opt=(v,l,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(l)}</option>`;
+  const whenSel=`<select onchange="setCitaF('when',this.value)">${CITA_WHEN.map(([k,l])=>opt(k,k==='todas'?'Todo el tiempo':k==='rango'?'Rango de fechas…':l,citaF.when===k)).join('')}</select>`;
+  const rango=citaF.when==='rango'?`<div class="cf-range"><label>Desde <input type="date" value="${citaF.from}" onchange="setCitaF('from',this.value)"></label><label>Hasta <input type="date" value="${citaF.to}" onchange="setCitaF('to',this.value)"></label></div>`:'';
+  const hint=r&&citaF.when!=='todas'&&citaF.when!=='rango'?`<span class="cf-hint">${r[0]===r[1]?fmt(r[0]):fmt(r[0])+' – '+fmt(r[1])}</span>`:'';
+  const staff=pers.filter(p=>p.staff), cli=pers.filter(p=>!p.staff);
+  const persSel=`<select onchange="setCitaF('per',this.value)">${opt('','Todas las personas',!citaF.per)}${cli.length?`<optgroup label="Del cliente">${cli.map(p=>opt(p.id,p.name+(p.emp?' · '+p.emp:''),citaF.per===p.id)).join('')}</optgroup>`:''}${staff.length?`<optgroup label="Equipo Nuwek">${staff.map(p=>opt(p.id,p.name,citaF.per===p.id)).join('')}</optgroup>`:''}</select>`;
+  const projSel=`<select onchange="setCitaF('proj',this.value)">${opt('','Todos los proyectos',!citaF.proj)}${projs.map(p=>opt(p.id,(citaF.emp==='*'?p.cn+' · ':'')+p.name,citaF.proj===p.id)).join('')}</select>`;
+  const empSel=`<select onchange="setCitaF('emp',this.value)">${opt('',c.name+' (esta empresa)',!citaF.emp)}${opt('*','Todas las empresas',citaF.emp==='*')}${emps.filter(x=>x.id!==c.id).map(x=>opt(x.id,x.name,citaF.emp===x.id)).join('')}</select>`;
+  const sortSel=`<select onchange="setCitaF('sort',this.value)">${opt('asc','Más antigua primero',citaF.sort==='asc')}${opt('desc','Más reciente primero',citaF.sort==='desc')}${opt('new','Recién agregadas',citaF.sort==='new')}</select>`;
+  const act=(citaF.emp?1:0)+(citaF.proj?1:0)+(citaF.per?1:0)+(citaF.when!=='todas'?1:0);
+  const f=(cls,lbl,sel,extra)=>`<label class="cf-f ${cls}"><span class="cf-lbl">${lbl}${extra||''}</span>${sel}</label>`;
+  return `<div class="cf-panel">
+    <div class="cf-bar">${f('cf-when','🗓️ Período',whenSel,hint)}${f('cf-emp','🏢 Empresa',empSel)}${f('cf-per','👤 Persona',persSel)}${f('cf-proj','📁 Proyecto',projSel)}${f('cf-ord','↕️ Orden',sortSel)}</div>${rango}
+    <div class="cf-foot"><span class="cf-count"><b>${nShown}</b> de ${base} citas${act?` · ${act} filtro${act>1?'s':''} activo${act>1?'s':''} <a onclick="clearCitaF()">Limpiar filtros</a>`:''}</span></div>
+  </div>`; }
 function citasHistorialHtml(c,cp){
-  let all=citasAll().filter(x=>x.c.id===c.id&&(!cp||cp.filter(x))).sort((a,b)=>((b.s.date||'')+(b.s.time||''))<((a.s.date||'')+(a.s.time||''))?-1:1);
+  if(!cp){ if(citaF.cid!==c.id){ citaF=Object.assign(citaF,{cid:c.id,emp:'',proj:'',per:''}); } }
+  const empOk=x=>cp||!citaF.emp?x.c.id===c.id:(citaF.emp==='*'||x.c.id===citaF.emp);
+  let all=citasAll().filter(x=>empOk(x)&&(!cp||cp.filter(x))).sort((a,b)=>((b.s.date||'')+(b.s.time||''))<((a.s.date||'')+(a.s.time||''))?-1:1);
+  let fil=null;
   if(cp){ const td=todayISO(), k=x=>(x.s.date||'')+(x.s.time||''); const fut=all.filter(x=>(x.s.date||'')>=td).sort((a,b)=>k(a)<k(b)?-1:1); const past=all.filter(x=>(x.s.date||'')<td); all=[...fut,...past]; }
+  else {
+    const base=all.length;
+    const pm={}; all.forEach(x=>{ pm[x.p.id]={id:x.p.id,name:x.p.name,cn:x.c.name}; }); const projs=Object.values(pm).sort((a,b)=>(a.cn+a.name).localeCompare(b.cn+b.name));
+    if(citaF.proj&&!pm[citaF.proj]) citaF.proj='';
+    const r=citaWhenRange(citaF.when);
+    let cur=all.filter(x=>!citaF.proj||x.p.id===citaF.proj).filter(x=>!r||(x.s.date&&x.s.date>=r[0]&&x.s.date<=r[1]));
+    const peo={}; cur.forEach(x=>citaPeople(x.s).forEach(id=>{ if(peo[id]) return; const st=store.d.staff.find(u=>u.id===id); if(st){ peo[id]={id,name:st.name||'—',staff:true}; return; } const cc=store.d.clients.find(cl=>(cl.people||[]).some(pp=>pp.id===id)); const pp=cc&&cc.people.find(pp=>pp.id===id); if(pp) peo[id]={id,name:pp.name||'—',staff:false,emp:citaF.emp==='*'||(citaF.emp&&citaF.emp!==c.id)?cc.name:''}; }));
+    const pers=Object.values(peo).sort((a,b)=>a.name.localeCompare(b.name));
+    if(citaF.per&&!peo[citaF.per]){ const st=store.person(citaF.per); pers.unshift({id:citaF.per,name:st.name||'—',staff:!!store.d.staff.find(u=>u.id===citaF.per)}); }   // sin citas con estos filtros: se respeta y la lista queda vacía
+    cur=cur.filter(x=>!citaF.per||citaPeople(x.s).includes(citaF.per));
+    const birth=x=>subBirth(x.s); const nw=new Date(Date.now()-3*864e5).toISOString();
+    const dk=x=>(x.s.date||'9999')+(x.s.time||'99:99');
+    if(citaF.sort==='asc') cur.sort((a,b)=>dk(a)<dk(b)?-1:dk(a)>dk(b)?1:0); else if(citaF.sort==='desc') cur.sort((a,b)=>dk(a)<dk(b)?1:dk(a)>dk(b)?-1:0);
+    else cur.sort((a,b)=>birth(a)<birth(b)?1:birth(a)>birth(b)?-1:(((b.s.date||'')+(b.s.time||''))<((a.s.date||'')+(a.s.time||''))?-1:1));
+    cur.forEach(x=>{ x.isNew=birth(x)!=='9'&&birth(x)>=nw; x.birth=birth(x); });
+    all=cur; fil=citaFiltrosHtml(c,base,projs,pers,cur.length);
+  }
+  const showCli=!cp&&!!citaF.emp&&citaF.emp!==c.id;
   const groups=[['todas','📅 Todas las citas','#2c6b4c',all],['pendiente','Sin respuesta','#6b7a73',all.filter(x=>x.est.k==='pendiente')],['reprogramar','Piden reprogramar','#9a7a00',all.filter(x=>x.est.k==='reprogramar')],['confirmado','Confirmadas','#1f7a44',all.filter(x=>x.est.k==='confirmado')],['cancelado','Canceladas','#c0392b',all.filter(x=>x.est.k==='cancelado')]];
   if(cp){ const secs=groups.slice(1).map(([k,l,col,arr])=>accSec('cpcitas',l,`<i class="cita-dot" style="background:${col}"></i>`,arr,x=>citaCard(x,false,true))).join(''); return secs||'<div class="muted">Aún no hay citas programadas.</div>'; }
-  const cur=groups.find(g=>g[0]===citaSel);
-  const fichas=groups.map(([k,l,col,arr])=>`<div class="lib-side-it${citaSel===k?' on':''}" onclick="selectCitaGrp('${k}')"><span class="lib-side-nm"><i class="cita-dot" style="background:${col}"></i>${l}</span><span class="lib-side-n">${arr.length}</span></div>`).join('');
-  const det=cur?`<div class="lib-det-h"><h3>${cur[1]} · ${cur[3].length}</h3></div><div class="lib-det-b">${cur[3].map(x=>citaCard(x,false,!!cp)).join('')||'<div class="muted" style="padding:10px">No hay citas en este estado.</div>'}</div>`
-    :`<div class="muted" style="padding:22px;text-align:center">Elige una ficha para ver las citas con su estado.${cp?'':'<br><span style="font-size:.78rem">Se crean al agregar participantes del cliente (🫱🏽‍🫲🏾) a una subtarea.</span>'}</div>`;
-  return `${cp?'':'<div class="sec-title"><h2>📅 Citas'+(typeof notionChip==='function'?notionChip():'')+'</h2></div>'}${all.length?`<div class="lib-split"><div class="lib-side">${fichas}</div><div class="lib-det">${det}</div></div>`:(cp?'<div class="muted">Aún no hay citas programadas.</div>':'<div class="muted">Este cliente aún no tiene citas. Se crean al agregar participantes del cliente (🫱🏽‍🫲🏾) a una subtarea.</div>')}`; }
+  const cur=groups.find(g=>g[0]===(citaSel||'todas'));
+  const fichas=groups.map(([k,l,col,arr])=>`<div class="lib-side-it${(citaSel||'todas')===k?' on':''}" onclick="selectCitaGrp('${k}')"><span class="lib-side-nm"><i class="cita-dot" style="background:${col}"></i>${l}</span><span class="lib-side-n">${arr.length}</span></div>`).join('');
+  const sub='<span class="cf-sub">'+({asc:'Más antigua primero',desc:'Más reciente primero',new:'Recién agregadas primero'})[citaF.sort]+'</span>';
+  const det=`<div class="lib-det-h"><h3>${cur[1]} · ${cur[3].length}</h3>${sub}</div><div class="lib-det-b">${cur[3].map(x=>citaCard(x,showCli,false)).join('')||'<div class="muted" style="padding:18px;text-align:center">No hay citas con estos filtros.</div>'}</div>`;
+  const anyCli=citasAll().some(x=>x.c.id===c.id);
+  return `<div class="sec-title"><h2>📅 Citas${typeof notionChip==='function'?notionChip():''}</h2></div>${(anyCli||citaF.emp)?`${fil}<div class="lib-split"><div class="lib-side">${fichas}</div><div class="lib-det">${det}</div></div>`:'<div class="muted">Este cliente aún no tiene citas. Se crean al agregar participantes del cliente (🫱🏽‍🫲🏾) a una subtarea.</div>'}`; }
 
 /* ================== FINANZAS POR CLIENTE (solo Dirección): programado · facturado · cobrado parcialmente · cobrado · conciliado ================== */
 const PAY_ST={programado:{t:'Programado',c:'#6b7a73',bg:'#eef0ec'},facturado:{t:'Facturado',c:'#2f5fa8',bg:'#eaf1fb'},parcial:{t:'Cobrado parcialmente',c:'#9a7a00',bg:'#fff7e0'},cobrado:{t:'Cobrado',c:'#1f7a44',bg:'#e8f6ee'},conciliado:{t:'Conciliado',c:'#5b4fc9',bg:'#efecfb'}};
@@ -4922,11 +5035,12 @@ function smSesionPane(s0,t,c){
     <div class="field"><label>Temario (quién presenta cada tema)</label><div id="sm-tem">${rows}</div><button type="button" class="btn ghost sm" style="margin-top:6px" onclick="smTemAdd()">＋ Agregar tema</button></div>
     <div class="field"><label>Respuesta del cliente</label>${resp}</div>
     <div class="field"><button type="button" class="btn ghost" onclick="copySessionLink('${t.id}','${s0.id}')">🔗 Copiar link de la sesión para el cliente</button><div class="hint">El cliente ve esta información sin iniciar sesión y puede confirmar, reprogramar o cancelar (con razón).</div></div>
+    ${typeof cmBtnHtml==='function'&&cmBtnHtml(t.id,s0.id,true)?`<div class="field">${cmBtnHtml(t.id,s0.id,true)}${typeof cmSentHtml==='function'?cmSentHtml(citaRootS(s0)):''}<div class="hint">Llega a los contactos del cliente con correo en su ficha, con la fecha, el lugar y botones para confirmar, reprogramar o cancelar. Usa lo ya guardado: guarda antes los cambios.</div></div>`:''}
   </div>`; }
 /* ================== PÁGINA PÚBLICA DE LA SESIÓN (la ve el cliente sin iniciar sesión) ================== */
 let publicSes=null, sesModal=null;
-function takeSesionHash(){ const m=(location.hash||'').match(/^#\/sesion\/([^/]+)\/([^/]+)\/([^/]+)$/); if(!m) return null; const d=x=>{ try{ return decodeURIComponent(x); }catch(_){ return x; } };
-  try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){} return {tid:d(m[1]),sid:d(m[2]),token:d(m[3])}; }
+function takeSesionHash(){ const m=(location.hash||'').match(/^#\/sesion\/([^/]+)\/([^/]+)\/([^/]+)(?:\/(confirmar|reprogramar|cancelar))?$/); if(!m) return null; const d=x=>{ try{ return decodeURIComponent(x); }catch(_){ return x; } };
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){} return {tid:d(m[1]),sid:d(m[2]),token:d(m[3]),acc:m[4]||''}; }
 let shareSesionAtLoad=takeSesionHash();
 function sesFind(){ if(!publicSes) return null; const t=store.task(publicSes.tid); const s=t&&(t.subtasks||[]).find(x=>x.id===publicSes.sid); if(!s||!s.shareToken||s.shareToken!==publicSes.token) return {ok:false};
   if(s.unida){ const R=citaRoot(t,s); if(R.s!==s){ const pp=store.project(R.t.projectId)||{}; return {ok:true,t:R.t,s:R.s,p:pp,c:store.client(pp.clientId)||{people:[],name:''}}; } }
@@ -4966,7 +5080,8 @@ function sesPubModal(){ if(!sesModal) return ''; const f=sesFind(); if(!f||!f.ok
   if(sesModal.type==='cancelado'||sesModal.type==='reprogramar'){ const cancel=sesModal.type==='cancelado';
     return wrap(cancel?'Cancelar la sesión':'Pedir reprogramación',cancel
       ?`<p class="muted" style="margin-top:0">Cuéntanos la <b>razón o circunstancia</b> de la cancelación. <b>Es obligatoria</b> y, una vez enviada, no se puede editar.</p><textarea id="ps-in" rows="4" style="width:100%;padding:10px;border:2px solid var(--line);border-radius:10px;font-family:inherit" placeholder="Motivo de la cancelación…"></textarea><div class="wiz-actions"><button class="btn ghost" onclick="closeSesModal()">Volver</button><button class="btn" style="background:#c0392b;border-color:#c0392b" onclick="sesEnviar('cancelado')">Enviar cancelación</button></div>`
-      :`<p class="muted" style="margin-top:0">Escribe la <b>razón, motivo o circunstancia</b> por la que necesitas reprogramar y <b>propón las fechas y horarios</b> que te acomodan. <b>Es obligatorio</b> y, una vez enviado, no se puede editar.</p><textarea id="ps-in" rows="5" style="width:100%;padding:10px;border:2px solid var(--line);border-radius:10px;font-family:inherit" placeholder="Ej. Ese día estaré de viaje. Podría ser el jueves 22 a las 11:00 o el viernes 23 por la tarde."></textarea><div class="wiz-actions"><button class="btn ghost" onclick="closeSesModal()">Volver</button><button class="btn" onclick="sesEnviar('reprogramar')">Enviar solicitud</button></div>`); }
+      :`<p class="muted" style="margin-top:0">Escribe la <b>razón, motivo o circunstancia</b> por la que necesitas reprogramar y <b>propón las fechas y horarios</b> que te acomodan. <b>Es obligatorio</b> y, una vez enviado, no se puede editar.</p><textarea id="ps-in" rows="5" style="width:100%;padding:10px;border:2px solid var(--line);border-radius:10px;font-family:inherit" placeholder="Ej. Ese día estaré de viaje. Podría ser el jueves 22 a las 11:00 o el viernes 23 por la tarde."></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><label style="flex:1;min-width:150px;font-size:.82rem">Fecha que propones <span class="muted">(opcional)</span><input type="date" id="ps-fecha" min="${todayISO()}" style="width:100%"></label><label style="width:120px;font-size:.82rem">Hora<input type="time" id="ps-hora" style="width:100%"></label></div><div class="wiz-actions"><button class="btn ghost" onclick="closeSesModal()">Volver</button><button class="btn" onclick="sesEnviar('reprogramar')">Enviar solicitud</button></div>`); }
+  if(sesModal.type==='confirmar') return wrap('Confirmar asistencia',`<p style="margin-top:0">¿Confirmas tu asistencia a <b>${mdEsc(f.s.name)}</b>?</p><p class="muted">🗓️ ${mdEsc(sesWhen(f.s))}</p><div class="wiz-actions"><button class="btn ghost" onclick="closeSesModal()">Volver</button><button class="btn" style="background:#1f7a44;border-color:#1f7a44" onclick="sesRespond('confirmado','')">✅ Sí, confirmo</button></div>`);
   if(sesModal.type==='tema') return wrap('Agregar un tema a la agenda',`<p class="muted" style="margin-top:0">Se agregará con el logo de ${mdEsc(f.c.name)}.</p><input id="ps-in" placeholder="Tema que quieres tratar" maxlength="140" onkeydown="if(event.key==='Enter'){event.preventDefault();sesAgregarTema()}"><div class="wiz-actions"><button class="btn ghost" onclick="closeSesModal()">Cancelar</button><button class="btn" onclick="sesAgregarTema()">Agregar</button></div>`);
   if(sesModal.type==='contacto'){ const u=store.person(sesModal.id); const raw=(u.phoneWork||u.phonePersonal||'').replace(/[^\d]/g,''); const num=raw.length===10?'52'+raw:raw;
     return wrap(mdEsc(u.name),`<div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">${sesAv(u,64)}<div><b>${mdEsc(u.name)}</b><div class="muted">${mdEsc(u.role||'Nuwek')}</div></div></div>${num?`<div class="ps-contact"><a class="ps-cbtn wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/${num}?text=${encodeURIComponent('Hola '+(u.name||'').split(' ')[0]+', te escribo sobre la sesión «'+(f.s.name)+'».')}">💬 WhatsApp</a><a class="ps-cbtn call" href="tel:+${num}">📞 Llamar</a></div>`:'<div class="muted">Esta persona aún no tiene teléfono registrado.</div>'}`); }
@@ -4980,7 +5095,13 @@ async function sesRespond(estado,razon,propuestas){ const f=sesFind(); if(!f||!f
   try{ await dbPatchSubtask(f.t.id,f.s.id,(sub)=>{ if(sesLast(sub)&&!sesCanRespond(sub)) throw new Error('Esta sesión ya tiene una respuesta registrada.');
       const ses=Object.assign({},sub.sesion||{}); const now=new Date(); ses.respuestas=(ses.respuestas||[]).concat([{id:'rs_'+Date.now().toString(36),ts:now.toISOString(),tsN:now.getTime(),estado,razon:razon||'',propuestas:propuestas||[]}]); sub.sesion=ses; });
     sesModal=null; render(); }catch(e){ alert('No se pudo enviar tu respuesta: '+(e.message||e)); render(); } }
-function sesEnviar(estado){ const r=(val('ps-in')||'').trim(); if(r.length<(estado==='reprogramar'?10:3)){ alert(estado==='reprogramar'?'Cuéntanos la razón y propón las fechas que te acomodan (escríbelo con un poco más de detalle).':'Escribe la razón (es obligatoria).'); return; } sesRespond(estado,r,[]); }
+function sesEnviar(estado){ const r=(val('ps-in')||'').trim(); const fe=estado==='reprogramar'?(val('ps-fecha')||''):'', ho=fe?(val('ps-hora')||''):''; if(r.length<(estado==='reprogramar'&&!fe?10:3)){ alert(estado==='reprogramar'?'Cuéntanos la razón y propón las fechas que te acomodan (escríbelo con un poco más de detalle).':'Escribe la razón (es obligatoria).'); return; } sesRespond(estado,r,fe?[{fecha:fe,hora:ho}]:[]); }
+/* [CITAS · CORREO 2026-11-27] los botones del correo abren #/sesion/…/confirmar|reprogramar|cancelar: se abre esa respuesta
+   (si la cita todavía acepta respuesta; si ya respondió, solo se ve la página) */
+function sesAutoAccion(n){ if(!publicSes||!publicSes.acc) return; const f=sesFind(); if(!f) return;
+  if(!f.ok){ if((n||0)<20) setTimeout(()=>sesAutoAccion((n||0)+1),500); return; }   // los datos aún no llegan
+  const a=publicSes.acc; publicSes.acc=''; if(!sesCanRespond(f.s)||citaKind(f.s)==='interna') return;
+  openSesModal(a==='confirmar'?'confirmar':a==='cancelar'?'cancelado':'reprogramar'); }
 function sesConfirmar(){ if(confirm('¿Confirmas tu asistencia a esta sesión?')) sesRespond('confirmado',''); }
 async function sesAgregarTema(){ const ti=(val('ps-in')||'').trim(); if(ti.length<2){ alert('Escribe el tema.'); return; } const f=sesFind(); if(!f||!f.ok) return;
   try{ await dbPatchSubtask(f.t.id,f.s.id,(sub)=>{ const ses=Object.assign({},sub.sesion||{}); ses.temario=(ses.temario||[]).concat([{id:'tm_'+Date.now().toString(36),titulo:ti,por:'cliente',personId:'',by:'cliente',ts:new Date().toISOString()}]); sub.sesion=ses; });
@@ -5220,7 +5341,7 @@ function viewPublicTask(){
     <h4 style="margin:18px 0 6px">Subtareas (${done}/${tot})</h4>${subs||'<div class="muted">Sin subtareas.</div>'}
     <div class="pub-cta"><div class="muted">Vista de solo lectura. Para editar, comentar o marcar avances, inicia sesión.</div><button class="btn" onclick="goLoginFromShare()">Iniciar sesión para editar</button></div>
   </div></div>`; }
-window.addEventListener('hashchange',()=>{ const ss=takeSesionHash(); if(ss){ publicSes=ss; render(); return; } const id=takeShareHash(); if(id) handleShareLink(id); });
+window.addEventListener('hashchange',()=>{ const ss=takeSesionHash(); if(ss){ publicSes=ss; render(); setTimeout(sesAutoAccion,80); return; } const id=takeShareHash(); if(id) handleShareLink(id); });
 
 /* ================== [URL POR SECCIÓN 2026-11-19] la dirección dice en qué sección estás ==================
    Ejemplos: #/mis-pendientes · #/agenda · #/kanban · #/mi-desempeno · #/clientes · #/clientes/<id>/citas

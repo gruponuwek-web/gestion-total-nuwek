@@ -19,6 +19,8 @@
 //     Google (refresh token) y entrega al portal un permiso nuevo de 1 h cuando lo pide, sin ventanas y en cualquier
 //     navegador. Necesita la propiedad GOOGLE_CLIENT_SECRET (secreto del cliente OAuth del portal en Google Cloud).
 //     Los permisos se guardan en las Propiedades del script como GTOKEN:<id de la persona> (solo editores del script los ven).
+//   - action "citaCorreo": manda a los contactos del cliente la invitación o el recordatorio de una cita con botones
+//     Confirmar / Reprogramar / Cancelar (ver [CITAS · CORREO CON CONFIRMACIÓN] al final). Solo Dirección, Gerencia y PM.
 // Las columnas se reconocen por su nombre (sin importar acentos ni mayúsculas) y por su tipo; las que no existan en la
 // tabla simplemente no se llenan. Si falta la columna de texto «ID portal», el script la crea sola.
 
@@ -443,6 +445,7 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 function handle_(b) {
   if (b.action === 'login') return login_(b);
   if (/^g(token|link|unlink)$/.test(b.action || '')) return gauth_(b, checkPass_(b.st));
+  if (b.action === 'citaCorreo') return citaCorreo_(b, checkPass_(b.st));   // no necesita Notion
   if (!token_() || !db_()) throw err_('Faltan NOTION_TOKEN y/o NOTION_DB_CITAS en las propiedades del script.', 'config', 500);
   checkPass_(b.st);
   if (b.action === 'ping') return { ok: true, db: dbTag_() };
@@ -468,7 +471,7 @@ function doPost(e) {
 }
 /* abrir la URL del script en el navegador muestra si está configurado (no revela la llave) */
 function doGet() {
-  return out_({ ok: true, servicio: 'Puente Portal Nuwek → Notion', configurado: !!(token_() && db_()), google: !!gSecret_() });
+  return out_({ ok: true, servicio: 'Puente Portal Nuwek → Notion', configurado: !!(token_() && db_()), google: !!gSecret_(), correos: true });
 }
 
 /* ▶ diagnosticoNotion: dice a qué espacio de Notion pertenece la llave y qué páginas/tablas tiene compartidas (no muestra la llave) */
@@ -554,6 +557,12 @@ function probarGoogle() {
 // Así ya no hace falta abrir el portal ni «volver a guardar» para que Google quede al día.
 const GS_TZ = 'America/Mexico_City', GS_DAYS = 365;
 const GS_API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+// [GOOGLE · INVITADOS 2026-11-27] el evento del RESPONSABLE lleva como asistentes a los invitados: Google les manda la
+// invitación por correo y les aparece en su calendario aunque nunca hayan entrado al portal.
+//  - Compañeros de Nuwek («equipo») con correo en su ficha que NO tienen Google conectado al Puente (los conectados ya reciben su propio evento).
+//  - Contactos del cliente («invitados») con correo, solo si GS_INV_CLIENTES = true.
+// Para no mandar de golpe invitaciones de series ya agendadas: solo sesiones de los próximos GS_INV_DIAS días o creadas desde GS_INV_DESDE.
+const GS_INV_EQUIPO = true, GS_INV_CLIENTES = true, GS_INV_DIAS = 14, GS_INV_DESDE = '2026-11-27';
 
 function sbAll_(path) {
   const out = [];
@@ -585,6 +594,9 @@ function gsBody_(a) {
     b.start = { dateTime: s.date + 'T' + gsPad_(hh) + ':' + gsPad_(mm) + ':00', timeZone: GS_TZ };
     b.end = { dateTime: gsAddMin_(s.date, hh, mm, dur), timeZone: GS_TZ };
   } else { b.start = { date: s.date }; b.end = { date: gsNextDay_(s.date) }; }
+  if (a.inv && a.inv.length) { b.attendees = a.inv.map((email) => ({ email })); b.guestsCanSeeOtherGuests = true; }
+  // [CITAS · CORREO] la invitación de Google lleva el mismo link para confirmar / reprogramar / cancelar en GN
+  if (a.inv && a.inv.length && s.shareToken && (s.invitados || []).length) { const base = cmBase_(prop_('GN_URL')); if (base) b.description += '\n\nConfirma, reprograma o cancela tu asistencia aquí: ' + cmLink_(base, a.t.id, s, ''); }
   return b;
 }
 /* inicio/fin comparables: 'yyyy-MM-dd' (todo el día) o 'yyyy-MM-ddTHH:mm' en hora de México */
@@ -602,6 +614,17 @@ function gsActs_(whos) {
   const lim = Utilities.formatDate(new Date(Date.now() + GS_DAYS * 86400000), GS_TZ, 'yyyy-MM-dd');
   const proys = {}; sbAll_('proyectos?select=id,name').forEach((p) => { proys[p.id] = p; });
   const tareas = sbAll_('tareas?select=id,name,proyecto_id,status,responsible_id,due_date,subtasks');
+  const mailStaff = {}; sbAll_('personal?select=id,gmail').forEach((u) => { if (u.gmail && /@/.test(u.gmail)) mailStaff[u.id] = String(u.gmail).trim().toLowerCase(); });
+  const mailCli = {};
+  if (GS_INV_CLIENTES) sbAll_('clientes?select=id,contactos').forEach((c) => (c.contactos || []).forEach((q) => { if (q && q.id && q.email && /@/.test(q.email)) mailCli[q.id] = String(q.email).trim().toLowerCase(); }));
+  const limInv = Utilities.formatDate(new Date(Date.now() + GS_INV_DIAS * 86400000), GS_TZ, 'yyyy-MM-dd');
+  const asistentes = (s) => {
+    if (!(s.date <= limInv || String(s.createdAt || '').slice(0, 10) >= GS_INV_DESDE)) return [];
+    const out = [];
+    if (GS_INV_EQUIPO) (s.team || []).forEach((id) => { if (id !== s.personId && whos.indexOf(id) < 0 && mailStaff[id]) out.push(mailStaff[id]); });
+    if (GS_INV_CLIENTES) (s.invitados || []).forEach((id) => { if (mailCli[id]) out.push(mailCli[id]); });
+    return out.filter((m, i) => out.indexOf(m) === i);
+  };
   const por = {}, hechas = {}; whos.forEach((w) => { por[w] = []; });
   tareas.forEach((t) => {
     const p = proys[t.proyecto_id];
@@ -612,7 +635,7 @@ function gsActs_(whos) {
       if (!p || s.isSeries || !s.date || s.date < hoy || s.date > lim) return;
       whos.forEach((w) => {
         const rol = s.personId === w ? 'resp' : (s.team || []).indexOf(w) >= 0 ? 'equipo' : (s.invitados || []).indexOf(w) >= 0 ? 'invitado' : '';
-        if (rol) por[w].push({ key: s.id, s, t, p, rol });
+        if (rol) por[w].push({ key: s.id, s, t, p, rol, inv: rol === 'resp' ? asistentes(s) : [] });
       });
     });
     if (p && !cerrada && t.responsible_id && por[t.responsible_id] && t.due_date && t.due_date >= hoy && t.due_date <= lim)
@@ -655,7 +678,12 @@ function gsPersona_(who, acts, hechas, hoy, dry) {
   acts.forEach((a) => {
     if (n >= 60) return;
     const b = gsBody_(a), ev = ya[a.key];
-    if (!ev) { if (call('post', GS_API, b)) res.creadas++; n++; return; }
+    if (!ev) { if (call('post', GS_API + (b.attendees ? '?sendUpdates=all' : ''), b)) { res.creadas++; if (b.attendees) res.invitados = (res.invitados || 0) + b.attendees.length; } n++; return; }
+    if (b.attendees) {   // al evento que ya existe se le suman los invitados que le falten (nunca se quita a nadie)
+      const ya2 = (ev.attendees || []).map((x) => String(x.email || '').toLowerCase());
+      const nuevos = b.attendees.filter((x) => ya2.indexOf(x.email) < 0);
+      if (nuevos.length) { if (call('patch', GS_API + '/' + encodeURIComponent(ev.id) + '?sendUpdates=all', { attendees: (ev.attendees || []).concat(nuevos), guestsCanSeeOtherGuests: true })) res.invitados = (res.invitados || 0) + nuevos.length; n++; }
+    }
     if (gsWhen_(ev.start) !== gsWhen_(b.start) || gsWhen_(ev.end) !== gsWhen_(b.end) || (ev.summary || '') !== b.summary) {
       const fix = (x) => (x.dateTime ? Object.assign({ date: null }, x) : Object.assign({ dateTime: null, timeZone: null }, x));
       if (call('patch', GS_API + '/' + encodeURIComponent(ev.id), { summary: b.summary, start: fix(b.start), end: fix(b.end) })) res.movidas++; n++;
@@ -710,7 +738,203 @@ function diagnosticoGoogle() {
     let r; try { r = gsPersona_(w, A.por[w], A.hechas, A.hoy, true); } catch (e) { r = { error: e.message }; }
     const msg = r.sinPermiso ? 'PERMISO VENCIDO o quitado → debe Desconectar y volver a Conectar Google en el portal (' + r.sinPermiso + ')'
       : r.error ? 'error: ' + r.error
-      : 'pendientes ' + r.pendientes + ' · faltan en Google ' + r.creadas + ' · con hora/nombre distinto ' + r.movidas + ' · terminadas que siguen en Google ' + r.quitadas;
+      : 'pendientes ' + r.pendientes + ' · faltan en Google ' + r.creadas + ' · con hora/nombre distinto ' + r.movidas + ' · terminadas que siguen en Google ' + r.quitadas + ' · invitaciones por mandar ' + (r.invitados || 0);
     Logger.log((nombre[w] || w) + ': ' + msg);
   });
+}
+
+// ---------- [CITAS · CORREO CON CONFIRMACIÓN 2026-11-27] ----------
+// Dirección, Gerencia y PM mandan desde GN (botón ✉️ de la cita) un correo a los contactos del cliente que están en la
+// cita y tienen correo en su ficha. El correo trae la fecha, el lugar (link de Meet o dirección), el objetivo, quién va
+// por Nuwek y tres botones: CONFIRMAR / REPROGRAMAR / CANCELAR.
+// Los botones abren la página de la sesión en GN (la misma del «🔗 link de la sesión», con su código secreto) con la
+// respuesta ya elegida; esa página la guarda en la cita como hoy: Confirmadas / Piden reprogramar / Canceladas.
+// El Puente solo LEE Supabase (no escribe nada en la cita).
+// Recordatorio automático: a las citas a las que ya se les mandó la invitación a mano, el disparador recordatoriosCitas
+// (cada hora) les manda UN recordatorio CM_RECORDATORIO_HORAS antes. No se manda si el cliente canceló o pidió reprogramar.
+// Si cambia la fecha o la hora, se puede volver a recordar. Apagar los automáticos: CM_AUTO = false.
+// Los correos salen de la cuenta de Google dueña de este script (la que implementó la app web). Cupo diario de Google:
+// ~100 destinatarios con Gmail normal, 1,500 con Google Workspace.
+const CM_AUTO = true, CM_RECORDATORIO_HORAS = 24;
+const CM_PERMS = ['gerencia', 'gerente', 'pm'];   // Dirección, Gerencia, PM
+const CM_MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const CM_DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const cmEsc_ = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cmMail_ = (m) => { m = String(m || '').trim().toLowerCase(); return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m) ? m : ''; };
+const sb1_ = (path) => sbAll_(path)[0] || null;
+/* dirección de GN (la manda el navegador; se guarda en GN_URL para los recordatorios automáticos) */
+function cmBase_(v) { const s = String(v || '').split('#')[0].trim(); return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : ''; }
+function cmStaff_(id) { return id ? sb1_('personal?id=eq.' + encodeURIComponent(id) + '&select=id,name,perm,active,gmail,email_work') : null; }
+/* ¿la persona es Dirección, Gerencia o PM? (por su perfil base o por un perfil personalizado basado en esos) */
+function cmPuede_(u) {
+  if (!u || u.active === false) return false;
+  try {
+    const pf = sbAll_('perfiles?select=id,base,miembros').filter((x) => (x.miembros || []).indexOf(u.id) >= 0)[0];
+    if (pf) return CM_PERMS.indexOf(pf.base || 'colab') >= 0;
+  } catch (_) {}   // la tabla de perfiles puede no existir todavía
+  return CM_PERMS.indexOf(u.perm || 'colab') >= 0;
+}
+
+/* la cita (o la principal, si está «unida» a otra), su tarea, proyecto, cliente y los contactos del cliente invitados */
+function cmCita_(tid, sid) {
+  const tarea = (id) => sb1_('tareas?id=eq.' + encodeURIComponent(id) + '&select=id,name,proyecto_id,responsible_id,status,subtasks');
+  const sub = (t, id) => (t && t.subtasks || []).filter((x) => x && x.id === id)[0];
+  let t = tarea(tid), s = sub(t, sid);
+  if (s && s.unida && s.unida.tid) { const t2 = s.unida.tid === t.id ? t : tarea(s.unida.tid), s2 = sub(t2, s.unida.sid); if (s2 && !s2.unida) { t = t2; s = s2; } }
+  if (!s) throw err_('La cita ya no existe.', 'cita', 404);
+  const p = t.proyecto_id ? sb1_('proyectos?id=eq.' + encodeURIComponent(t.proyecto_id) + '&select=id,name,cliente_id') : null;
+  const c = p && p.cliente_id ? sb1_('clientes?id=eq.' + encodeURIComponent(p.cliente_id) + '&select=id,name,location,contactos') : null;
+  const inv = s.invitados || [];
+  return { t, s, p: p || {}, c: c || {}, contactos: ((c && c.contactos) || []).filter((q) => q && inv.indexOf(q.id) >= 0) };
+}
+function cmUltima_(s) { const r = (s.sesion && s.sesion.respuestas) || []; return r.length ? r[r.length - 1] : null; }
+function cmAbierta_(s) { const l = cmUltima_(s); return !l || (((s.sesion && s.sesion.reabierta) || 0) > (l.tsN || 0)); }
+const cmHora_ = (s) => String(s.time || '').trim().match(/^(\d{1,2}):(\d{2})/);
+function cmCuando_(s) {
+  if (!s.date) return 'Fecha por confirmar';
+  const p = s.date.split('-').map(Number), d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+  let r = CM_DIAS[d.getUTCDay()] + ' ' + p[2] + ' de ' + CM_MESES[p[1] - 1] + ' de ' + p[0];
+  const m = cmHora_(s);
+  if (m) {
+    r += ', ' + gsPad_(+m[1]) + ':' + m[2];
+    if (+s.durMin) { const e = (+m[1]) * 60 + (+m[2]) + (+s.durMin); r += ' a ' + gsPad_(Math.floor(e / 60) % 24) + ':' + gsPad_(e % 60); }
+    r += ' (hora del centro de México)';
+  }
+  return r;
+}
+/* inicio de la cita en ms (México ya no cambia de horario: siempre -06:00). Sin hora = 9:00 */
+function cmInicio_(s) { if (!s.date) return NaN; const m = cmHora_(s); return Date.parse(s.date + 'T' + (m ? gsPad_(+m[1]) + ':' + m[2] : '09:00') + ':00-06:00'); }
+const cmCuandoKey_ = (s) => (s.date || '') + ' ' + (s.time || '');
+function cmLink_(base, tid, s, acc) { return base + '#/sesion/' + encodeURIComponent(tid) + '/' + encodeURIComponent(s.id) + '/' + encodeURIComponent(s.shareToken) + (acc ? '/' + acc : ''); }
+
+function cmCorreo_(k, tipo, base, q, nuwek) {
+  const { t, s, c } = k, ses = s.sesion || {}, lug = ses.lugar || {}, last = cmUltima_(s), abierta = cmAbierta_(s);
+  const nombre = String(q.name || '').split(' ')[0];
+  const btn = (txt, acc, bg) => '<a href="' + cmEsc_(cmLink_(base, t.id, s, acc)) + '" style="display:inline-block;margin:4px 8px 4px 0;padding:12px 20px;border-radius:8px;background:' + bg + ';color:#ffffff;font-weight:bold;text-decoration:none;font-size:15px">' + txt + '</a>';
+  let lugar, lugarTxt;
+  if (lug.tipo === 'presencial') {
+    const dir = lug.direccion || c.location || '';
+    lugar = dir ? '📍 <b>Presencial:</b> ' + cmEsc_(dir) + ' · <a href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(dir) + '">ver mapa</a>' : '📍 <b>Presencial</b> (dirección por confirmar)';
+    lugarTxt = 'Presencial: ' + (dir || 'dirección por confirmar');
+  } else if (lug.link) {
+    const u = /^https?:\/\//i.test(lug.link) ? lug.link : 'https://' + lug.link;
+    lugar = '💻 <b>Videollamada:</b> <a href="' + cmEsc_(u) + '">' + cmEsc_(u) + '</a>';
+    lugarTxt = 'Videollamada: ' + u;
+  } else { lugar = '💻 <b>Videollamada</b> (el link se compartirá pronto)'; lugarTxt = 'Videollamada (link por confirmar)'; }
+  const fecha = cmCuando_(s);
+  const conf = last && last.estado === 'confirmado' && !abierta;
+  const intro = tipo === 'recordatorio'
+    ? 'Te recordamos tu próxima sesión con Nuwek.' + (conf ? ' Ya nos confirmaste tu asistencia, ¡gracias!' : ' ¿Nos confirmas tu asistencia?')
+    : 'Te invitamos a la siguiente sesión con Nuwek. Por favor confírmanos tu asistencia con uno de los botones.';
+  const botones = abierta
+    ? btn('✅ CONFIRMAR', 'confirmar', '#1f7a44') + btn('🔁 REPROGRAMAR', 'reprogramar', '#b38900') + btn('❌ CANCELAR', 'cancelar', '#c0392b')
+    : btn('Ver los detalles de la sesión', '', '#2c6b4c');
+  const notaGoogle = GS_INV_CLIENTES ? '<p style="color:#6b7a73;font-size:12px">Si también te llegó la invitación de Google Calendar, es la misma reunión: estos botones son para avisarnos a nosotros si asistes.</p>' : '';
+  const html = '<div style="font-family:Arial,Helvetica,sans-serif;color:#1d2a24;max-width:560px;margin:0 auto">'
+    + '<div style="background:#2c6b4c;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0;font-weight:bold;font-size:16px">Nuwek · ' + (tipo === 'recordatorio' ? 'Recordatorio de sesión' : 'Invitación a sesión') + '</div>'
+    + '<div style="border:1px solid #dfe6e2;border-top:0;padding:18px;border-radius:0 0 10px 10px">'
+    + '<p>Hola' + (nombre ? ' ' + cmEsc_(nombre) : '') + ',</p><p>' + intro + '</p>'
+    + '<h2 style="margin:14px 0 6px;font-size:19px">' + cmEsc_(s.name || 'Sesión') + '</h2>'
+    + '<p style="margin:4px 0">🗓️ <b>' + cmEsc_(fecha) + '</b></p><p style="margin:4px 0">' + lugar + '</p>'
+    + (ses.objetivo ? '<p style="margin:10px 0 4px"><b>🎯 Objetivo:</b></p><p style="margin:0;white-space:pre-line">' + cmEsc_(String(ses.objetivo).slice(0, 1500)) + '</p>' : '')
+    + (nuwek.length ? '<p style="margin:10px 0 4px">👥 <b>Por Nuwek:</b> ' + cmEsc_(nuwek.join(', ')) + '</p>' : '')
+    + '<div style="margin:18px 0 8px">' + botones + '</div>'
+    + (abierta ? '<p style="color:#6b7a73;font-size:12px">Si reprogramas o cancelas, te pediremos el motivo y, si quieres, una fecha que te acomode.</p>' : '')
+    + notaGoogle + '</div></div>';
+  const txt = 'Hola' + (nombre ? ' ' + nombre : '') + ',\n\n' + intro + '\n\n' + (s.name || 'Sesión') + '\n' + fecha + '\n' + lugarTxt + '\n\n'
+    + (abierta ? 'Confirmar: ' + cmLink_(base, t.id, s, 'confirmar') + '\nReprogramar: ' + cmLink_(base, t.id, s, 'reprogramar') + '\nCancelar: ' + cmLink_(base, t.id, s, 'cancelar') : 'Detalles: ' + cmLink_(base, t.id, s, ''));
+  const corto = s.date ? (+s.date.slice(8, 10)) + ' ' + CM_MESES[+s.date.slice(5, 7) - 1].slice(0, 3) + (cmHora_(s) ? ' ' + cmHora_(s)[0] : '') : '';
+  const subject = (tipo === 'recordatorio' ? 'Recordatorio: ' : 'Confirma tu asistencia: ') + (s.name || 'Sesión') + (corto ? ' · ' + corto : '');
+  return { subject, html, txt };
+}
+
+/* manda el correo a cada contacto con correo. Devuelve { enviados:[correos], sinCorreo:[nombres], cupo } */
+function cmEnviar_(k, tipo, base) {
+  const { t, s } = k;
+  if (!s.shareToken) throw err_('La cita aún no tiene link para el cliente.', 'cita', 400);
+  const staff = {}; sbAll_('personal?select=id,name,gmail,email_work').forEach((u) => { staff[u.id] = u; });
+  const respId = s.personId || t.responsible_id, resp = staff[respId] || {};
+  const replyTo = cmMail_(resp.gmail) || cmMail_(resp.email_work);
+  const nuwek = [respId].concat(s.team || []).filter((id, i, a) => id && staff[id] && a.indexOf(id) === i).map((id) => staff[id].name || '');
+  const enviados = [], sinCorreo = [], ya = {};
+  k.contactos.forEach((q) => {
+    const mail = cmMail_(q.email);
+    if (!mail) { sinCorreo.push(q.name || 'Contacto sin nombre'); return; }
+    if (ya[mail]) return; ya[mail] = 1;
+    if (MailApp.getRemainingDailyQuota() < 1) { sinCorreo.push((q.name || mail) + ' (se acabó el cupo de correos de hoy)'); return; }
+    const m = cmCorreo_(k, tipo, base, q, nuwek);
+    const o = { to: mail, subject: m.subject, htmlBody: m.html, body: m.txt, name: 'Nuwek' + (resp.name ? ' · ' + resp.name : '') };
+    if (replyTo) o.replyTo = replyTo;
+    MailApp.sendEmail(o);
+    enviados.push(mail);
+  });
+  if (enviados.length) {
+    const key = 'CMAIL:' + s.id, props = PropertiesService.getScriptProperties();
+    let reg = {}; try { reg = JSON.parse(props.getProperty(key) || '{}') || {}; } catch (_) {}
+    reg.tid = t.id;
+    if (tipo === 'invitacion') { reg.inv = Date.now(); reg.invKey = cmCuandoKey_(s); } else reg.rem = cmCuandoKey_(s);
+    props.setProperty(key, JSON.stringify(reg));
+  }
+  return { enviados, sinCorreo, cupo: MailApp.getRemainingDailyQuota() };
+}
+
+/* acción «citaCorreo» del portal: { tid, sid, tipo: 'invitacion' | 'recordatorio', base } */
+function citaCorreo_(b, who) {
+  if (!cmPuede_(cmStaff_(who))) throw err_('Solo Dirección, Gerencia o PM pueden mandar invitaciones a los clientes.', 'permiso', 403);
+  const base = cmBase_(b.base); if (!base) throw err_('Falta la dirección de GN.', 'cita', 400);
+  if (prop_('GN_URL') !== base) PropertiesService.getScriptProperties().setProperty('GN_URL', base);
+  const k = cmCita_(String(b.tid || ''), String(b.sid || ''));
+  if (!k.contactos.length) throw err_('La cita no tiene contactos del cliente.', 'sincorreo', 400);
+  const tipo = b.tipo === 'recordatorio' ? 'recordatorio' : 'invitacion';
+  const r = cmEnviar_(k, tipo, base);
+  if (!r.enviados.length) throw err_('No se mandó ningún correo: ' + (r.sinCorreo.join(', ') || 'sin contactos') + '.', 'sincorreo', 400);
+  return Object.assign({ ok: true, tipo, tid: k.t.id, sid: k.s.id }, r);
+}
+
+/* función del disparador (cada hora): recordatorio automático antes de cada cita ya invitada */
+function recordatoriosCitas() {
+  if (!CM_AUTO) return;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return;
+  try {
+    const props = PropertiesService.getScriptProperties(), all = props.getProperties();
+    const base = cmBase_(all.GN_URL); if (!base) return;
+    const now = Date.now();
+    Object.keys(all).filter((x) => x.indexOf('CMAIL:') === 0).forEach((key) => {
+      let reg; try { reg = JSON.parse(all[key]) || {}; } catch (_) { props.deleteProperty(key); return; }
+      try {
+        const k = cmCita_(reg.tid, key.slice(6)), s = k.s, st = cmInicio_(s), ck = cmCuandoKey_(s);
+        if (isNaN(st)) return;
+        if (st < now - 3 * 86400000) { props.deleteProperty(key); return; }   // ya pasó: se olvida
+        if (st < now || st - now > CM_RECORDATORIO_HORAS * 3600000 || reg.rem === ck) return;
+        const marca = () => { reg.rem = ck; props.setProperty(key, JSON.stringify(reg)); };
+        if (s.done || k.t.status === 'done' || !k.contactos.length) return marca();
+        if (reg.invKey === ck && now - (reg.inv || 0) < 12 * 3600000) return marca();   // la invitación acaba de llegar
+        const last = cmUltima_(s);
+        if (last && !cmAbierta_(s) && (last.estado === 'cancelado' || last.estado === 'reprogramar')) return marca();
+        const r = cmEnviar_(k, 'recordatorio', base);
+        console.log('Recordatorio «' + s.name + '» → ' + (r.enviados.join(', ') || 'nadie') + (r.sinCorreo.length ? ' · sin correo: ' + r.sinCorreo.join(', ') : ''));
+        if (!r.enviados.length) marca();
+      } catch (e) {
+        if (e.status === 404) props.deleteProperty(key); else console.warn('Recordatorio ' + key + ': ' + e.message);
+      }
+    });
+  } finally { lock.releaseLock(); }
+}
+
+/* correr UNA vez a mano para crear el disparador de los recordatorios (cada hora) */
+function instalarDisparadorCorreos() {
+  ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === 'recordatoriosCitas').forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('recordatoriosCitas').timeBased().everyHours(1).create();
+  Logger.log('Disparador listo: recordatoriosCitas corre cada hora.');
+}
+
+/* ▶ probarCorreo: da el permiso de mandar correos y te manda una prueba a ti (la cuenta dueña del script) */
+function probarCorreo() {
+  const yo = Session.getEffectiveUser().getEmail();
+  MailApp.sendEmail({ to: yo, subject: 'Prueba del Puente Nuwek: correos de citas', body: 'Si te llegó este correo, el Puente ya puede mandar invitaciones y recordatorios de citas.\nSalen desde esta cuenta: ' + yo, name: 'Nuwek' });
+  Logger.log('Correo de prueba enviado a ' + yo + '. Cupo que queda hoy: ' + MailApp.getRemainingDailyQuota());
+  Logger.log('GN_URL: ' + (prop_('GN_URL') || '(se llena sola al mandar la primera invitación desde GN)'));
+  const n = Object.keys(PropertiesService.getScriptProperties().getProperties()).filter((x) => x.indexOf('CMAIL:') === 0).length;
+  Logger.log('Citas con invitación enviada (reciben recordatorio automático): ' + n + (CM_AUTO ? '' : ' · CM_AUTO está apagado'));
+  Logger.log('Disparador de recordatorios: ' + (ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === 'recordatoriosCitas') ? 'instalado ✔' : 'NO instalado ✘ (ejecuta instalarDisparadorCorreos)'));
 }
