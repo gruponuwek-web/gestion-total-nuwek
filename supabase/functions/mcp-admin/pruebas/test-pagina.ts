@@ -1,0 +1,25 @@
+// Pruebas de la página de entrada publicada en el portal (MCP_LOGIN_URL): redirección, lista de nombres y entrada por JSON.
+const B="http://localhost:8000/mcp-admin", LOGIN="http://localhost:9000/conectar-claude.html", ORIGIN="http://localhost:9000";
+let fails=0; const check=(c:boolean,m:string)=>{console.log((c?"OK   ":"FAIL ")+m); if(!c) fails++;};
+const b64u=(b:ArrayBuffer)=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const RU="https://claude.ai/api/mcp/auth_callback";
+const cli=await (await fetch(B+"/register",{method:"POST",body:JSON.stringify({redirect_uris:[RU]})})).json();
+const ver="verificador-secreto-123456789012345678901234567890"; const cc=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver)));
+const q=new URLSearchParams({client_id:cli.client_id,redirect_uri:RU,response_type:"code",code_challenge:cc,code_challenge_method:"S256",state:"st9"});
+let r=await fetch(B+"/authorize?"+q,{redirect:"manual"}); await r.text();
+check(r.status===302 && r.headers.get("location")===LOGIN+"?"+q,"Claude se manda a la página del portal con sus datos");
+r=await fetch(B+"/authorize/opciones?"+q); let j=await r.json();
+check(r.headers.get("access-control-allow-origin")===ORIGIN,"solo el portal puede leer las respuestas");
+check(j.personas.map((p:any)=>p.name).join()==="Carlos,Gerardo" && !JSON.stringify(j).includes("password"),"lista solo Dirección y Gerencia, sin códigos");
+r=await fetch(B+"/authorize/opciones?client_id=falso&redirect_uri="+encodeURIComponent(RU)); j=await r.json(); check(r.status===400&&!!j.error,"datos de Claude falsos se rechazan");
+const entrar=(uid:string,pin:string,origin=ORIGIN)=>fetch(B+"/authorize",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin},body:JSON.stringify({...Object.fromEntries(q),uid,pin})});
+r=await entrar("u_dir","123456","https://otro-sitio.com"); await r.text(); check(r.status===403,"entrar desde otro sitio se rechaza");
+r=await entrar("u_mic","333333"); j=await r.json(); check(j.error?.includes("no tiene acceso"),"PM no entra");
+r=await entrar("u_dir","000000"); j=await r.json(); check(j.error?.includes("incorrecto"),"código equivocado no entra");
+r=await entrar("u_dir","123456"); j=await r.json(); check(j.redirect?.startsWith(RU)&&j.redirect.includes("state=st9"),"Dirección entra y regresa a Claude");
+const code=new URL(j.redirect).searchParams.get("code")!;
+const tk=await (await fetch(B+"/token",{method:"POST",body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:RU,client_id:cli.client_id,code_verifier:ver})})).json();
+check(!!tk.access_token,"el código se cambia por el pase");
+const x=await (await fetch(B,{method:"POST",headers:{Authorization:"Bearer "+tk.access_token},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/list"})})).json();
+check(x.result.tools.length===9,"con el pase se ven las 9 herramientas");
+console.log(fails?`\n${fails} FALLARON`:"\nTodo bien (página del portal)"); Deno.exit(fails?1:0);

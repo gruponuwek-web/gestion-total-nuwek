@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Conectar Claude · Gestión Nuwek</title>
+<!--
+  Página de entrada del conector de consulta (función «mcp-admin» de Supabase).
+  Claude la abre al presionar «Conectar». La persona elige su nombre y escribe su código del portal; la función revisa
+  el código y el puesto y regresa a Claude. Esta página no guarda nada: solo habla con la función.
+  Se publica junto con el portal porque Supabase muestra como texto las páginas HTML servidas desde *.supabase.co.
+-->
+<style>
+  :root{--fondo:#f4f2ee;--tarjeta:#fff;--texto:#222;--suave:#555;--borde:#ccc;--verde:#3f7d6e;--err-bg:#fdeceb;--err:#c0392b}
+  @media (prefers-color-scheme:dark){:root{--fondo:#1b1b1a;--tarjeta:#262624;--texto:#eee;--suave:#aaa;--borde:#444;--err-bg:#3a2321;--err:#f08b80}}
+  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--fondo);color:var(--texto);margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}
+  .c{background:var(--tarjeta);border-radius:14px;box-shadow:0 4px 20px #0002;padding:28px;max-width:380px;width:calc(100% - 32px)}
+  h1{font-size:1.15rem;margin:0 0 6px} p{color:var(--suave);font-size:.9rem;line-height:1.4}
+  label{display:block;font-size:.85rem;margin:14px 0 4px;color:var(--suave)}
+  select,input{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--borde);border-radius:8px;font-size:1rem;background:var(--tarjeta);color:var(--texto)}
+  button{margin-top:18px;width:100%;padding:11px;border:0;border-radius:8px;background:var(--verde);color:#fff;font-size:1rem;cursor:pointer}
+  button:disabled{opacity:.6;cursor:wait}
+  .e{background:var(--err-bg);color:var(--err);padding:10px;border-radius:8px;font-size:.88rem;margin-top:10px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="c">
+  <h1>Conectar Claude con Gestión Nuwek</h1>
+  <p id="intro">Cargando…</p>
+  <div class="e" id="error" hidden></div>
+  <form id="f" hidden>
+    <label for="uid">Tu nombre</label>
+    <select id="uid" required><option value="">Elige…</option></select>
+    <label for="pin">Tu código de acceso</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required>
+    <button id="btn">Conectar</button>
+  </form>
+</div>
+<script>
+// Dirección de la función en Supabase (la misma de js/core/supabase-config.js + /functions/v1/mcp-admin).
+const API = 'https://wxxuxaodpikkelrjkacs.supabase.co/functions/v1/mcp-admin';
+// Datos que manda Claude en la dirección de esta página (se devuelven tal cual a la función).
+const CAMPOS = ['client_id', 'redirect_uri', 'state', 'code_challenge', 'code_challenge_method', 'scope', 'resource'];
+const q = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+
+function mostrarError(msg){ const e = $('error'); e.textContent = msg; e.hidden = !msg; }
+
+async function cargar(){
+  if (!q.get('client_id')) { $('intro').textContent = 'Abre esta página desde Claude: Configuración → Conectores → Gestión Nuwek → Conectar.'; return; }
+  try {
+    const r = await fetch(API + '/authorize/opciones?' + q.toString());
+    const d = await r.json();
+    if (!r.ok || d.error) { $('intro').textContent = 'No se puede conectar.'; mostrarError(d.error || 'Error ' + r.status); return; }
+    $('intro').innerHTML = '';
+    $('intro').append('Entra con tu usuario y tu código del portal. Solo pueden conectarse ' + d.puestos.join(' y ') + '. Claude podrá ');
+    const b = document.createElement('b'); b.textContent = 'consultar'; $('intro').append(b, ' la información, no cambiarla.');
+    for (const p of d.personas) { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; $('uid').append(o); }
+    $('f').hidden = false;
+  } catch (e) {
+    $('intro').textContent = 'No se pudo contactar al portal.'; mostrarError('Revisa tu conexión e intenta de nuevo.');
+  }
+}
+
+$('f').addEventListener('submit', async (ev) => {
+  ev.preventDefault(); mostrarError('');
+  const body = Object.fromEntries(CAMPOS.map((k) => [k, q.get(k) || '']));
+  body.uid = $('uid').value; body.pin = $('pin').value;
+  $('btn').disabled = true; $('btn').textContent = 'Revisando…';
+  try {
+    const r = await fetch(API + '/authorize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (d.redirect) { $('btn').textContent = 'Listo, regresando a Claude…'; location.replace(d.redirect); return; }
+    mostrarError(d.error || 'No se pudo conectar.');
+  } catch (e) { mostrarError('No se pudo contactar al portal. Intenta de nuevo.'); }
+  $('pin').value = ''; $('btn').disabled = false; $('btn').textContent = 'Conectar';
+});
+
+cargar();
+</script>
+</body>
+</html>
