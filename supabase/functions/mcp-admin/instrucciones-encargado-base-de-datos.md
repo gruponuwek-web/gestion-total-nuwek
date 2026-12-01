@@ -100,6 +100,7 @@ Edge Functions → **Secrets** → Add new secret:
 | --- | --- |
 | `MCP_SECRET` | Una frase al azar de **32 caracteres o más** (de un administrador de contraseñas). No se comparte con nadie. |
 | `MCP_LOGIN_URL` | La dirección del portal + `/conectar-claude.html`, por ejemplo `https://<dirección-del-portal>/conectar-claude.html` (ver paso 4b). |
+| `MCP_PERSONAS` *(opcional)* | Personas con acceso aunque no sean Dirección ni Gerencia, por nombre del portal o id, separadas por comas. Ej. `Anahí`. |
 | `MCP_ROLES` *(opcional)* | `gerencia,gerente` es el valor por defecto. Con `gerencia,gerente,pm` entran también los PM. |
 
 `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` ya vienen puestas por Supabase.
@@ -166,7 +167,7 @@ de seguridad de Supabase. Por eso la página donde cada persona escribe su códi
    revisar la configuración de privacidad de las cuentas de Claude del equipo.
 4. **La página de entrada muestra los nombres** de las personas de Dirección y Gerencia (no sus códigos).
 5. **Probado en parte en el Supabase real.** La función ya publicada responde y Claude llega a la página de entrada.
-   El resto se probó contra una base de prueba (41 de 41 pruebas bien) y en un navegador. Falta la prueba completa
+   El resto se probó contra una base de prueba (44 de 44 pruebas bien) y en un navegador. Falta la prueba completa
    en producción después de publicar `conectar-claude.html`.
 
 ## Si algo falla

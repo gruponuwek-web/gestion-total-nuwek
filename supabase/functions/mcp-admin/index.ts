@@ -18,6 +18,8 @@ const SB_URL = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const SECRET = Deno.env.get("MCP_SECRET") ?? "";
 const ROLES = (Deno.env.get("MCP_ROLES") || "gerencia,gerente").split(",").map((s) => s.trim()).filter(Boolean);
+// Personas con acceso aunque su puesto no esté en MCP_ROLES: ids («u_123») o nombres tal como están en el portal, separados por comas.
+const PERSONAS_EXTRA = (Deno.env.get("MCP_PERSONAS") || "").split(",").map((s) => s.trim()).filter(Boolean);
 const BASE = (Deno.env.get("MCP_BASE_URL") || SB_URL + "/functions/v1/mcp-admin").replace(/\/+$/, "");
 // Página de entrada publicada con el portal (conectar-claude.html). Ver README, paso 4.
 const LOGIN_URL = (Deno.env.get("MCP_LOGIN_URL") || "").trim();
@@ -135,8 +137,10 @@ async function puedeFinanzas(u: any) {
   const b = ps.find((p) => p.id === base);
   return !!((b && b.perms) || {}).finanzas;
 }
+const esExtra = (u: any) => PERSONAS_EXTRA.some((x) => x === u.id || norm(x) === norm(u.name));
+async function permitido(u: any) { return esExtra(u) || ROLES.includes(await puestoBase(u)); }
 async function puedeEntrar(u: any) {
-  return !!u && u.active !== false && !!u.password && ROLES.includes(await puestoBase(u));
+  return !!u && u.active !== false && !!u.password && (await permitido(u));
 }
 
 // ---------------------------------------------------------------- respuestas HTTP --------------------------------------
@@ -201,7 +205,7 @@ async function paramsAutorizar(p: URLSearchParams) {
 async function nombresPermitidos() {
   const staff = await sbAll("personal", "id,name,perm,active", "&active=neq.false");
   const lista: any[] = [];
-  for (const u of staff) if (ROLES.includes(await puestoBase(u))) lista.push({ id: u.id, name: u.name });
+  for (const u of staff) if (await permitido(u)) lista.push({ id: u.id, name: u.name });
   return lista.sort((a, b) => String(a.name).localeCompare(String(b.name), "es"));
 }
 // Revisa usuario y código. Devuelve { error } o { redirect } (la dirección de Claude con el código de autorización).
@@ -343,7 +347,7 @@ function hoy(offsetDias = 0) {
 const sumaDias = (iso: string, n: number) => new Date(Date.parse(iso + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
 const dia = (x: unknown) => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}/.test(x) ? x.slice(0, 10) : "");
 const ABIERTA = (t: any) => !["done", "cancelled", "concluded"].includes(t.status || "to-do");
-const ESTADO: Record<string, string> = { "to-do": "Por hacer", "in-progress": "En proceso", ajuste: "En ajuste", done: "Terminada", cancelled: "Cancelada", concluded: "Concluida", active: "Activo" };
+const ESTADO: Record<string, string> = { "to-do": "Por hacer", "in-progress": "En proceso", ajuste: "En ajuste", "on-hold": "En pausa", done: "Terminada", cancelled: "Cancelada", concluded: "Concluida", active: "Activo" };
 
 function indices(d: Datos) {
   const persona = new Map(d.staff.map((u) => [u.id, u]));

@@ -14,4 +14,8 @@ kill $F; wait $F 2>/dev/null
 # 2) Página de entrada publicada en el portal (con MCP_LOGIN_URL)
 env $ENV MCP_LOGIN_URL=http://localhost:9000/conectar-claude.html deno run -A ../index.ts >/dev/null 2>&1 & F=$!; sleep 4
 echo; deno run -A test-pagina.ts || fallas=1
+kill $F; wait $F 2>/dev/null
+# 3) Acceso a una persona concreta (MCP_PERSONAS), por nombre
+env $ENV MCP_PERSONAS=Michell deno run -A ../index.ts >/dev/null 2>&1 & F=$!; sleep 4
+echo; deno run -A test-personas.ts || fallas=1
 exit $fallas

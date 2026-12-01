@@ -23,6 +23,9 @@ después de ese arreglo, porque lee la base con la llave secreta.
   (Catálogos → 🔐 Perfiles), cuenta el puesto base de ese perfil, igual que en el portal.
 - **Finanzas** (`finanzas_cliente`) solo para quien tiene el permiso «Finanzas y KPIs» (Dirección siempre lo tiene).
 - Para dejar entrar también a los PM: agrega el secreto `MCP_ROLES` = `gerencia,gerente,pm`.
+- Para dar acceso a **una persona en particular** sin cambiar su puesto en el portal: agrega el secreto `MCP_PERSONAS`
+  con su nombre tal como aparece en el portal (o su id), separados por comas. Ejemplo: `Anahí` o `Anahí,Jaime`.
+  Para quitárselo, bórrala de la lista. Finanzas sigue dependiendo del permiso «Finanzas y KPIs» de su perfil.
 - Si a alguien le cambias el código, el puesto o lo desactivas, pierde el acceso en su siguiente pregunta.
 - Para sacar a todos de golpe: cambia el secreto `MCP_SECRET`.
 
@@ -147,7 +150,7 @@ Para ver la bitácora: Supabase → Table Editor → `mcp_bitacora`, o en el SQL
 
 ## Pruebas automáticas
 
-En `pruebas/` hay 41 pruebas de punta a punta contra una base **falsa** (no tocan la base real): inicio de sesión,
+En `pruebas/` hay 44 pruebas de punta a punta contra una base **falsa** (no tocan la base real): inicio de sesión,
 permisos por puesto, bloqueo por intentos, la página de entrada del portal, las 9 herramientas y que nunca salgan datos sensibles.
 Con [Deno](https://deno.com) instalado: `bash supabase/functions/mcp-admin/pruebas/correr-pruebas.sh`.
 Córrelas antes de publicar cualquier cambio a `index.ts`.
