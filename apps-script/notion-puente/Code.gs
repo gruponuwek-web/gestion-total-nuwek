@@ -689,10 +689,7 @@ function gsPersona_(who, acts, hechas, hoy, dry) {
       if (call('patch', GS_API + '/' + encodeURIComponent(ev.id), { summary: b.summary, start: fix(b.start), end: fix(b.end) })) res.movidas++; n++;
     }
   });
-  Object.keys(ya).forEach((sid) => {   // solo se quita lo que el portal marca como TERMINADO (nunca por falta de datos)
-    if (n >= 60 || !hechas[sid]) return;
-    if (call('delete', GS_API + '/' + encodeURIComponent(ya[sid].id))) res.quitadas++; n++;
-  });
+  // [GOOGLE · TERMINADAS 2026-12-01] lo terminado ya NO se borra de Google: se queda como registro de lo que se hizo
   return res;
 }
 
@@ -738,7 +735,7 @@ function diagnosticoGoogle() {
     let r; try { r = gsPersona_(w, A.por[w], A.hechas, A.hoy, true); } catch (e) { r = { error: e.message }; }
     const msg = r.sinPermiso ? 'PERMISO VENCIDO o quitado → debe Desconectar y volver a Conectar Google en el portal (' + r.sinPermiso + ')'
       : r.error ? 'error: ' + r.error
-      : 'pendientes ' + r.pendientes + ' · faltan en Google ' + r.creadas + ' · con hora/nombre distinto ' + r.movidas + ' · terminadas que siguen en Google ' + r.quitadas + ' · invitaciones por mandar ' + (r.invitados || 0);
+      : 'pendientes ' + r.pendientes + ' · faltan en Google ' + r.creadas + ' · con hora/nombre distinto ' + r.movidas + ' · invitaciones por mandar ' + (r.invitados || 0);
     Logger.log((nombre[w] || w) + ': ' + msg);
   });
 }

@@ -354,8 +354,10 @@ async function gcalPushMine(){
       if(!ev&&gcal.made[a.key]) ops.push(()=>one(async()=>{ const r=await call(GCAL_API+'/'+encodeURIComponent(gcal.made[a.key]),{method:'PATCH',body:JSON.stringify(gcalPatchWhen(b))}); if(r&&r.gone){ delete gcal.made[a.key]; await post(a.key,b); } else up++; }));
       else if(!ev) ops.push(()=>one(async()=>{ await post(a.key,b); }));
       else if(!gcalSame(ev,b)) ops.push(()=>one(async()=>{ const r=await call(GCAL_API+'/'+encodeURIComponent(ev.id),{method:'PATCH',body:JSON.stringify(gcalPatchWhen(b))}); if(r&&r.gone){ await post(a.key,b); } else up++; })); }
-    /* terminadas, movidas fuera del rango o que ya no son tuyas: se quitan de tu calendario */
-    for(const sid in mine){ if(keep.has(sid)) continue; if(gcal.uid!==uid) return; ops.push(()=>one(async()=>{ await call(GCAL_API+'/'+encodeURIComponent(mine[sid].id),{method:'DELETE'}); del++; })); }
+    /* [GOOGLE · TERMINADAS 2026-12-01] lo que se TERMINA se queda en Google como registro (antes se borraba);
+       solo se quita lo que se movió fuera del rango o ya no es tuyo */
+    const fin=new Set(); (store.d.tasks||[]).forEach(t=>{ if(t.status==='done') fin.add('due_'+t.id); (t.subtasks||[]).forEach(s=>{ if(s.done||t.status==='done') fin.add(s.id); }); });
+    for(const sid in mine){ if(keep.has(sid)||fin.has(sid)) continue; if(gcal.uid!==uid) return; ops.push(()=>one(async()=>{ await call(GCAL_API+'/'+encodeURIComponent(mine[sid].id),{method:'DELETE'}); del++; })); }
     /* [GOOGLE · SYNC 2026-11-26] copias repetidas de la misma actividad (dos pestañas o dispositivos enviando a la vez): se quitan */
     dup.forEach(ev=>ops.push(()=>one(async()=>{ await call(GCAL_API+'/'+encodeURIComponent(ev.id),{method:'DELETE'}); del++; })));
     if(ops.length){ let idx=0; const run=async()=>{ while(idx<ops.length){ if(gcal.uid!==uid) return; await ops[idx++](); } }; await Promise.all(Array.from({length:Math.min(4,ops.length)},run)); }
