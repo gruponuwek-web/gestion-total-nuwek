@@ -4611,13 +4611,13 @@ const PERM_DEF={
 };
 let perfVer=0, perfDbState='unknown', perfSel='', perfDraft=null, perfMsg='';
 function perfBuiltins(){ const st=(store.d.perfiles||[]); return ['gerencia','gerente','pm','colab'].map(id=>{ const o=st.find(x=>x.id===id)||{}; return {id,name:PERM_BASES[id],base:id,builtin:true,perms:Object.assign({},PERM_DEF[id],id==='gerencia'?PERM_DEF.gerencia:(o.perms||{})),miembros:[]}; }); }
-function perfAll(){ const cust=(store.d.perfiles||[]).filter(x=>!x.builtin&&!['gerencia','gerente','pm','colab'].includes(x.id)); return perfBuiltins().concat(cust.map(x=>({id:x.id,name:x.name||'Perfil',base:x.base||'colab',builtin:false,perms:x.perms||{},miembros:x.miembros||[]}))); }
+function perfAll(){ const cust=(store.d.perfiles||[]).filter(x=>!x.builtin&&!['gerencia','gerente','pm','colab'].includes(x.id)&&!String(x.id||'').startsWith('mcp_')); return perfBuiltins().concat(cust.map(x=>({id:x.id,name:x.name||'Perfil',base:x.base||'colab',builtin:false,perms:x.perms||{},miembros:x.miembros||[]}))); }
 const _pfMemo={};
 function perfilOf(uid){ const u=(store.d.staff||[]).find(x=>x.id===uid); if(!u) return null; const k=uid+'|'+u.perm+'|'+perfVer; if(_pfMemo[k]) return _pfMemo[k];
   const all=perfAll(); let p=all.find(x=>!x.builtin&&(x.miembros||[]).includes(uid)); if(!p) p=all.find(x=>x.id===(u.perm||'colab'))||all[3];
   Object.keys(_pfMemo).forEach(x=>{ if(x.startsWith(uid+'|')) delete _pfMemo[x]; }); _pfMemo[k]=p; return p; }
 function profileBase(uid){ const p=perfilOf(uid); return p?p.base:null; }
-function canFor(uid,k){ const u=(store.d.staff||[]).find(x=>x.id===uid); if(!u) return false; const p=perfilOf(uid); if(!p) return !!(PERM_DEF[u.perm||'colab']||{})[k]; return !!p.perms[k]; }
+function canFor(uid,k){ const u=(store.d.staff||[]).find(x=>x.id===uid); if(!u) return false; if(u.perm==='gerencia') return true; const p=perfilOf(uid); if(!p) return !!(PERM_DEF[u.perm||'colab']||{})[k]; return !!p.perms[k]; }
 function can(k){ return !!session&&canFor(currentUser,k); }
 function isDireccion(){ const u=(store.d.staff||[]).find(x=>x.id===currentUser); return !!u&&u.perm==='gerencia'; }
 const PERF_SQL=`create table if not exists perfiles (
