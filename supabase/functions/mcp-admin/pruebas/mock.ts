@@ -22,6 +22,33 @@ const db:any = {
  pagos:[{id:"g1",proyecto_id:"pr1",amount:5000,due_date:add(-5),paid:false},{id:"g2",proyecto_id:"pr1",amount:3000,due_date:add(-20),paid:true}],
  mcp_bitacora:[],
 };
+// Datos extra para las pruebas de perfiles (MOCK_PERFILES=1): personas con perfil en mcp_accesos, otro proyecto,
+// frentes, etapas y una subsubtarea con tiempo registrado.
+if(Deno.env.get("MOCK_PERFILES")==="1"){
+ db.personal.push(
+  {id:"u_fin",name:"Fernanda",perm:"colab",password:"444444",active:true,team:"Finanzas"},
+  {id:"u_rh",name:"Rocío",perm:"colab",password:"555555",active:true,team:"RH"},
+  {id:"u_pm2",name:"Pablo",perm:"pm",password:"666666",active:true,team:"Consulting"},
+  {id:"u_mix",name:"Marta",perm:"colab",password:"777777",active:true,team:"Administración"},
+  {id:"u_pm3",name:"Paula",perm:"pm",password:"888888",active:true,team:"Marketing"},
+  {id:"u_nad",name:"Xavier",perm:"colab",password:"999999",active:true,team:"Marketing"});
+ db.mcp_accesos=[
+  {user_id:"u_fin",perfil:"Finanzas"},{user_id:"u_rh",perfil:"Recursos Humanos"},{user_id:"u_mic",perfil:"Project Manager"},
+  {user_id:"u_ger",perfil:"ninguno"},{user_id:"u_dir",perfil:"rh"},
+  // Palomitas guardadas desde el portal (Catálogos → 🤖 MCP): mandan las acciones, no el perfil
+  {user_id:"u_mix",perfil:"finanzas",acciones:{fin_modulo:true,fin_clientes:false,rh_tiempos:true}},
+  {user_id:"u_pm3",perfil:"pm",acciones:{pm_frentes:true,pm_tareas:true}},
+  {user_id:"u_nad",perfil:"pm",acciones:{pm_tareas:false,super_usuario:false}}];
+ db.clientes.push({id:"c2",name:"Otro Cliente",activo:true,contactos:[]});
+ db.proyectos[0].pm_ids.push("u_pm3");
+ db.proyectos.push({id:"pr2",name:"Ventas",cliente_id:"c2",status:"active",pm_ids:["u_pm2"]});
+ db.tareas.push({id:"t3",proyecto_id:"pr2",name:"Prospectos",status:"to-do",due_date:add(5),responsible_id:"u_pm2",subtasks:[]});
+ db.tareas[0].frente_id="f1";
+ db.tareas[0].subtasks[0].timeSpent=50;
+ db.tareas[0].subtasks.push({id:"s3",name:"Revisión",parentId:"s1",personId:"u_mic",date:add(-1),durMin:30,timeSpent:45,done:true});
+ db.frentes=[{id:"f1",proyecto_id:"pr1",name:"Diseño",ord:1}];
+ db.etapas=[{id:"e1",proyecto_id:"pr1",name:"Arranque",start_date:add(-30),end_date:add(30),ord:1}];
+}
 Deno.serve({port:8001},async req=>{
  const u=new URL(req.url); const tabla=u.pathname.replace("/rest/v1/","");
  if(req.headers.get("apikey")!=="SRV") return new Response("bad key",{status:401});

@@ -14,12 +14,12 @@ check(j.personas.map((p:any)=>p.name).join()==="Carlos,Gerardo" && !JSON.stringi
 r=await fetch(B+"/authorize/opciones?client_id=falso&redirect_uri="+encodeURIComponent(RU)); j=await r.json(); check(r.status===400&&!!j.error,"datos de Claude falsos se rechazan");
 const entrar=(uid:string,pin:string,origin=ORIGIN)=>fetch(B+"/authorize",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin},body:JSON.stringify({...Object.fromEntries(q),uid,pin})});
 r=await entrar("u_dir","123456","https://otro-sitio.com"); await r.text(); check(r.status===403,"entrar desde otro sitio se rechaza");
-r=await entrar("u_mic","333333"); j=await r.json(); check(j.error?.includes("no tiene acceso"),"PM no entra");
+r=await entrar("u_mic","333333"); j=await r.json(); check(j.error?.includes("no tiene perfil"),"PM no entra");
 r=await entrar("u_dir","000000"); j=await r.json(); check(j.error?.includes("incorrecto"),"código equivocado no entra");
 r=await entrar("u_dir","123456"); j=await r.json(); check(j.redirect?.startsWith(RU)&&j.redirect.includes("state=st9"),"Dirección entra y regresa a Claude");
 const code=new URL(j.redirect).searchParams.get("code")!;
 const tk=await (await fetch(B+"/token",{method:"POST",body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:RU,client_id:cli.client_id,code_verifier:ver})})).json();
 check(!!tk.access_token,"el código se cambia por el pase");
 const x=await (await fetch(B,{method:"POST",headers:{Authorization:"Bearer "+tk.access_token},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/list"})})).json();
-check(x.result.tools.length===9,"con el pase se ven las 9 herramientas");
+check(x.result.tools.length===14,"con el pase se ven las 14 herramientas");
 console.log(fails?`\n${fails} FALLARON`:"\nTodo bien (página del portal)"); Deno.exit(fails?1:0);

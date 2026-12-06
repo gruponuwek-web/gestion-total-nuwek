@@ -1,4 +1,4 @@
-# Instrucciones para publicar el conector de consulta (Dirección y Gerencia)
+# Instrucciones para publicar el conector de consulta con Claude
 
 **Para:** el encargado de la base de datos (Supabase) del portal Gestión Nuwek
 **Fecha:** 30 de noviembre de 2026
@@ -13,7 +13,9 @@ trabajo, clientes y finanzas.
 
 - **Solo lee.** No crea, no cambia y no borra nada.
 - Lee la base con la llave secreta (`service_role`), que se queda dentro de Supabase.
-- Cada persona entra con su usuario y su código del portal. Solo pasan Dirección (`gerencia`) y Gerencia (`gerente`).
+- Cada persona entra con su usuario y su código del portal, y ve solo lo de su **perfil**: Super usuario (todo),
+  Finanzas (clientes, proyectos y finanzas), Recursos humanos (tiempos y carga de trabajo) o Project manager
+  (sus proyectos: etapas, frentes, tareas, subtareas y subsubtareas). Dirección siempre es Super usuario.
 
 Tiempo estimado: **20 minutos** para los pasos 1 a 5, **sin contar el paso 0**.
 
@@ -79,6 +81,72 @@ alter table mcp_bitacora enable row level security;   -- sin políticas: solo la
 
 Guarda quién entró, quién preguntó qué y cuándo. También bloquea 15 minutos a quien falle el código 5 veces.
 
+## Paso 1b · Crear la tabla de perfiles (actualización del 1 de diciembre de 2026)
+
+SQL Editor → New query → pega y **Run**. Se puede correr aunque la función ya esté publicada; **no afecta al portal**
+(es una tabla nueva que el portal no usa).
+
+```sql
+-- Quién usa el conector de Claude y qué puede consultar. Una fila por persona.
+create table if not exists mcp_accesos (
+  user_id  text primary key,          -- el id de la persona en «personal» (ej. u_123)
+  perfil   text not null check (perfil in ('super', 'finanzas', 'rh', 'pm', 'ninguno')),
+  acciones jsonb not null default '{}'::jsonb,  -- las palomitas del portal (Catálogos → 🤖 MCP)
+  nota     text,                      -- opcional: por qué o quién lo autorizó
+  creado   timestamptz not null default now()
+);
+-- Si la tabla ya existía sin «acciones»:
+alter table mcp_accesos add column if not exists acciones jsonb not null default '{}'::jsonb;
+alter table mcp_accesos enable row level security;
+-- El portal guarda las palomitas con la llave pública (igual que la tabla «perfiles»):
+drop policy if exists "mcp_accesos_portal" on mcp_accesos;
+create policy "mcp_accesos_portal" on mcp_accesos for all to anon, authenticated using (true) with check (true);
+grant select, insert, update, delete on mcp_accesos to anon, authenticated;
+```
+
+**Lo normal es darlo desde el portal:** Catálogos → 🤖 MCP (solo Carlos). Ahí se palomea, por persona, qué puede
+consultar. Si una fila trae palomitas en `acciones`, mandan las palomitas; si no (filas hechas a mano), el `perfil` da
+todas las palomitas de su área. Qué abre cada palomita:
+
+| Palomita | Claude puede consultar |
+| --- | --- |
+| `super_usuario` | Todo (igual que Dirección) |
+| `fin_clientes` | `buscar_clientes`, `ver_cliente` |
+| `fin_proyectos` | `buscar_proyectos` (todos los proyectos) |
+| `fin_modulo` | `finanzas_cliente`, `finanzas_resumen` |
+| `rh_modulo` | `equipo_rh` (directorio sin datos sensibles), `carga_de_trabajo` |
+| `rh_tiempos` | `tiempos_por_persona` |
+| `rh_filup` | Reservada: se activará cuando el módulo RH exista en el portal |
+| `pm_etapas`, `pm_frentes` | `buscar_proyectos`, `ver_proyecto` (y que salgan etapas / frentes) |
+| `pm_tareas` | `panorama_hoy`, `buscar_tareas`, `ver_tarea`, `buscar_proyectos`, `ver_proyecto` (y que salgan las tareas) |
+| `pm_subtareas` | `agenda`, `estado_citas` (y que salgan subtareas en tareas y proyectos) |
+| `pm_subsubtareas` | Que salgan las subsubtareas |
+
+Lo que no está palomeado no sale en las respuestas. Con palomitas de Project manager solo ve sus proyectos (ver
+`MCP_PM_ALCANCE`); si la herramienta se la abre Finanzas o RH, ve todo.
+
+**Dar acceso a una persona:** Table Editor → `mcp_accesos` → **Insert row**:
+
+| Columna | Qué poner |
+| --- | --- |
+| `user_id` | El id de la persona (tabla `personal`, columna `id`, ej. `u_123`) |
+| `perfil` | `super` (todo), `finanzas`, `rh`, `pm` o `ninguno` (sin acceso) |
+| `nota` | Opcional, ej. «Autorizó Carlos» |
+
+O con SQL, por nombre (cambia el nombre y el perfil):
+
+```sql
+insert into mcp_accesos (user_id, perfil, nota)
+select id, 'pm', 'Autorizó Dirección' from personal where name ilike 'Michell%'
+on conflict (user_id) do update set perfil = excluded.perfil, nota = excluded.nota;
+```
+
+**Quitar el acceso:** borrar su fila (o poner `ninguno`). **Ver quién tiene acceso:**
+`select a.perfil, p.name, a.nota from mcp_accesos a join personal p on p.id = a.user_id order by a.perfil, p.name;`
+
+Dirección no necesita fila. Quien ya entraba por `MCP_ROLES` (Gerencia) o `MCP_PERSONAS` sigue entrando como Super
+usuario mientras no tenga fila; si tiene fila, manda la fila.
+
 ## Paso 2 · Publicar la función
 
 1. Supabase → **Edge Functions** → **Deploy a new function** → **Via Editor**.
@@ -100,7 +168,8 @@ Edge Functions → **Secrets** → Add new secret:
 | --- | --- |
 | `MCP_SECRET` | Una frase al azar de **32 caracteres o más** (de un administrador de contraseñas). No se comparte con nadie. |
 | `MCP_LOGIN_URL` | La dirección del portal + `/conectar-claude.html`, por ejemplo `https://<dirección-del-portal>/conectar-claude.html` (ver paso 4b). |
-| `MCP_PERSONAS` *(opcional)* | Personas con acceso aunque no sean Dirección ni Gerencia, por nombre del portal o id, separadas por comas. Ej. `Anahí`. |
+| `MCP_PERSONAS` *(opcional, forma anterior)* | Personas con acceso de Super usuario, por nombre o id, separadas por comas. Mejor usar la tabla `mcp_accesos` (paso 1b). |
+| `MCP_PM_ALCANCE` *(opcional)* | `todos` para que los Project manager vean todos los proyectos. Por defecto ven solo los suyos. |
 | `MCP_ROLES` *(opcional)* | `gerencia,gerente` es el valor por defecto. Con `gerencia,gerente,pm` entran también los PM. |
 
 `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` ya vienen puestas por Supabase.
@@ -127,7 +196,7 @@ de seguridad de Supabase. Por eso la página donde cada persona escribe su códi
 
 ---
 
-## Conexión en Claude (lo hace cada persona de Dirección o Gerencia)
+## Conexión en Claude (lo hace cada persona con acceso)
 
 1. claude.ai → **Configuración** → **Conectores** → **Agregar conector personalizado**.
    En cuentas de equipo, un dueño de la organización lo agrega una vez y cada persona solo presiona «Conectar».
@@ -167,7 +236,7 @@ de seguridad de Supabase. Por eso la página donde cada persona escribe su códi
    revisar la configuración de privacidad de las cuentas de Claude del equipo.
 4. **La página de entrada muestra los nombres** de las personas de Dirección y Gerencia (no sus códigos).
 5. **Probado en parte en el Supabase real.** La función ya publicada responde y Claude llega a la página de entrada.
-   El resto se probó contra una base de prueba (44 de 44 pruebas bien) y en un navegador. Falta la prueba completa
+   El resto se probó contra una base de prueba (72 de 72 pruebas bien) y en un navegador. Falta la prueba completa
    en producción después de publicar `conectar-claude.html`.
 
 ## Si algo falla
@@ -175,7 +244,8 @@ de seguridad de Supabase. Por eso la página donde cada persona escribe su códi
 | Síntoma | Qué revisar |
 | --- | --- |
 | No conecta | Paso 5.1 y que «Verify JWT» esté apagado en `mcp-admin` |
-| «Tu puesto no tiene acceso» | La persona no es Dirección ni Gerencia, o revisar `MCP_ROLES` |
+| «Tu usuario no tiene perfil» | Falta su fila en `mcp_accesos` (paso 1b) o dice `ninguno` |
+| «Tu perfil no incluye…» | Esa consulta no es de su perfil; cambiarlo en `mcp_accesos` si debe tenerla |
 | «Demasiados intentos» | Esperar 15 minutos |
 | Pide volver a conectar | Le cambiaron el código o el puesto, o pasaron 30 días |
 | Error «permission denied» en el portal después del paso 0 | Falta pasar alguna lectura o guardado del portal al servidor (programación) |

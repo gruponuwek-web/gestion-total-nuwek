@@ -1740,7 +1740,7 @@ function viewProyecto(){
     ? `<div class="crumb"><a onclick="go('op_tableros')">Tableros</a> › ${p.name}${agReturnBtn()}</div>`
     : `<div class="crumb"><a onclick="go('clientes')">Clientes</a> › <a onclick="openClient('${c.id}')">${c.name}</a> › ${p.name}${agReturnBtn()}</div>`;
   const meta = colab ? `${p.months} meses · ${dLabel(p.startDate)}–${dLabel(p.endDate)}` : `${money(p.price)} · ${p.months} meses · ${dLabel(p.startDate)}–${dLabel(p.endDate)}`;
-  const hubBtns = colab ? '' : `<div style="display:flex;gap:8px">${canManageProject()?`<button class="btn ghost sm" onclick="openProjectEdit('${p.id}')">✏️ Editar</button><button class="btn ghost sm" title="Eliminar proyecto" style="color:#c0392b" onclick="openProjectDel('${p.id}')">🗑️</button>`:''}${canCopy()?`<button class="btn ghost sm" onclick="openCopy('${p.id}')">⧉ Copiar tareas</button><button class="btn ghost sm" onclick="openImport('${p.id}')">⬆ Importar</button><button class="btn ghost sm" onclick="expOpen('${p.id}')">⬇ Exportar</button>`:''}<button class="btn ghost sm" onclick="openEtapaForm('${p.id}')">+ Etapa</button><button class="btn ghost sm" onclick="openFrenteForm('${p.id}')">+ Frente</button><button class="btn ghost sm" onclick="openKbTask('${p.id}')">+ Tarea</button></div>`;
+  const hubBtns = colab ? '' : `<div class="proj-hub-btns" style="display:flex;gap:8px">${canManageProject()?`<button class="btn ghost sm" onclick="openProjectEdit('${p.id}')">✏️ Editar</button><button class="btn ghost sm" title="Eliminar proyecto" style="color:#c0392b" onclick="openProjectDel('${p.id}')">🗑️</button>`:''}${canCopy()?`<button class="btn ghost sm" onclick="openCopy('${p.id}')">⧉ Copiar tareas</button><button class="btn ghost sm" onclick="openImport('${p.id}')">⬆ Importar</button><button class="btn ghost sm" onclick="expOpen('${p.id}')">⬇ Exportar</button>`:''}<button class="btn ghost sm" onclick="openEtapaForm('${p.id}')">+ Etapa</button><button class="btn ghost sm" onclick="openFrenteForm('${p.id}')">+ Frente</button><button class="btn ghost sm" onclick="openKbTask('${p.id}')">+ Tarea</button></div>`;
   const cancBanner=p.status==='cancelled'?`<div class="card" style="border-left:4px solid #c0392b;background:#fdf1ef;margin-bottom:12px"><b>⛔ Servicio cancelado</b>${p.cancelacion&&p.cancelacion.fecha?' desde el <b>'+dLabel(p.cancelacion.fecha)+'</b>':''}${p.cancelacion&&p.cancelacion.motivo?'<div class="muted" style="margin-top:4px">Motivo: '+esc(p.cancelacion.motivo)+'</div>':''}<div class="muted" style="font-size:.8rem;margin-top:4px">Lo pendiente desde esa fecha quedó anulado (no entregado). Los pagos siguen vivos.</div></div>`:'';
   return `${crumb}${cancBanner}
     <div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center">
@@ -3046,7 +3046,7 @@ function viewCatalogos(){
     </div>`;
   }).join('') || '<div class="muted">Sin personal.</div>';
   const tags=store.d.tags.map(t=>`<span class="chip tag-chip"><span class="tag-sw" style="background:${t.color}"></span>${t.name} <button class="chip-e" title="Editar" onclick="openTagEdit('${esc(t.name)}')">✏️</button><button class="chip-x" title="Eliminar" onclick="delTag('${esc(t.name)}')">×</button></span>`).join('') || '<span class="muted">Sin etiquetas</span>';
-  const CT=[['servicios','🧩 Servicios'],['personal','👥 Personal Nuwek'],['etiquetas','🏷️ Etiquetas'],['accesos','🔑 Accesos de clientes'],['perfiles','🔐 Perfiles de permisos'],['importar','⬆ Importar tareas'],['login','🎨 Apariencia del login']];
+  const CT=[['servicios','🧩 Servicios'],['personal','👥 Personal Nuwek'],['etiquetas','🏷️ Etiquetas'],['accesos','🔑 Accesos de clientes'],['perfiles','🔐 Perfiles de permisos'],...(isCarlos()?[['mcp','🤖 MCP']]:[]),['importar','⬆ Importar tareas'],['login','🎨 Apariencia del login']];
   const bars=CT.map(([k,l])=>`<button class="${catTab===k?'active':''}" onclick="setCatTab('${k}')">${l}</button>`).join('');
   const panes={servicios:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Servicios</h2><button class="btn sm" onclick="openSvcForm()">+ Nuevo servicio</button></div>
     <div class="svc-list">${svc||'<div class="muted">Sin servicios.</div>'}</div>
@@ -3054,7 +3054,7 @@ function viewCatalogos(){
     <div class="team-list">${staff}</div>
 `,etiquetas:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Etiquetas</h2><button class="btn sm" onclick="openTagForm()">+ Nueva etiqueta</button></div>
     <div class="chiplist">${tags}</div>
-`,accesos:()=>accesosHtml(),perfiles:()=>viewPerfiles(),importar:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Importar tareas</h2><button class="btn sm" onclick="openImport('')">⬆ Importar desde Excel</button></div>
+`,accesos:()=>accesosHtml(),perfiles:()=>viewPerfiles(),mcp:()=>viewMcp(),importar:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Importar tareas</h2><button class="btn sm" onclick="openImport('')">⬆ Importar desde Excel</button></div>
     <p class="muted" style="margin-top:-4px">Pasa un listado de tareas, subtareas y sub-subtareas desde Excel o CSV. También lo encuentras dentro de cada proyecto.</p>
 `,login:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Apariencia del login</h2></div>
     <div class="card">
@@ -3195,6 +3195,7 @@ async function boot(){
   const pCm=call(typeof dbLoadComentarios==='function'&&dbLoadComentarios);
   const pTg=call(typeof dbLoadTags==='function'&&dbLoadTags);
   const pPg=call(typeof dbLoadPagos==='function'&&dbLoadPagos);
+  const pMcp=call(typeof dbLoadMcpAccesos==='function'&&dbLoadMcpAccesos).catch(()=>null);
   /* 2) pantalla de entrada temprana: clientes no necesita datos para dibujarse; el equipo, solo sus fotos */
   if(early){
     if(window.CLIENT_ONLY) render();
@@ -3216,6 +3217,7 @@ async function boot(){
   /* 3) lo secundario se aplica cuando llega (si falla, la sincronización automática lo vuelve a pedir) */
   const late=(p,k)=>p.then(v=>{ if(v===undefined) return; store.d[k]=v; store.save(); if(bootDone&&(session||clientSess)){ syncDirty=true; syncFlush(); } }).catch(e=>console.warn('Se cargará después:',k,e&&e.message||e));
   late(pCm,'comments'); late(pTg,'tags'); late(pPg,'payments');
+  pMcp.then(v=>{ if(v&&Array.isArray(v)){ store.d.mcpAccesos=v; store.save(); if(bootDone&&catTab==='mcp') render(); } }).catch(()=>{});
   if(!window.CLIENT_ONLY) restoreSession(); if(!session) restoreClientSession();
   if(session){ runAllCycles(); runAllSeries(); }
   if(shareSesionAtLoad){ publicSes=shareSesionAtLoad; shareSesionAtLoad=null; setTimeout(sesAutoAccion,80); }
@@ -3263,14 +3265,14 @@ async function syncTables(set){
     if(want('clientes')&&typeof dbLoadClientes==='function') jobs.clients=dbLoadClientes();
     if(want('personal')&&typeof dbLoadPersonal==='function') jobs.staff=dbLoadPersonal();
     if(want('etiquetas')&&typeof dbLoadTags==='function') jobs.tags=dbLoadTags();
-    if(set.has('all')){ jobs.perfiles=dbLoadPerfiles(); perfRetry(); }
+    if(set.has('all')){ jobs.perfiles=dbLoadPerfiles(); perfRetry(); if(typeof dbLoadMcpAccesos==='function') jobs.mcpAccesos=dbLoadMcpAccesos(); }
     const keys=Object.keys(jobs); const vals=await Promise.all(keys.map(k=>jobs[k])); const got={}; keys.forEach((k,i)=>got[k]=vals[i]);
     if(lastLocalWrite>t0-1500) return;          // acabas de guardar algo: no lo pises, el siguiente ciclo lo trae
     let changed=false; const put=(k,v)=>{ if(JSON.stringify(store.d[k])!==JSON.stringify(v)){ store.d[k]=v; changed=true; } };
     if(got.comments){ const prev={}; (store.d.comments||[]).forEach(c=>{ if(c.attachments!==undefined) prev[c.id]=c.attachments; }); got.comments.forEach(c=>{ if(c.attachments===undefined&&prev[c.id]!==undefined) c.attachments=prev[c.id]; }); }
     if(got.tasks) put('tasks',got.tasks); if(got.comments) put('comments',got.comments); if(got.payments) put('payments',got.payments);
     if(got.pr){ put('projects',got.pr.projects); put('frentes',got.pr.frentes); put('etapas',got.pr.etapas); }
-    if(got.clients) put('clients',got.clients); if(got.staff) put('staff',got.staff); if(got.tags) put('tags',got.tags); if(got.perfiles&&!perfDirty){ const b=JSON.stringify(store.d.perfiles||[]); put('perfiles',got.perfiles); if(b!==JSON.stringify(got.perfiles)) perfVer++; }
+    if(got.clients) put('clients',got.clients); if(got.staff) put('staff',got.staff); if(got.tags) put('tags',got.tags); if(got.perfiles&&!perfDirty){ const b=JSON.stringify(store.d.perfiles||[]); put('perfiles',got.perfiles); if(b!==JSON.stringify(got.perfiles)) perfVer++; } if(got.mcpAccesos) put('mcpAccesos',got.mcpAccesos);
     if(!changed) return;
     if((got.tasks||got.pr)&&typeof gcalPushSoon==='function') gcalPushSoon();   // [GOOGLE · SYNC 2026-11-26] sesiones que te registró otra persona (u otro navegador) salen a tu Google Calendar
     if(modalTask&&!store.task(modalTask)){ modalTask=null; editingTask=null; }
@@ -4620,6 +4622,7 @@ function profileBase(uid){ const p=perfilOf(uid); return p?p.base:null; }
 function canFor(uid,k){ const u=(store.d.staff||[]).find(x=>x.id===uid); if(!u) return false; if(u.perm==='gerencia') return true; const p=perfilOf(uid); if(!p) return !!(PERM_DEF[u.perm||'colab']||{})[k]; return !!p.perms[k]; }
 function can(k){ return !!session&&canFor(currentUser,k); }
 function isDireccion(){ const u=(store.d.staff||[]).find(x=>x.id===currentUser); return !!u&&u.perm==='gerencia'; }
+function isCarlos(){ const u=(store.d.staff||[]).find(x=>x.id===currentUser); return !!u&&(u.id==='u_car'||/^carlos\b/i.test((u.name||'').trim())); }
 const PERF_SQL=`create table if not exists perfiles (
   id text primary key,
   name text,
@@ -4675,6 +4678,183 @@ function viewPerfiles(){ const esc=mnEsc; if(!isDireccion()) return '<div class=
   return `<div class="sec-title"><h2 style="font-size:1.1rem">🔐 Perfiles de permisos</h2><button class="btn sm" onclick="perfNew()">+ Nuevo perfil</button></div>
     <p class="muted" style="margin-top:-4px">Decide qué puede hacer cada tipo de persona. Los cambios se aplican en cuanto guardas.</p>${banner}
     <div class="lib-split"><div class="lib-side">${list}</div><div class="lib-det">${det}</div></div>`; }
+
+/* ================== PERMISOS MCP (Catálogos → 🤖 MCP · solo Carlos) ================== */
+/* Cada palomita la respeta el conector (supabase/functions/mcp-admin, ACCIONES): abre herramientas de Claude y decide
+   qué información sale en las respuestas. El conector es de SOLO CONSULTA: nada de esto deja cambiar datos. */
+const MCP_SECTIONS=[
+  {id:'super',title:'Super usuario',desc:'Puede consultar todo lo del portal con Claude, incluido lo que se agregue después.',items:[
+    ['super_usuario','Super usuario (acceso total)','Todas las consultas, sin restricciones.']
+  ]},
+  {id:'finanzas',title:'Finanzas',desc:'Clientes, proyectos y cobranza.',items:[
+    ['fin_clientes','Información de clientes','Lista de clientes y su ficha: contactos, proyectos y próximas citas.'],
+    ['fin_proyectos','Información de proyectos','Lista de TODOS los proyectos con estado, fechas, PM y avance.'],
+    ['fin_modulo','Módulo de finanzas','Pagos por cliente (pendiente, vencido, pagado) y resumen de cobranza por mes.']
+  ]},
+  {id:'rh',title:'RH',desc:'Recursos humanos. El módulo RH aún no está en el portal: se consulta con lo que el portal ya registra.',items:[
+    ['rh_modulo','Módulo de Recursos Humanos','Directorio del equipo (puesto, equipo, correo de trabajo) y carga de trabajo de cada quien.'],
+    ['rh_tiempos','Tiempos de cada uno','Horas agendadas y horas registradas por persona, con detalle por actividad.'],
+    ['rh_filup','Control RH (copia de Filup)','Próximamente: se activará cuando el módulo RH exista en el portal.']
+  ]},
+  {id:'pm',title:'Project manager',desc:'Módulo de gestión. Solo ve sus proyectos (donde es PM o tiene tareas). Lo que no marques no sale en las respuestas.',items:[
+    ['pm_etapas','Etapas','Etapas de cada proyecto con sus fechas.'],
+    ['pm_frentes','Frentes','Frentes de trabajo de cada proyecto.'],
+    ['pm_tareas','Tareas','Buscar tareas, ver su detalle y el resumen del día.'],
+    ['pm_subtareas','Subtareas','Subtareas/actividades, agenda y respuestas de citas.'],
+    ['pm_subsubtareas','Subsubtareas','Subsubtareas dentro de cada subtarea.']
+  ]}
+];
+const MCP_SQL=`create table if not exists mcp_accesos (
+  user_id text primary key,
+  perfil text not null default 'ninguno',
+  acciones jsonb not null default '{}'::jsonb,
+  nota text,
+  creado timestamptz not null default now()
+);
+alter table mcp_accesos add column if not exists acciones jsonb not null default '{}'::jsonb;
+alter table mcp_accesos enable row level security;
+drop policy if exists "mcp_accesos_portal" on mcp_accesos;
+create policy "mcp_accesos_portal" on mcp_accesos for all to anon, authenticated using (true) with check (true);
+grant select, insert, update, delete on mcp_accesos to anon, authenticated;`;
+const MCP_PRONTO={rh_filup:1};   // palomitas reservadas: todavía no hay nada que consultar (no se guardan)
+function mcpCopySql(){ try{ navigator.clipboard.writeText(MCP_SQL); shareToast('SQL copiado.'); }catch(_){ prompt('Copia el SQL:',MCP_SQL); } }
+/* Dirección siempre es Super usuario en el conector (no se puede quitar desde aquí). */
+function mcpEsDireccion(u){ return !!u&&(profileBase(u.id)||u.perm)==='gerencia'; }
+const MCP_ALL_KEYS=MCP_SECTIONS.flatMap(s=>s.items.map(i=>i[0]));
+let mcpSel='', mcpDraft=null, mcpMsg='', mcpDbState='unknown', mcpErr='', mcpSaving=false;
+async function dbLoadMcpAccesos(){
+  try{
+    const {data,error}=await sb.from('mcp_accesos').select('*');
+    if(error) throw error;
+    mcpDbState='ok'; mcpErr='';
+    return (data||[]).map(r=>({
+      user_id:r.user_id,
+      perfil:r.perfil||'',
+      acciones:(r.acciones&&typeof r.acciones==='object'&&!Array.isArray(r.acciones))?r.acciones:{},
+      nota:r.nota||null,
+      creado:r.creado||null
+    }));
+  }catch(e){
+    mcpErr=(e&&e.message)||'';
+    mcpDbState=/row-level security|permission denied/i.test(mcpErr)?'rls':'err';
+    console.warn('mcp_accesos:',mcpErr);
+    return null;
+  }
+}
+/* UNA fila por persona (user_id es la llave de mcp_accesos). «acciones» lleva solo lo palomeado y es lo que respeta el
+   conector; «perfil» es informativo (super, el área principal o «ninguno»). Sin palomitas → «ninguno» = sin acceso
+   (también le quita el acceso que Gerencia pudiera tener por el secreto MCP_ROLES). */
+function mcpRowFromPerms(uid,perms){
+  const acciones={}; MCP_ALL_KEYS.forEach(k=>{ if(perms[k]&&!MCP_PRONTO[k]) acciones[k]=true; });
+  let perfil='ninguno';
+  if(acciones.super_usuario) perfil='super';
+  else { const sec=MCP_SECTIONS.find(s=>s.id!=='super'&&s.items.some(([k])=>acciones[k])); if(sec) perfil=sec.id; }
+  const yo=(store.d.staff||[]).find(x=>x.id===currentUser);
+  return {user_id:uid,perfil,acciones,nota:'Desde el portal'+(yo?' · '+yo.name:'')};
+}
+async function dbSaveMcpAccesos(uid,perms){
+  try{
+    const {error}=await sb.from('mcp_accesos').upsert(mcpRowFromPerms(uid,perms),{onConflict:'user_id'});
+    if(error) throw error;
+    mcpDbState='ok'; mcpErr='';
+    return true;
+  }catch(e){
+    mcpErr=(e&&e.message)||'';
+    mcpDbState=/row-level security|permission denied/i.test(mcpErr)?'rls':'err';
+    console.warn('mcp_accesos:',mcpErr);
+    return false;
+  }
+}
+function mcpPermsOf(uid){
+  const rows=(store.d.mcpAccesos||[]).filter(x=>x.user_id===uid);
+  const out={};
+  rows.forEach(r=>{
+    const acc=(r.acciones&&typeof r.acciones==='object'&&!Array.isArray(r.acciones))?r.acciones:{};
+    if(Object.keys(acc).length){
+      Object.assign(out,acc);
+    }else if(r.perfil==='super'){
+      MCP_ALL_KEYS.forEach(k=>{ out[k]=true; });
+    }else{
+      const sec=MCP_SECTIONS.find(s=>s.id===r.perfil);
+      if(sec) sec.items.forEach(([k])=>{ out[k]=true; });
+    }
+  });
+  return out;
+}
+function mcpCountOf(perms){ const subs=MCP_ALL_KEYS.filter(k=>k!=='super_usuario'); const n=subs.filter(k=>perms[k]).length; if(perms.super_usuario) return n===subs.length?'Super':'Super ('+n+')'; return n?String(n):'0'; }
+function mcpOpen(uid){ mcpSel=uid; mcpDraft=mcpPermsOf(uid); mcpMsg=''; render(); }
+function mcpToggle(k,on){
+  if(!mcpDraft) return;
+  if(k==='super_usuario'){
+    MCP_ALL_KEYS.forEach(x=>{ mcpDraft[x]=!!on; });
+    render(); return;
+  }
+  mcpDraft[k]=!!on;
+  render();
+}
+function mcpToggleGroup(secId,on){
+  if(!mcpDraft) return;
+  const sec=MCP_SECTIONS.find(s=>s.id===secId); if(!sec) return;
+  sec.items.forEach(([k])=>{ mcpDraft[k]=!!on; });
+  if(secId==='super') MCP_ALL_KEYS.forEach(x=>{ mcpDraft[x]=!!on; });
+  render();
+}
+async function mcpSave(){
+  if(!isCarlos()||!mcpSel||!mcpDraft||mcpSaving) return;
+  const u=(store.d.staff||[]).find(x=>x.id===mcpSel);
+  if(mcpEsDireccion(u)) return;
+  const perms=Object.assign({},mcpDraft);
+  const others=(store.d.mcpAccesos||[]).filter(x=>x.user_id!==mcpSel);
+  store.d.mcpAccesos=others.concat([mcpRowFromPerms(mcpSel,perms)]);
+  store.save();
+  mcpSaving=true; mcpMsg='Guardando en Supabase…'; render();
+  const ok=await dbSaveMcpAccesos(mcpSel,perms);
+  mcpSaving=false;
+  mcpMsg=ok
+    ? '✅ Guardado. En menos de un minuto Claude aplica los permisos de '+(u?u.name:mcpSel)+'.'
+    : '⚠ Guardado solo localmente; Supabase rechazó mcp_accesos: '+(mcpErr||'revisa RLS/columnas');
+  render();
+}
+function viewMcp(){
+  const esc=mnEsc;
+  if(!isCarlos()) return '<div class="muted">Solo Carlos administra los permisos del MCP.</div>';
+  if(mcpDbState==='unknown'){ mcpDbState='loading'; dbLoadMcpAccesos().then(v=>{ if(v){ store.d.mcpAccesos=v; store.save(); if(mcpSel) mcpDraft=mcpPermsOf(mcpSel); } render(); }); }
+  const staff=store.activeStaff().slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'','es'));
+  const list=staff.map(u=>{
+    const perms=mcpPermsOf(u.id);
+    const cnt=mcpEsDireccion(u)?'Super':mcpCountOf(perms);
+    return `<div class="lib-side-it${mcpSel===u.id?' on':''}" onclick="mcpOpen('${u.id}')">${avatar(u,true)}<span class="lib-side-nm">${esc(u.name)}<br><span class="muted" style="font-size:.68rem">${esc(u.role||PERM_BASES[u.perm||'colab']||'')}</span></span><span class="lib-side-n">${cnt}</span></div>`;
+  }).join('');
+  const selUser=staff.find(u=>u.id===mcpSel);
+  let det;
+  if(!selUser||!mcpDraft){
+    det=`<div class="muted" style="padding:22px;text-align:center">Elige una persona de la izquierda para marcar qué acciones puede realizar dentro del MCP.</div>`;
+  }else if(mcpEsDireccion(selUser)){
+    det=`<div class="lib-det-h" style="display:flex;align-items:center;gap:10px">${avatar(selUser,true)}<div><h3 style="margin:0">${esc(selUser.name)}</h3><span class="muted" style="font-size:.74rem">Permisos dentro del MCP</span></div></div>
+      <div class="lib-det-b" style="padding:12px"><div class="ses-resp" style="background:#eef6ff;color:#1f4e8c">👑 Dirección siempre es <b>Super usuario</b> en el conector: puede consultar todo y no se le puede quitar desde aquí.</div></div>`;
+  }else{
+    const secs=MCP_SECTIONS.map(sec=>{
+      const its=sec.items.filter(([k])=>!MCP_PRONTO[k]);
+      const allOn=its.every(([k])=>!!mcpDraft[k]);
+      const rows=sec.items.map(([k,lbl,desc])=>MCP_PRONTO[k]
+        ?`<label class="perf-row" style="opacity:.55" title="Todavía no disponible"><input type="checkbox" disabled><span><b>${esc(lbl)}</b> <span class="cf-new">Pronto</span><span class="muted" style="display:block;font-size:.74rem">${esc(desc)}</span></span></label>`
+        :`<label class="perf-row"><input type="checkbox" ${mcpDraft[k]?'checked':''} onchange="mcpToggle('${k}',this.checked)"><span><b>${esc(lbl)}</b><span class="muted" style="display:block;font-size:.74rem">${esc(desc)}</span></span></label>`).join('');
+      return `<div class="m-sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px"><h4 style="margin:0">${esc(sec.title)}</h4><button type="button" class="btn ghost sm" style="font-size:.72rem;padding:2px 8px" onclick="mcpToggleGroup('${sec.id}',${!allOn})">${allOn?'Desmarcar todo':'Marcar todo'}</button></div><p class="muted" style="margin:0 0 8px;font-size:.76rem">${esc(sec.desc)}</p><div class="perf-grid">${rows}</div></div>`;
+    }).join('');
+    const nada=!MCP_ALL_KEYS.some(k=>mcpDraft[k]&&!MCP_PRONTO[k]);
+    det=`<div class="lib-det-h" style="display:flex;align-items:center;gap:10px">${avatar(selUser,true)}<div><h3 style="margin:0">${esc(selUser.name)}</h3><span class="muted" style="font-size:.74rem">Qué puede consultar con Claude</span></div></div>
+      <div class="lib-det-b" style="padding:12px">
+        ${mcpMsg?`<div class="ses-resp" style="background:#eef6ff;color:#1f4e8c;margin-bottom:10px">${esc(mcpMsg)}</div>`:''}
+        ${secs}
+        ${nada?`<p class="muted" style="font-size:.76rem;margin:6px 0 0">Sin palomitas = <b>sin acceso</b> al conector.</p>`:''}
+        <div class="wiz-actions"><span></span><button class="btn" ${mcpSaving?'disabled':''} onclick="mcpSave()">${mcpSaving?'Guardando…':'Guardar'}</button></div>
+      </div>`;
+  }
+  const banner=(mcpDbState==='rls'||mcpDbState==='err')?`<div class="ses-resp" style="background:#fff7e0;color:#7a5a00;margin-bottom:12px"><b>⚠ ${mcpDbState==='rls'?'Supabase no deja leer/guardar en «mcp_accesos» (falta su permiso).':'No se pudo leer/guardar «mcp_accesos» en Supabase (falta la tabla o la columna «acciones»).'}</b> Mientras tanto los permisos solo viven en este navegador y Claude NO los aplica. Entra a Supabase → SQL Editor, pega esto y dale Run (se puede correr aunque ya tengas la tabla):<pre style="white-space:pre-wrap;background:#fff;border-radius:8px;padding:8px;margin:8px 0;font-size:.74rem">${esc(MCP_SQL)}</pre><button class="btn ghost sm" onclick="mcpCopySql()">Copiar SQL</button> <span class="muted" style="font-size:.72rem">${esc(mcpErr)}</span></div>`:'';
+  return `<div class="sec-title"><h2 style="font-size:1.1rem">🤖 MCP · Permisos por persona</h2></div>
+    <p class="muted" style="margin-top:-4px">Elige a cada persona y marca qué información del portal puede <b>consultar</b> con Claude. Claude solo consulta: no cambia nada.</p>${banner}
+    <div class="lib-split"><div class="lib-side">${list}</div><div class="lib-det">${det}</div></div>`;
+}
 
 /* ================== MODAL DE EDICIÓN DE SUBTAREA + PARTICIPACIÓN DEL CLIENTE ================== */
 function openSubEdit(tid,sid){ subEd={tid,sid,tab:'datos'}; clientPop=null; render(); setTimeout(()=>{ smTab('datos'); smFreqChange(); smCount(); smLugarChange(); },0); }

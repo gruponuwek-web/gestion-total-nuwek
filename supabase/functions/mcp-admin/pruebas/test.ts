@@ -1,4 +1,4 @@
-// Pruebas de punta a punta: inicio de sesión, permisos por puesto, las 9 herramientas y que no salgan datos sensibles.
+// Pruebas de punta a punta: inicio de sesión, permisos por puesto, las 14 herramientas y que no salgan datos sensibles.
 const B="http://localhost:8000/mcp-admin";
 let fails=0; const check=(c:boolean,m:string)=>{console.log((c?"OK   ":"FAIL ")+m); if(!c) fails++;};
 const b64u=(b:ArrayBuffer)=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
@@ -15,7 +15,7 @@ const ver="verificador-secreto-123456789012345678901234567890"; const cc=b64u(aw
 const q=new URLSearchParams({client_id:cli.client_id,redirect_uri:RU,response_type:"code",code_challenge:cc,code_challenge_method:"S256",state:"st1"});
 r=await fetch(B+"/authorize?"+q); let h=await r.text(); check(h.includes("Carlos")&&h.includes("Gerardo")&&!h.includes("Michell"),"formulario solo lista Dirección y Gerencia");
 const login=async(uid:string,pin:string)=>fetch(B+"/authorize",{method:"POST",redirect:"manual",body:new URLSearchParams({...Object.fromEntries(q),uid,pin})});
-r=await login("u_mic","333333"); h=await r.text(); check(r.status===200&&h.includes("no tiene acceso"),"PM con código correcto no entra");
+r=await login("u_mic","333333"); h=await r.text(); check(r.status===200&&h.includes("no tiene perfil"),"PM con código correcto no entra");
 r=await login("u_dir","000000"); h=await r.text(); check(h.includes("incorrecto"),"código equivocado no entra");
 r=await login("u_dir","123456"); const loc=r.headers.get("location")||""; check(r.status===302&&loc.startsWith(RU)&&loc.includes("state=st1"),"Dirección entra y regresa a Claude"); await r.text();
 const code=new URL(loc).searchParams.get("code")!;
@@ -26,7 +26,7 @@ r=await fetch(B+"/token",{method:"POST",body:new URLSearchParams({grant_type:"re
 const call=async(method:string,params:any={},tok=tk.access_token)=>{const x=await fetch(B,{method:"POST",headers:{Authorization:"Bearer "+tok,"Content-Type":"application/json",Accept:"application/json, text/event-stream"},body:JSON.stringify({jsonrpc:"2.0",id:7,method,params})}); return x.status===200?x.json():{status:x.status};};
 let j:any=await call("initialize",{protocolVersion:"2025-06-18",capabilities:{},clientInfo:{name:"t",version:"1"}}); check(j.result?.protocolVersion==="2025-06-18","initialize");
 r=await fetch(B,{method:"POST",headers:{Authorization:"Bearer "+tk.access_token},body:JSON.stringify({jsonrpc:"2.0",method:"notifications/initialized"})}); check(r.status===202,"notificación → 202"); await r.text();
-j=await call("tools/list"); console.log("     herramientas:",j.result.tools.map((t:any)=>t.name).join(", ")); check(j.result.tools.length===9,"9 herramientas");
+j=await call("tools/list"); console.log("     herramientas:",j.result.tools.map((t:any)=>t.name).join(", ")); check(j.result.tools.length===14,"14 herramientas");
 const tool=async(name:string,args:any={},tok?:string)=>{const x:any=await call("tools/call",{name,arguments:args},tok); if(x.status) return x; const t=x.result.content[0].text; return {err:x.result.isError,txt:t,o:x.result.isError?null:JSON.parse(t)};};
 let t=await tool("panorama_hoy"); check(t.o.totales.vencidas===1&&t.o.actividades_hoy.total===1,"panorama_hoy");
 t=await tool("buscar_tareas",{persona:"mich"}); check(t.o.total===1&&t.o.items[0].responsable==="Michell","buscar_tareas por persona");
