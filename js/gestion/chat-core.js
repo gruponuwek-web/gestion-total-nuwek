@@ -59,6 +59,30 @@ function chNow(items,now,minGapMin){
   return {empty:false,lines};
 }
 
+/* ZIP sin compresión (sin librerías). files=[{name,data:Uint8Array}] → Uint8Array. */
+let _crcT=null;
+function chCrc32(u8){ if(!_crcT){ _crcT=[]; for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; _crcT[n]=c>>>0; } } let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++) c=_crcT[(c^u8[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function chZip(files,when){
+  const enc=new TextEncoder(); const d=when||new Date(); const dt=((d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate())&0xFFFF, tm=(d.getHours()<<11|d.getMinutes()<<5|(d.getSeconds()>>1))&0xFFFF;
+  const parts=[], cen=[]; let off=0;
+  const u16=n=>[n&255,(n>>8)&255], u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+  (files||[]).forEach(f=>{ const name=enc.encode(f.name), data=f.data, crc=chCrc32(data);
+    const lh=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(tm),...u16(dt),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0)]);
+    parts.push(lh,name,data);
+    cen.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(tm),...u16(dt),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),name);
+    off+=lh.length+name.length+data.length; });
+  const cdSize=cen.reduce((a,x)=>a+x.length,0);
+  const end=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16((files||[]).length),...u16((files||[]).length),...u32(cdSize),...u32(off),...u16(0)]);
+  const all=[...parts,...cen,end]; const out=new Uint8Array(all.reduce((a,x)=>a+x.length,0)); let o=0; all.forEach(x=>{ out.set(x,o); o+=x.length; }); return out;
+}
+/* Texto de respaldo de una conversación. msgs ordenados; nombre(id) → nombre legible. */
+function chBackupText(titulo,msgs,nombre){
+  const z=n=>String(n).padStart(2,'0'); const f=iso=>{ const d=new Date(iso); return isNaN(d)?'':d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes()); };
+  let t='Respaldo de la conversación: '+titulo+'\r\n'+'='.repeat(40)+'\r\n';
+  (msgs||[]).filter(m=>!m.eliminado).forEach(m=>{ t+='['+f(m.ts)+'] '+nombre(m.de)+': '+(m.texto||'')+(m.editado?' (editado)':'')+'\r\n'; (m.adjuntos||[]).forEach(a=>{ t+='    📎 '+(a.n||'archivo')+'\r\n'; }); });
+  return t;
+}
+
 /* Destinatarios de un mensaje: lista (d.tos) o uno solo (d.to), sin repetidos. */
 function chRecipients(d){ const l=Array.isArray(d.tos)?d.tos:(d.to?[d.to]:[]); return [...new Set(l.filter(Boolean))]; }
 
@@ -107,4 +131,4 @@ function chMerge(oldList,newList){
   return [...map.values()].sort((a,b)=>String(a.ts||'').localeCompare(String(b.ts||'')));
 }
 
-if(typeof module!=='undefined') module.exports={chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+if(typeof module!=='undefined') module.exports={chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};

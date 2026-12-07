@@ -1719,3 +1719,4 @@
 .ch-meta button.ch-read{color:#2c8a5c;font-weight:600}
 .ch-danger{border:1px solid #d33;background:#fff;color:#d33;border-radius:12px;padding:10px;cursor:pointer;font:inherit;font-weight:700}
 .ch-undo{margin-left:6px;border:1px solid #a12;background:#fff;color:#a12;border-radius:8px;padding:2px 8px;cursor:pointer;font-size:.74rem}
+.ch-mbtn{background:#fff;cursor:pointer;font:inherit}.ch-mbtn.on{border-color:var(--green);background:#e9f2ec}

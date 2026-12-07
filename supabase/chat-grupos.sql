@@ -13,6 +13,9 @@ create table if not exists chat_grupos (
 -- Cierre de un grupo: 48 horas para respaldar y luego deja de verse. NO se borra nada de la base.
 alter table chat_grupos add column if not exists cierra_ts timestamptz;
 
+-- Administrador del grupo (quien respalda, cierra y agrega gente). Vacío = quien lo creó.
+alter table chat_grupos add column if not exists admin_id text;
+
 -- Quién ha leído cada mensaje de grupo: {"id_persona": "hora"}
 alter table chat_mensajes add column if not exists leidos jsonb not null default '{}'::jsonb;
 

@@ -11,6 +11,10 @@ const chGrp=id=>chS.groups.find(g=>g.id===id);
 const chNom=id=>id==='arya'?'Arya':chIsGroup(id)?((chGrp(id)||{}).nombre||'Grupo'):(((store.person(id)||{}).name)||'—').split(' ')[0];
 const chFoto=id=>chIsGroup(id)?((chGrp(id)||{}).foto||''):((store.person(id)||{}).photo)||'';
 const chMembers=id=>((chGrp(id)||{}).miembros)||[];
+const chDirIds=()=>store.activeStaff().filter(u=>u.perm==='gerencia').map(u=>u.id);
+/* Administrador del grupo: el asignado (o quien lo creó). Si ya no está activo, pasa a Dirección. */
+const chAdmins=g=>{ const a=g.admin_id||g.creado_por; return store.activeStaff().some(u=>u.id===a)?[a]:chDirIds(); };
+const chIsAdmin=g=>!!g&&chAdmins(g).includes(chMe());
 const chUnreadOf=id=>chUnread(chS.msgs.filter(m=>chIsGroup(id)?m.para===id:(m.de===id&&m.para===chMe())),chMe());
 const chMids=x=>(x.ref&&x.ref.mids)||(x.mensaje_id?[x.mensaje_id]:[]);
 const chHKey=()=>'nuwekChatHide_'+chMe();
@@ -86,7 +90,7 @@ const chCierra=g=>g&&g.cierra_ts&&new Date(g.cierra_ts).getTime()>Date.now()?new
 const chFechaHora=d=>d.toLocaleDateString('es-MX',{day:'numeric',month:'short'})+' '+chHora(d.toISOString());
 /* Cerrar un grupo: 48 horas para respaldar; después deja de verse. No se borra nada de la base. */
 async function chDeleteGroup(){
-  const f=chS.gf, g=f&&chGrp(f.gid); if(!g||g.creado_por!==chMe()) return;
+  const f=chS.gf, g=f&&chGrp(f.gid); if(!chIsAdmin(g)) return;
   if(!f.sure){ f.sure=true; return chRenderG(); }
   chS.busy=true; try{
     const cierra_ts=new Date(Date.now()+48*3600*1000).toISOString();
@@ -96,9 +100,31 @@ async function chDeleteGroup(){
   chRenderAll();
 }
 async function chUndoClose(){
-  const g=chGrp(chS.cur); if(!g||g.creado_por!==chMe()) return;
+  const g=chGrp(chS.cur); if(!chIsAdmin(g)) return;
   const {error}=await sb.from('chat_grupos').update({cierra_ts:null}).eq('id',g.id); if(error){ shareToast('No se pudo cancelar el cierre.'); return; }
   chS.groups=chS.groups.map(x=>x.id===g.id?Object.assign({},x,{cierra_ts:null}):x); chRenderAll();
+}
+async function chSetAdmin(){
+  const f=chS.gf, g=chGrp(f.gid); const id=f.sel[0]; if(!isDireccion()||!g||!id){ f.err='Elige a un Project Manager.'; return chRenderG(); }
+  const u=store.person(id); if((u.perm||'colab')!=='pm'){ f.err='Debe ser un Project Manager.'; return chRenderG(); }
+  const {error}=await sb.from('chat_grupos').update({admin_id:id}).eq('id',g.id); if(error){ f.err='No se pudo asignar. ¿Ya corriste el SQL nuevo de grupos?'; return chRenderG(); }
+  chS.groups=chS.groups.map(x=>x.id===g.id?Object.assign({},x,{admin_id:id}):x); chS.gf=null; shareToast('Administra el grupo: '+chNom(id)+'.'); chRenderAll();
+}
+/* Respaldo: ZIP con la conversación en texto y todos sus archivos vigentes. */
+async function chBackup(){
+  const cur=chS.cur; const gr=chIsGroup(cur); const g=gr?chGrp(cur):null; const me=chMe();
+  if(gr&&!chIsAdmin(g)){ shareToast('Solo quien administra el grupo puede respaldarlo.'); return; }
+  if(chS.busy) return; chS.busy=true; shareToast('Preparando el respaldo…');
+  try{
+    const rows=await sbAll(()=>{ let q=sb.from('chat_mensajes').select('*').order('ts',{ascending:true}); return gr?q.eq('para',cur):q.or('and(de.eq.'+me+',para.eq.'+cur+'),and(de.eq.'+cur+',para.eq.'+me+')'); });
+    const titulo=gr?g.nombre:'Conversación con '+chNom(cur); const files=[]; const seen={}; let fallos=0;
+    for(const m of rows){ if(m.eliminado) continue; for(const a of (m.adjuntos||[])){ if(!a.u||seen[a.u]) continue; try{ const r=await fetch(a.u); if(!r.ok) throw 0; const buf=new Uint8Array(await r.arrayBuffer()); const nm=(chHora(m.ts)&&String(m.ts).slice(0,10))+'_'+String(files.length+1)+'_'+String(a.n||'archivo').replace(/[\\/:*?"<>|]/g,'_'); seen[a.u]=1; files.push({name:'archivos/'+nm,data:buf}); }catch(e){ fallos++; } } }
+    let txt=chBackupText(titulo,rows,chNom); if(fallos) txt+='\r\nNo se pudieron descargar '+fallos+' archivo(s). Ábrelos desde el chat antes del corte.\r\n';
+    const zip=chZip([{name:'conversacion.txt',data:new TextEncoder().encode('\ufeff'+txt)},...files]);
+    const url=URL.createObjectURL(new Blob([zip],{type:'application/zip'})); const a=document.createElement('a'); a.href=url; a.download='Respaldo '+titulo.replace(/[\\/:*?"<>|]/g,'')+' '+todayISO()+'.zip'; document.body.appendChild(a); a.click(); setTimeout(()=>{ a.remove(); URL.revokeObjectURL(url); },1000);
+    shareToast('Respaldo listo: '+rows.filter(m=>!m.eliminado).length+' mensajes y '+files.length+' archivo(s).');
+  }catch(e){ shareToast('No se pudo preparar el respaldo.'); }
+  finally{ chS.busy=false; }
 }
 async function chAddMembers(){
   const f=chS.gf, g=chGrp(f.gid); if(!g||!f.sel.length){ chS.gf=null; return chRenderG(); }
@@ -113,7 +139,7 @@ function chEnsure(){
   if(chS.started) return;
   chS.started=true; chS.me=chMe();
   let r=chById('ch-root'); if(!r){ r=document.createElement('div'); r.id='ch-root'; document.body.appendChild(r); }
-  r.innerHTML='<section class="ch-panel" id="ch-panel" hidden aria-label="Chat"><div class="ch-hd"><div><b id="ch-who"></b><small id="ch-sub"></small></div><button data-a="gmem" id="ch-gm" hidden aria-label="Miembros del grupo">👥</button><button data-a="min" id="ch-min"></button><button data-a="close" aria-label="Cerrar">✕</button></div><div class="ch-log" id="ch-log"></div><div class="ch-pick" id="ch-pick" hidden></div><div class="ch-pick" id="ch-gov" hidden></div><div class="ch-ft" id="ch-ft"><div class="ch-attl" id="ch-att"></div><div class="ch-row ch-compose"><button data-a="clip" aria-label="Adjuntar archivo">📎</button><input type="file" id="ch-file" hidden><input type="file" id="ch-gfile" accept="image/*" hidden><textarea id="ch-txt" rows="1" aria-label="Mensaje" placeholder="Escribe un mensaje o pega un link"></textarea></div><div class="ch-row ch-end"><button class="ch-mini" id="ch-next" data-a="next" hidden></button><button data-a="cancel">Cancelar</button><button class="ch-go" data-a="send">Enviar</button></div></div></section><nav class="ch-dock" id="ch-dock" aria-label="Conversaciones"></nav>';
+  r.innerHTML='<section class="ch-panel" id="ch-panel" hidden aria-label="Chat"><div class="ch-hd"><div><b id="ch-who"></b><small id="ch-sub"></small></div><button data-a="backup" id="ch-bk" hidden aria-label="Respaldar esta conversación" title="Respaldar">⬇</button><button data-a="gmem" id="ch-gm" hidden aria-label="Miembros del grupo">👥</button><button data-a="min" id="ch-min"></button><button data-a="close" aria-label="Cerrar">✕</button></div><div class="ch-log" id="ch-log"></div><div class="ch-pick" id="ch-pick" hidden></div><div class="ch-pick" id="ch-gov" hidden></div><div class="ch-ft" id="ch-ft"><div class="ch-attl" id="ch-att"></div><div class="ch-row ch-compose"><button data-a="clip" aria-label="Adjuntar archivo">📎</button><input type="file" id="ch-file" hidden><input type="file" id="ch-gfile" accept="image/*" hidden><textarea id="ch-txt" rows="1" aria-label="Mensaje" placeholder="Escribe un mensaje o pega un link"></textarea></div><div class="ch-row ch-end"><button class="ch-mini" id="ch-next" data-a="next" hidden></button><button data-a="cancel">Cancelar</button><button class="ch-go" data-a="send">Enviar</button></div></div></section><nav class="ch-dock" id="ch-dock" aria-label="Conversaciones"></nav>';
   chRenderAll();
   chLoad().then(()=>{ chRenderAll(); });
   chS.timer=setInterval(async()=>{ if(!session||document.hidden||chS.busy) return; await chLoad(); const sig=chS.msgs.length+'|'+chS.msgs.map(m=>(m.leido_ts?1:0)+Object.keys(m.leidos||{}).length+(m.eliminado?1:0)+(m.editado?1:0)).join('')+'|'+chS.groups.map(g=>g.miembros.length+(g.cierra_ts?'c':'')).join(',')+'|'+chS.items.length+'|'+chS.items.filter(x=>x.hecho).length+'|'+chS.err;
@@ -145,6 +171,7 @@ function chRenderAll(){
   const grp=chIsGroup(chS.cur)?chGrp(chS.cur):null;
   chById('ch-who').textContent=min?'Minuta general':chS.cur==='new'?'Nueva conversación':chNom(chS.cur);
   chById('ch-gm').hidden=!grp||min;
+  chById('ch-bk').hidden=min||chS.cur==='arya'||chS.cur==='new'||(!!grp&&!chIsAdmin(grp));
   chById('ch-sub').textContent=min?'Siempre viva. Tus notas y palomeos.':chS.cur==='arya'?'Tu asistente. Solo tú ves esto.':chS.cur==='new'?'Elige con quién':grp?grp.miembros.length+' miembros · todos ven todo el historial':'Solo ustedes dos ven esta conversación.';
   chById('ch-min').textContent=min?'← Chat':'📝 Minuta general';
   chById('ch-ft').hidden=min||chS.cur==='new';
@@ -169,7 +196,7 @@ function chConvLog(){
   const gr=chIsGroup(p), members=chMembers(p);
   const list=chS.msgs.filter(m=>gr?m.para===p:((m.de===me&&m.para===p)||(m.de===p&&m.para===me))).sort((a,b)=>String(a.ts).localeCompare(String(b.ts)));
   const cg=gr?chCierra(chGrp(p)):null;
-  if(cg) h+='<div class="ch-warn">⏳ Este grupo se cierra el '+chEsc(chFechaHora(cg))+'. Respalda lo que necesites.'+(chGrp(p).creado_por===me?' <button class="ch-undo" data-a="gundo">Cancelar cierre</button>':'')+'</div>';
+  if(cg) h+='<div class="ch-warn">⏳ Este grupo se cierra el '+chEsc(chFechaHora(cg))+'. Respalda lo que necesites.'+(chIsAdmin(chGrp(p))?' <button class="ch-undo" data-a="gundo">Cancelar cierre</button>':'')+'</div>';
   if(!list.length&&!chS.draft) h+='<div class="ch-hint">Aún no hay mensajes. Escribe el primero.</div>';
   list.forEach(m=>{
     const mine=m.de===me, d=chS.draft&&chS.draft.msg&&chS.draft.msg.id===m.id;
@@ -272,8 +299,11 @@ function chRenderG(){
     const rest=store.activeStaff().map(u=>u.id).filter(id=>!g.miembros.includes(id));
     h=head('Agregar personas')+(rest.length?grid(rest)+err+'<button class="ch-go ch-big" data-a="gadd">Agregar</button>':'<div class="ch-hint">Ya están todos en el grupo.</div>');
   }else if(f.mode==='info'){
-    const mine=g.creado_por===chMe();
-    h=head(chEsc(g.nombre))+'<div class="ch-hint">'+g.miembros.length+' miembros. Quien entra ve todo el historial.</div><div class="ch-mlist">'+g.miembros.map(id=>'<div class="ch-mrow">'+chPerson(id)+(id===g.creado_por?'<small>creó el grupo</small>':'')+'</div>').join('')+'</div>'+(mine?'<button class="ch-go ch-big" data-a="gaddopen">＋ Agregar personas</button>':'<div class="ch-hint">Solo quien creó el grupo agrega personas.</div>')+(mine&&!chCierra(g)?'<button class="ch-danger" data-a="gdel">'+(f.sure?'Sí, cerrar el grupo':'🗑 Cerrar grupo')+'</button>'+(f.sure?'<div class="ch-hint">Todos tendrán 48 horas para respaldar y luego el grupo deja de verse. Podrás cancelar el cierre en ese tiempo.</div>':''):'');
+    const mine=chIsAdmin(g), adm=chAdmins(g).map(chNom).join(', ');
+    h=head(chEsc(g.nombre))+'<div class="ch-hint">'+g.miembros.length+' miembros · administra: <b>'+chEsc(adm)+'</b>. Quien entra ve todo el historial.</div><div class="ch-mlist">'+g.miembros.map(id=>'<div class="ch-mrow">'+chPerson(id)+(chAdmins(g).includes(id)?'<small>administra</small>':'')+'</div>').join('')+'</div>'+(mine?'<button class="ch-go ch-big" data-a="gaddopen">＋ Agregar personas</button>':'<div class="ch-hint">Solo quien administra el grupo agrega personas y lo respalda.</div>')+(isDireccion()?'<button class="ch-pickbtn" data-a="gadmin">👤 Cambiar administrador</button>':'')+(mine&&!chCierra(g)?'<button class="ch-danger" data-a="gdel">'+(f.sure?'Sí, cerrar el grupo':'🗑 Cerrar grupo')+'</button>'+(f.sure?'<div class="ch-hint">Todos tendrán 48 horas para respaldar y luego el grupo deja de verse. Podrás cancelar el cierre en ese tiempo.</div>':''):'');
+  }else if(f.mode==='admin'){
+    const cur=chAdmins(g); const pms=store.activeStaff().filter(u=>(u.perm||'colab')==='pm'&&!cur.includes(u.id));
+    h=head('Nuevo administrador')+'<div class="ch-hint">Solo Project Managers. Quien administra respalda, cierra el grupo y agrega personas.</div>'+(pms.length?'<div class="ch-mlist">'+pms.map(u=>'<button class="ch-mrow ch-mbtn'+(f.sel[0]===u.id?' on':'')+'" data-a="gtog1" data-id="'+u.id+'">'+chPerson(u.id)+(f.sel[0]===u.id?'<small>✓ elegido</small>':'')+'</button>').join('')+'</div>'+err+'<button class="ch-go ch-big" data-a="gadminok">Asignar</button>':'<div class="ch-hint">No hay otro Project Manager activo.</div>');
   }else if(f.mode==='readers'){
     const m=chS.msgs.find(x=>x.id===f.mid)||{}; const r=chGroupRead(m,chMembers(m.para));
     h=head('¿Quién lo leyó?')+'<div class="ch-mlist">'+r.read.map(id=>'<div class="ch-mrow">'+chPerson(id)+'<small class="ch-read">✓✓ '+chHora((m.leidos||{})[id])+'</small></div>').join('')+r.pending.map(id=>'<div class="ch-mrow">'+chPerson(id)+'<small>sin leer</small></div>').join('')+'</div>';
@@ -375,6 +405,10 @@ document.addEventListener('click',async e=>{
   else if(a==='gphoto') chById('ch-gfile').click();
   else if(a==='gcreate') chCreateGroup();
   else if(a==='gdel') chDeleteGroup();
+  else if(a==='gadmin'){ chS.gf={mode:'admin',gid:chS.gf.gid,sel:[],err:''}; chRenderG(); }
+  else if(a==='gtog1'){ chS.gf.sel=[id]; chS.gf.err=''; chRenderG(); }
+  else if(a==='gadminok') chSetAdmin();
+  else if(a==='backup') chBackup();
   else if(a==='gundo') chUndoClose();
   else if(a==='gadd') chAddMembers();
   else if(a==='kind'){ chS.draft.k=id; chS.draft.err=''; chRenderLog(); }

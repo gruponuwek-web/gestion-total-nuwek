@@ -98,3 +98,18 @@ test('chNow: vienes de, estás en, sigue y recesos', () => {
   assert.strictEqual(C.chNow([], t(9, 0)).empty, true);
   assert.match(C.chNow(items, t(16, 0)).lines[1].text, /Ya no tienes más/);
 });
+test('chZip genera un zip válido', () => {
+  const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
+  const enc = new TextEncoder();
+  const z = C.chZip([{ name: 'mensajes.txt', data: enc.encode('hola ñandú') }, { name: 'archivos/a.bin', data: new Uint8Array([1, 2, 3, 250]) }]);
+  const f = path.join(os.tmpdir(), 'chat-test-' + process.pid + '.zip');
+  fs.writeFileSync(f, z);
+  const r = cp.spawnSync('unzip', ['-t', f], { encoding: 'utf8' });
+  fs.unlinkSync(f);
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /No errors detected/);
+});
+test('chBackupText lista mensajes sin los eliminados', () => {
+  const t = C.chBackupText('Equipo', [{ de: 'a', texto: 'hola', ts: '2026-12-07T10:00:00Z' }, { de: 'a', texto: 'x', eliminado: true }, { de: 'b', texto: 'ver', adjuntos: [{ n: 'p.pdf' }], ts: '2026-12-07T11:00:00Z' }], id => id.toUpperCase());
+  assert.match(t, /A: hola/); assert.ok(!t.includes('x\r')); assert.match(t, /📎 p\.pdf/);
+});
