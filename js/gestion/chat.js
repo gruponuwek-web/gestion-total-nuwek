@@ -225,7 +225,7 @@ function chAryaLog(){
     h+=chBub('me',chLive(x.texto),'<span>'+chHora(x.ts)+'</span><span>'+lab+'</span>'+(x.editado?'<span>editado</span>':'')+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button data-a="opensub" data-id="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':'')+(x.tipo==='actividad'?'':'<button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button>')+(x.tipo==='captura'?'<button data-a="clas" data-id="'+x.id+'">✨ Clasificar</button>':''));
     if(open) h+=chCard();
   });
-  chS.replies.forEach(r=>{ h+=chBub('me',chEsc(r.cmd),'<span>'+chHora(r.ts)+'</span>')+'<div class="ch-m ch-sys">'+r.html+'</div>'; });
+  chS.replies.forEach(r=>{ h+=chBub('me',chEsc(r.cmd),'<span>'+chHora(r.ts)+'</span>')+'<div class="ch-m ch-sys">'+(r.pick?chRangeForm(r):r.html)+'</div>'; });
   return h;
 }
 function chMinuta(){
@@ -289,7 +289,9 @@ function chNowItems(){
 /* /pendientes nombre: minuta y actividades de una persona. Dirección ve a todos; un PM, solo en sus proyectos. */
 function chPendientes(arg){
   const me=chMe(), dir=isDireccion(), pm=role==='pm';
-  const name=arg.replace(/^de\s+/i,'').replace(/\s+(para\s+)?(esta\s+)?semana$/i,'').trim();
+  let name=arg.replace(/^de\s+/i,'').trim(), mode='';
+  const w=name.match(/(^|\s+)(para\s+)?(hoy|(esta\s+)?semana|todo|atrasado|atrasados)$/i);
+  if(w){ mode=/hoy/i.test(w[3])?'hoy':/semana/i.test(w[3])?'semana':'todo'; name=name.slice(0,w.index).trim(); }
   let u=store.person(me);
   if(name){ const m=chMatchPeople(name,store.activeStaff());
     if(!m.length) return 'No encuentro a «'+chEsc(name)+'» en el equipo.';
@@ -297,6 +299,13 @@ function chPendientes(arg){
     u=m[0]; }
   const other=u.id!==me;
   if(other&&!dir&&!pm) return 'Solo un PM (en sus proyectos) o Dirección puede ver los pendientes de otra persona.';
+  if(!mode) return '<b>¿De cuándo quieres los pendientes de '+chEsc(other?u.name:'ti')+'?</b><div class="ch-chips">'+Object.entries(chRangos).map(([k,v])=>'<button data-a="prange" data-id="'+u.id+'|'+k+'">'+v+'</button>').join('')+'</div>';
+  return chPendRes(u.id,mode);
+}
+const chRangos={hoy:'Hoy',todo:'Atrasados + hoy',semana:'Esta semana',fechas:'Elegir fechas'};
+function chPendRes(uid,mode,desde,hasta){
+  const me=chMe(), dir=isDireccion(), u=store.person(uid), other=uid!==me;
+  if(other&&!dir&&role!=='pm') return 'Solo un PM (en sus proyectos) o Dirección puede ver los pendientes de otra persona.';
   const ve=pid=>{ if(!other||dir) return true; const p=store.project(pid); return !!p&&(p.pmIds||[]).includes(me); };
   const acts=[];
   store.d.tasks.forEach(t=>{ if(!ve(t.projectId)) return; const p=store.project(t.projectId); const subs=t.subtasks||[];
@@ -304,16 +313,36 @@ function chPendientes(arg){
       acts.push({date:s.date||'',time:s.time||'',name:s.name,proj:(p&&p.name)||'',tid:t.id,sid:s.id}); }); });
   const mins=[];
   mnAllPuntos().forEach(g=>{ const lk=g.head&&g.head.link; const t=(lk&&store.task(lk.tid))||g.t; if(!ve(t.projectId)) return; const p=store.project(t.projectId);
-    g.items.forEach(l=>{ if(!l.done&&l.resp===u.id&&!projVoid(t.projectId,l.date)) mins.push({txt:l.txt,proj:(p&&p.name)||''}); }); });
-  const td=todayISO(), fin=addDaysISO(mondayOf(td),6), b=chWeekBuckets(acts,td,fin);
+    g.items.forEach(l=>{ if(!l.done&&l.resp===u.id&&!projVoid(t.projectId,l.date)) mins.push({txt:l.txt,date:l.date||'',proj:(p&&p.name)||''}); }); });
+  const td=todayISO();
+  const from=mode==='fechas'?desde:td, to=mode==='semana'?addDaysISO(mondayOf(td),6):mode==='fechas'?hasta:td;
+  const b=chWeekBuckets(acts,from,to);
   const lim=(l,f)=>l.slice(0,15).map(f).join('')+(l.length>15?'<div class="ch-pi">… y '+(l.length-15)+' más</div>':'');
   const act=x=>'<div class="ch-pi">'+(x.date?'<b>'+chEsc(dLabel(x.date))+(x.time?' '+x.time:'')+'</b> · ':'')+chEsc(x.name)+(x.proj?' <small>'+chEsc(x.proj)+'</small>':'')+' <button data-a="opensub" data-id="'+x.tid+'|'+x.sid+'" aria-label="Ver en la tarea">🔗</button></div>';
+  const min=x=>'<div class="ch-pi">☐ '+chEsc(x.txt)+(x.proj?' <small>'+chEsc(x.proj)+'</small>':'')+'</div>';
   const sec=(t,l,f)=>l.length?'<div class="ch-ps">'+t+' ('+l.length+')</div>'+lim(l,f):'';
-  let h='<b>Pendientes de '+chEsc(other?u.name:'ti')+'</b> · semana al '+chEsc(dLabel(fin))+(other&&!dir?'<br><small>Solo en proyectos donde eres PM.</small>':'');
-  h+=sec('📅 Esta semana',b.week,act)+sec('⚠️ Vencido',b.late,act)+sec('☐ De minuta',mins,x=>'<div class="ch-pi">☐ '+chEsc(x.txt)+(x.proj?' <small>'+chEsc(x.proj)+'</small>':'')+'</div>')+sec('Sin fecha',b.nodate,act);
-  if(!b.week.length&&!b.late.length&&!mins.length&&!b.nodate.length) h+='<br>No tiene nada pendiente para esta semana. 🎉';
-  if(b.later.length) h+='<div class="ch-pi"><small>Además, '+b.later.length+' actividad(es) para después de esta semana.</small></div>';
-  return h;
+  const titulo={hoy:'hoy',todo:'atrasados y hoy',semana:'hoy al '+dLabel(to),fechas:'del '+dLabel(from)+' al '+dLabel(to)}[mode];
+  const todo=mode==='todo', conAtraso=todo||mode==='semana';
+  const ms=todo?mins:mins.filter(x=>x.date&&x.date>=from&&x.date<=to), otros=mins.length-ms.length;
+  let h='<b>Pendientes de '+chEsc(other?u.name:'ti')+'</b> · '+chEsc(titulo)+(other&&!dir?'<br><small>Solo en proyectos donde eres PM.</small>':'');
+  const cuerpo=sec(mode==='hoy'||todo?'📅 Hoy':'📅 Programado',b.week,act)+(conAtraso?sec('⚠️ Vencido',b.late,act):'')+sec('☐ De minuta',ms,min)+(todo?sec('Sin fecha',b.nodate,act):'');
+  h+=cuerpo||'<br>No tiene nada pendiente en ese periodo. 🎉';
+  const extra=[]; if(!conAtraso&&mode==='hoy'&&b.late.length) extra.push(b.late.length+' vencida(s)'); if(otros) extra.push(otros+' pendiente(s) de minuta sin fecha en ese periodo');
+  if(extra.length) h+='<div class="ch-pi"><small>Además: '+extra.join(' y ')+'. Toca «Atrasados + hoy» para verlos.</small></div>';
+  return h+'<div class="ch-chips">'+Object.entries(chRangos).map(([k,v])=>'<button data-a="prange" data-id="'+uid+'|'+k+'"'+(k===mode?' class="on"':'')+'>'+v+'</button>').join('')+'</div>';
+}
+/* «Elegir fechas»: el formulario guarda lo escrito para que no se borre al refrescar */
+function chRangeForm(r){ return '<b>¿De qué día a qué día?</b><div class="ch-range"><label>Desde<input type="date" data-r="'+r.id+'|from" value="'+chEsc(r.from)+'"></label><label>Hasta<input type="date" data-r="'+r.id+'|to" value="'+chEsc(r.to)+'"></label></div><div class="ch-chips"><button data-a="pver" data-id="'+r.id+'" class="on">Ver</button></div>'+(r.err?'<div class="ch-warn">'+chEsc(r.err)+'</div>':''); }
+function chPickRange(v){
+  const [uid,mode]=String(v).split('|'); const ts=new Date().toISOString(), id='r'+Date.now(); const cmd=(chRangos[mode]||'')+' · '+chNom(uid);
+  if(mode==='fechas') chS.replies.push({id,ts,cmd,pick:uid,from:todayISO(),to:todayISO()});
+  else chS.replies.push({id,ts,cmd,html:chPendRes(uid,mode)});
+  chRenderLog(true);
+}
+function chShowRange(rid){
+  const r=chS.replies.find(x=>x.id===rid); if(!r) return;
+  if(!r.from||!r.to||r.from>r.to){ r.err='Pon las dos fechas, la primera antes que la segunda.'; return chRenderLog(); }
+  r.html=chPendRes(r.pick,'fechas',r.from,r.to); r.pick=''; chRenderLog(true);
 }
 function chCommand(txt){
   const cmd=txt.trim().split(/\s+/)[0].toLowerCase(); const ts=new Date().toISOString(); let body='';
@@ -448,6 +477,8 @@ document.addEventListener('click',async e=>{
   else if(a==='gtog1'){ chS.gf.sel=[id]; chS.gf.err=''; chRenderG(); }
   else if(a==='gadminok') chSetAdmin();
   else if(a==='backup') chBackup();
+  else if(a==='prange') chPickRange(id);
+  else if(a==='pver') chShowRange(id);
   else if(a==='opensub'){ const [tid,sid]=String(id).split('|'); chS.open=false; chRenderAll(); if(typeof openTaskHi==='function'&&sid) openTaskHi(tid,[sid]); else if(typeof openTask==='function') openTask(tid); }
   else if(a==='gundo') chUndoClose();
   else if(a==='gadd') chAddMembers();
@@ -468,7 +499,7 @@ document.addEventListener('change',e=>{
   if(k==='c'){ d.p=''; d.a=''; d.s=''; } if(k==='p'){ d.a=''; d.s=''; } if(k==='a') d.s='';
   chRenderLog();
 });
-document.addEventListener('input',e=>{ if(e.target.dataset&&['sn','tn'].includes(e.target.dataset.f)&&chS.draft){ chS.draft[e.target.dataset.f]=e.target.value; return; } if(e.target.dataset&&e.target.dataset.f==='gn'&&chS.gf){ chS.gf.nombre=e.target.value; return; } if(e.target.id==='ch-txt') chGrow(); else if(e.target.dataset&&e.target.dataset.f==='t'&&chS.draft&&e.target.closest('#ch-root')) chS.draft.t=e.target.value; });
+document.addEventListener('input',e=>{ if(e.target.dataset&&e.target.dataset.r){ const [rid,k]=e.target.dataset.r.split('|'); const r=chS.replies.find(x=>x.id===rid); if(r){ r[k]=e.target.value; r.err=''; } return; } if(e.target.dataset&&['sn','tn'].includes(e.target.dataset.f)&&chS.draft){ chS.draft[e.target.dataset.f]=e.target.value; return; } if(e.target.dataset&&e.target.dataset.f==='gn'&&chS.gf){ chS.gf.nombre=e.target.value; return; } if(e.target.id==='ch-txt') chGrow(); else if(e.target.dataset&&e.target.dataset.f==='t'&&chS.draft&&e.target.closest('#ch-root')) chS.draft.t=e.target.value; });
 document.addEventListener('keydown',e=>{
   if(!session) return;
   if(e.key==='F7'){ e.preventDefault(); chToggle(); return; }
