@@ -73,3 +73,13 @@ test('chSuggest adivina cliente y proyecto por nombre', () => {
   assert.deepStrictEqual(C.chSuggest('Se me ocurre cambiar el logo', cl, pr), { c: '', p: '' });
   assert.deepStrictEqual(C.chSuggest('algo sobre pocos detalles', cl, pr), { c: '', p: '' });
 });
+test('mensajes de grupo: no leídos y lectura por miembro', () => {
+  assert.strictEqual(C.chIsGroup('g_abc'), true);
+  assert.strictEqual(C.chIsGroup('u_car'), false);
+  const m = [{ de: 'x', para: 'g_1' }, { de: 'x', para: 'g_1', leidos: { me: 'z' } }, { de: 'me', para: 'g_1' }, { de: 'x', para: 'g_1', eliminado: true }];
+  assert.strictEqual(C.chUnread(m, 'me'), 1);
+  const msg = { de: 'a', para: 'g_1', leidos: { b: 't', c: 't' } };
+  assert.deepStrictEqual(C.chGroupRead(msg, ['a', 'b', 'c', 'd']).pending, ['d']);
+  assert.strictEqual(C.chGroupStatus(msg, ['a', 'b', 'c', 'd']), 'Leído por 2 de 3');
+  assert.strictEqual(C.chGroupStatus({ de: 'a', para: 'g_1' }, ['a', 'b']), 'Enviado');
+});

@@ -72,7 +72,12 @@ function chHora(iso){ const d=new Date(iso); if(isNaN(d)) return ''; const z=n=>
 function chStatus(m){ return m&&m.leido_ts?('Leído '+chHora(m.leido_ts)):'Enviado'; }
 function chMarkEdited(m,t){ return Object.assign({},m,{texto:t,editado:true}); }
 function chMarkDeleted(m){ return Object.assign({},m,{eliminado:true,texto:'',adjuntos:[]}); }
-function chUnread(msgs,me){ return (msgs||[]).filter(m=>m.para===me&&!m.leido_ts&&!m.eliminado).length; }
+function chIsGroup(id){ return /^g_/.test(String(id||'')); }
+/* No leídos: directos (para=yo sin leido_ts) y de grupo (de otro, sin mi marca en leidos). */
+function chUnread(msgs,me){ return (msgs||[]).filter(m=>{ if(m.eliminado) return false; if(chIsGroup(m.para)) return m.de!==me&&!(m.leidos&&m.leidos[me]); return m.para===me&&!m.leido_ts; }).length; }
+/* Lectura de un mensaje de grupo: quiénes lo leyeron de los demás miembros. */
+function chGroupRead(m,members){ const others=(members||[]).filter(x=>x!==m.de); const l=m.leidos||{}; const read=others.filter(x=>l[x]); return {n:read.length,total:others.length,read,pending:others.filter(x=>!l[x])}; }
+function chGroupStatus(m,members){ const r=chGroupRead(m,members); return r.n?'Leído por '+r.n+' de '+r.total:'Enviado'; }
 
 /* Une la lista que ya tengo con la que acaba de llegar: sin duplicados; lo nuevo gana. Ordenada por hora. */
 function chMerge(oldList,newList){
@@ -80,4 +85,4 @@ function chMerge(oldList,newList){
   return [...map.values()].sort((a,b)=>String(a.ts||'').localeCompare(String(b.ts||'')));
 }
 
-if(typeof module!=='undefined') module.exports={chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+if(typeof module!=='undefined') module.exports={chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};

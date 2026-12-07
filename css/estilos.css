@@ -1708,3 +1708,12 @@
 .ch-people{display:grid!important;grid-template-columns:repeat(3,1fr);gap:8px}
 .ch-people button{flex-direction:column;justify-content:center;text-align:center;padding:10px 4px;font-size:.78rem;gap:4px;min-width:0;overflow:hidden}
 .ch-people button .avatar{width:40px;height:40px}
+
+.ch-gnew{border:2px dashed var(--green)!important;color:var(--green);font-weight:700}
+.ch-gname{border:1px solid #ccc;border-radius:10px;padding:10px;font:inherit;font-size:.9rem}
+.ch-big{border:0;border-radius:12px;padding:12px;cursor:pointer;font:inherit;font-weight:700;background:var(--green);color:#fff}
+.ch-mlist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.ch-mrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid #e5e5e0;border-radius:10px}
+.ch-mrow>span{display:flex;align-items:center;gap:8px}.ch-mrow small{color:#777}
+.ch-sn{font-size:.72rem;color:var(--green)}
+.ch-meta button.ch-read{color:#2c8a5c;font-weight:600}
