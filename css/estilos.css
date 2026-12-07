@@ -1721,3 +1721,4 @@
 .ch-undo{margin-left:6px;border:1px solid #a12;background:#fff;color:#a12;border-radius:8px;padding:2px 8px;cursor:pointer;font-size:.74rem}
 .ch-mbtn{background:#fff;cursor:pointer;font:inherit}.ch-mbtn.on{border-color:var(--green);background:#e9f2ec}
 .ch-focus{display:flex;flex-direction:column;gap:10px}.ch-step{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--green)}.ch-step button{background:#eee;border:0;border-radius:999px;padding:6px 12px;font:inherit;font-size:.78rem;cursor:pointer}.ch-focus .ch-card{border-width:2px}
+.ch-ps{font-weight:700;margin:8px 0 2px;color:var(--green)}.ch-pi{padding:3px 0;border-bottom:1px solid #eee;font-size:.8rem}.ch-pi small{color:#777}.ch-pi button{border:0;background:none;cursor:pointer;padding:0 4px}

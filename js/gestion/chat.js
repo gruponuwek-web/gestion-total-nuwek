@@ -176,7 +176,7 @@ function chRenderAll(){
   chById('ch-min').textContent=min?'← Chat':'📝 Minuta general';
   chById('ch-ft').hidden=min||chS.cur==='new';
   const nx=chById('ch-next'); nx.hidden=!(chS.cur==='arya'&&pend&&!chS.draft); nx.textContent='✨'; nx.title='Clasificar pendientes ('+pend+')'; nx.setAttribute('aria-label',nx.title);
-  chById('ch-txt').placeholder=chS.cur==='arya'?'Dicta, escribe o usa /now':'Escribe un mensaje o pega un link';
+  chById('ch-txt').placeholder=chS.cur==='arya'?'Dicta, escribe o usa /now o /pendientes':'Escribe un mensaje o pega un link';
   chRenderAtt(); chRenderLog(true); if(!chS.draft){ chS.pick=false; } chRenderPick(); chRenderG();
 }
 function chRenderAtt(){ const a=chById('ch-att'); if(a) a.innerHTML=chS.att.map((x,i)=>'<span class="ch-chip">'+chEsc(x.n)+' <button data-a="rmatt" data-id="'+i+'" aria-label="Quitar">✕</button></span>').join(''); }
@@ -217,7 +217,7 @@ function chConvLog(){
   return h;
 }
 function chAryaLog(){
-  const me=chMe(); let h=chBub('ch-sys','Hola, soy Arya. Dicta o escribe y yo lo anoto; después decidimos qué es. También entiendo comandos: escribe <b>/now</b> para saber dónde vas en tu día.','');
+  const me=chMe(); let h=chBub('ch-sys','Hola, soy Arya. Dicta o escribe y yo lo anoto; después decidimos qué es. También entiendo comandos: escribe <b>/now</b> para saber dónde vas en tu día, o <b>/pendientes Jaime</b> para ver el plan de alguien.','');
   chS.items.filter(x=>x.origen==='arya'&&x.user_id===me).sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).forEach(x=>{
     const cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
     const lab={captura:'Por clasificar',nota:'📝 Nota',palomeo:'☐ Palomeo · '+chEsc((cc.name||'')+' › '+(cp.name||'')),actividad:'📌 Actividad creada',mensaje:'💬 Enviado'}[x.tipo]||'';
@@ -286,10 +286,40 @@ function chNowItems(){
     out.push({start:st,end:st+(s.durMin||30)*60000,name:s.name+(p?' · '+p.name:'')}); }); });
   return out;
 }
+/* /pendientes nombre: minuta y actividades de una persona. Dirección ve a todos; un PM, solo en sus proyectos. */
+function chPendientes(arg){
+  const me=chMe(), dir=isDireccion(), pm=role==='pm';
+  const name=arg.replace(/^de\s+/i,'').replace(/\s+(para\s+)?(esta\s+)?semana$/i,'').trim();
+  let u=store.person(me);
+  if(name){ const m=chMatchPeople(name,store.activeStaff());
+    if(!m.length) return 'No encuentro a «'+chEsc(name)+'» en el equipo.';
+    if(m.length>1) return 'Hay varias personas: '+m.map(x=>chEsc(x.name)).join(', ')+'. Escribe el nombre más completo.';
+    u=m[0]; }
+  const other=u.id!==me;
+  if(other&&!dir&&!pm) return 'Solo un PM (en sus proyectos) o Dirección puede ver los pendientes de otra persona.';
+  const ve=pid=>{ if(!other||dir) return true; const p=store.project(pid); return !!p&&(p.pmIds||[]).includes(me); };
+  const acts=[];
+  store.d.tasks.forEach(t=>{ if(!ve(t.projectId)) return; const p=store.project(t.projectId); const subs=t.subtasks||[];
+    subs.forEach(s=>{ if(s.done||s.isSeries||subs.some(x=>x.parentId===s.id)) return; if(!(s.personId===u.id||(s.team||[]).includes(u.id))) return; if(projVoid(t.projectId,s.date)) return;
+      acts.push({date:s.date||'',time:s.time||'',name:s.name,proj:(p&&p.name)||'',tid:t.id,sid:s.id}); }); });
+  const mins=[];
+  mnAllPuntos().forEach(g=>{ const lk=g.head&&g.head.link; const t=(lk&&store.task(lk.tid))||g.t; if(!ve(t.projectId)) return; const p=store.project(t.projectId);
+    g.items.forEach(l=>{ if(!l.done&&l.resp===u.id&&!projVoid(t.projectId,l.date)) mins.push({txt:l.txt,proj:(p&&p.name)||''}); }); });
+  const td=todayISO(), fin=addDaysISO(mondayOf(td),6), b=chWeekBuckets(acts,td,fin);
+  const lim=(l,f)=>l.slice(0,15).map(f).join('')+(l.length>15?'<div class="ch-pi">… y '+(l.length-15)+' más</div>':'');
+  const act=x=>'<div class="ch-pi">'+(x.date?'<b>'+chEsc(dLabel(x.date))+(x.time?' '+x.time:'')+'</b> · ':'')+chEsc(x.name)+(x.proj?' <small>'+chEsc(x.proj)+'</small>':'')+' <button data-a="opensub" data-id="'+x.tid+'|'+x.sid+'" aria-label="Ver en la tarea">🔗</button></div>';
+  const sec=(t,l,f)=>l.length?'<div class="ch-ps">'+t+' ('+l.length+')</div>'+lim(l,f):'';
+  let h='<b>Pendientes de '+chEsc(other?u.name:'ti')+'</b> · semana al '+chEsc(dLabel(fin))+(other&&!dir?'<br><small>Solo en proyectos donde eres PM.</small>':'');
+  h+=sec('📅 Esta semana',b.week,act)+sec('⚠️ Vencido',b.late,act)+sec('☐ De minuta',mins,x=>'<div class="ch-pi">☐ '+chEsc(x.txt)+(x.proj?' <small>'+chEsc(x.proj)+'</small>':'')+'</div>')+sec('Sin fecha',b.nodate,act);
+  if(!b.week.length&&!b.late.length&&!mins.length&&!b.nodate.length) h+='<br>No tiene nada pendiente para esta semana. 🎉';
+  if(b.later.length) h+='<div class="ch-pi"><small>Además, '+b.later.length+' actividad(es) para después de esta semana.</small></div>';
+  return h;
+}
 function chCommand(txt){
   const cmd=txt.trim().split(/\s+/)[0].toLowerCase(); const ts=new Date().toISOString(); let body='';
   if(cmd==='/now'){ const r=chNow(chNowItems(),Date.now()); body=r.empty?'<b>/now</b><br>Hoy no tienes actividades con hora. Día libre para lo importante.':'<b>/now</b> · '+chHora(ts)+'<br>'+r.lines.map(x=>({prev:'⏮ ',cur:'▶️ ',next:'⏭ ',gap:'☕ ',later:'· '}[x.k]||'')+chEsc(x.text)).join('<br>'); }
-  else body='No conozco ese comando. Por ahora tengo: <b>/now</b>.';
+  else if(cmd==='/pendientes') body=chPendientes(txt.trim().slice(cmd.length).trim());
+  else body='No conozco ese comando. Tengo: <b>/now</b> y <b>/pendientes nombre</b>.';
   chS.replies.push({id:'r'+Date.now(),ts,cmd:txt.trim(),html:body});
 }
 /* ---------------- Grupos: crear, miembros, quién lo leyó ---------------- */

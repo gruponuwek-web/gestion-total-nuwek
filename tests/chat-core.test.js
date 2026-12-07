@@ -113,3 +113,18 @@ test('chBackupText lista mensajes sin los eliminados', () => {
   const t = C.chBackupText('Equipo', [{ de: 'a', texto: 'hola', ts: '2026-12-07T10:00:00Z' }, { de: 'a', texto: 'x', eliminado: true }, { de: 'b', texto: 'ver', adjuntos: [{ n: 'p.pdf' }], ts: '2026-12-07T11:00:00Z' }], id => id.toUpperCase());
   assert.match(t, /A: hola/); assert.ok(!t.includes('x\r')); assert.match(t, /📎 p\.pdf/);
 });
+test('chMatchPeople encuentra por nombre sin acentos', () => {
+  const p = [{ id: 'a', name: 'Jaime' }, { id: 'b', name: 'Daniel Pérez' }, { id: 'c', name: 'Daniela' }];
+  assert.deepStrictEqual(C.chMatchPeople('jaime', p).map(x => x.id), ['a']);
+  assert.deepStrictEqual(C.chMatchPeople('Daniel', p).map(x => x.id), ['b']);
+  assert.deepStrictEqual(C.chMatchPeople('dan', p).map(x => x.id), ['b', 'c']);
+  assert.deepStrictEqual(C.chMatchPeople('perez', p).map(x => x.id), ['b']);
+  assert.deepStrictEqual(C.chMatchPeople('', p), []);
+});
+test('chWeekBuckets separa vencido, semana, sin fecha y después', () => {
+  const r = C.chWeekBuckets([{ date: '2026-12-04' }, { date: '2026-12-09' }, { date: '2026-12-07' }, { date: '' }, { date: '2026-12-20' }], '2026-12-07', '2026-12-13');
+  assert.deepStrictEqual(r.late.map(x => x.date), ['2026-12-04']);
+  assert.deepStrictEqual(r.week.map(x => x.date), ['2026-12-07', '2026-12-09']);
+  assert.strictEqual(r.nodate.length, 1);
+  assert.strictEqual(r.later.length, 1);
+});

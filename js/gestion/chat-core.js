@@ -131,4 +131,16 @@ function chMerge(oldList,newList){
   return [...map.values()].sort((a,b)=>String(a.ts||'').localeCompare(String(b.ts||'')));
 }
 
-if(typeof module!=='undefined') module.exports={chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+/* Personas cuyo nombre coincide: primero palabra completa; si no hay, por inicio de palabra. */
+function chMatchPeople(q,people){
+  const k=chNorm(q); if(!k.trim()) return [];
+  const full=people.filter(u=>chNorm(u.name).includes(k));
+  return full.length?full:people.filter(u=>chNorm(u.name).includes(k.slice(0,-1)));
+}
+function chWeekBuckets(items,today,end){
+  const r={late:[],week:[],nodate:[],later:[]};
+  items.forEach(x=>{ (!x.date?r.nodate:x.date<today?r.late:x.date<=end?r.week:r.later).push(x); });
+  Object.values(r).forEach(l=>l.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))));
+  return r;
+}
+if(typeof module!=='undefined') module.exports={chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
