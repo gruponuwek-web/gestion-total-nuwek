@@ -165,11 +165,17 @@ function chCard(){
   if(d.k==='palo'||d.k==='act'){
     const ps=store.d.projects.filter(p=>p.clientId===d.c), ts=store.d.tasks.filter(t=>t.projectId===d.p), tk=store.task(d.a), subs=tk?(tk.subtasks||[]).filter(x=>!x.parentId):[];
     h+='<div class="ch-hint">'+(d.k==='palo'?'Casilla en la <b>Minuta general</b>. Solo cliente y proyecto.':'Vive en la <b>tarea del proyecto</b>, con fecha.')+'</div>'
-      +chSel('c','Cliente',store.d.clients.map(c=>[c.id,c.name]).sort((a,b)=>a[1].localeCompare(b[1])),d.c)+chSel('p','Proyecto',ps.map(p=>[p.id,p.name]),d.p)
+      +(d.auto&&d.c?'<div class="ch-hint">✨ Arya sugirió el cliente'+(d.p?' y el proyecto':'')+' por el nombre. Corrígelo si no es.</div>':'')+chSel('c','Cliente',store.d.clients.map(c=>[c.id,c.name]).sort((a,b)=>a[1].localeCompare(b[1])),d.c)+chSel('p','Proyecto',ps.map(p=>[p.id,p.name]),d.p)
       +chSel('r','Responsable',store.activeStaff().map(u=>[u.id,u.id===chMe()?'Tú':u.name]),d.r||chMe());
     if(d.k==='act') h+=chSel('a','Tarea',ts.map(t=>[t.id,t.name]),d.a)+chSel('s','Subtarea (opcional)',subs.map(s=>[s.id,s.name]),d.s)+'<label>Fecha<input type="date" data-f="d" value="'+chEsc(d.d||'')+'"></label>';
   }
   return h+foot;
+}
+/* Primera propuesta de Arya: tipo por palabras y cliente/proyecto por nombre. */
+function chAuto(t,base,noMsg){
+  let k=chGuess(t); if(noMsg&&k==='msg') k='nota';
+  const sg=chSuggest(t,store.d.clients,store.d.projects); if(sg.c&&(k==='nota')) k='palo';
+  return Object.assign({t,k,c:sg.c,p:sg.p,auto:!!sg.c},base);
 }
 function chDraft(base){ return Object.assign({k:'nota',tos:[],lockTos:false,c:'',p:'',a:'',s:'',d:'',r:chMe(),err:'',edit:false,plain:false,item:null,msg:null},base); }
 function chCtx(d){ return {canAssign:chCanAssign(),me:chMe(),hasTasks:d.k==='act'?store.d.tasks.some(t=>t.projectId===d.p):true}; }
@@ -249,14 +255,14 @@ document.addEventListener('click',async e=>{
   else if(a==='rmatt'){ chS.att.splice(+id,1); chRenderAtt(); }
   else if(a==='send') chSend();
   else if(a==='cancel'){ chById('ch-txt').value=''; chGrow(); chS.att=[]; chS.draft=null; chS.sure=false; chRenderAll(); }
-  else if(a==='next'){ const x=chS.items.filter(i=>i.tipo==='captura'&&i.origen==='arya').sort((p,q)=>String(p.ts).localeCompare(String(q.ts)))[0]; if(x){ chS.draft=chDraft({item:x,t:x.texto,k:chGuess(x.texto)}); chRenderAll(); } }
-  else if(a==='clas'){ const x=chS.items.find(i=>i.id===id); if(x){ chS.draft=chDraft({item:x,t:x.texto,k:chGuess(x.texto)}); chRenderLog(); } }
+  else if(a==='next'){ const x=chS.items.filter(i=>i.tipo==='captura'&&i.origen==='arya').sort((p,q)=>String(p.ts).localeCompare(String(q.ts)))[0]; if(x){ chS.draft=chDraft(chAuto(x.texto,{item:x})); chRenderAll(); } }
+  else if(a==='clas'){ const x=chS.items.find(i=>i.id===id); if(x){ chS.draft=chDraft(chAuto(x.texto,{item:x})); chRenderLog(); } }
   else if(a==='emsg'){ const m=chS.msgs.find(x=>x.id===id); if(m){ chS.draft=chDraft({plain:true,msg:m,t:m.texto,edit:true,item:null,k:'nota'}); chS.draft.plainMsg=true; chRenderLog(); } }
   else if(a==='eitem'){ const x=chS.items.find(i=>i.id===id); if(!x) return; const m=x.tipo==='mensaje'?chS.msgs.find(y=>y.id===x.mensaje_id):null;
     chS.draft=x.tipo==='captura'?chDraft({plain:true,item:x,t:x.texto,edit:true}):chDraft({item:x,t:x.texto,edit:true,k:x.tipo==='palomeo'?'palo':x.tipo==='mensaje'?'msg':'nota',c:x.cliente_id||'',p:x.proyecto_id||'',r:x.responsable||chMe(),tos:x.tipo==='mensaje'?chMids(x).map(id=>(chS.msgs.find(y=>y.id===id)||{}).para).filter(Boolean):[],lockTos:x.tipo==='mensaje',msg:x.origen==='mensaje'?chS.msgs.find(y=>y.id===x.mensaje_id)||{id:x.mensaje_id}:null});
     chS.sure=false; chRenderLog(); }
   else if(a==='conv'){ const m=chS.msgs.find(x=>x.id===id); if(!m) return; const it=chS.items.find(x=>x.mensaje_id===id&&x.origen==='mensaje');
-    chS.draft=it?chDraft({item:it,msg:m,t:it.texto,edit:true,k:it.tipo==='palomeo'?'palo':'nota',c:it.cliente_id||'',p:it.proyecto_id||'',r:it.responsable||chMe()}):chDraft({msg:m,t:m.texto,k:chGuess(m.texto)==='msg'?'nota':chGuess(m.texto)}); chRenderLog(); }
+    chS.draft=it?chDraft({item:it,msg:m,t:it.texto,edit:true,k:it.tipo==='palomeo'?'palo':'nota',c:it.cliente_id||'',p:it.proyecto_id||'',r:it.responsable||chMe()}):chDraft(chAuto(m.texto,{msg:m},true)); chRenderLog(); }
   else if(a==='pick'){ chS.pick=true; chRenderPick(); }
   else if(a==='pdone'){ chS.pick=false; chRenderPick(); if(chS.draft) chS.draft.err=''; chRenderLog(); }
   else if(a==='pall'){ const d=chS.draft; const ppl=chPeople(); d.tos=ppl.every(u=>chRecipients(d).includes(u.id))?[]:ppl.map(u=>u.id); chRenderPick(); }

@@ -64,3 +64,12 @@ test('chRecipients y mensaje a varias personas', () => {
   assert.match(C.chValidate({ k: 'msg', t: 'hola', tos: [] }, {}), /a quién/);
   assert.strictEqual(C.chValidate({ k: 'msg', t: 'hola', tos: ['a', 'b'] }, {}), '');
 });
+test('chSuggest adivina cliente y proyecto por nombre', () => {
+  const cl = [{ id: 'c1', name: 'POC' }, { id: 'c2', name: 'Mega plast' }];
+  const pr = [{ id: 'p1', name: 'Sitio web', clientId: 'c1' }, { id: 'p2', name: 'Cierre de año', clientId: 'c2' }, { id: 'p3', name: 'Sitio web', clientId: 'c2' }];
+  assert.deepStrictEqual(C.chSuggest('Revisar pendientes del sitio web de POC', cl, pr), { c: 'c1', p: 'p1' });
+  assert.deepStrictEqual(C.chSuggest('mandar propuesta a MEGA PLAST', cl, pr), { c: 'c2', p: '' });
+  assert.deepStrictEqual(C.chSuggest('cierre de ano', cl, pr), { c: 'c2', p: 'p2' });
+  assert.deepStrictEqual(C.chSuggest('Se me ocurre cambiar el logo', cl, pr), { c: '', p: '' });
+  assert.deepStrictEqual(C.chSuggest('algo sobre pocos detalles', cl, pr), { c: '', p: '' });
+});

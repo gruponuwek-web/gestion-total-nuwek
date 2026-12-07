@@ -24,6 +24,19 @@ function chGuess(t){
   return 'nota';
 }
 
+/* Sugerencia por nombre: busca en el texto un cliente y un proyecto (sin acentos ni mayúsculas).
+   clients=[{id,name}], projects=[{id,name,clientId}] → {c,p} con '' donde no encuentra. */
+function chNorm(s){ return ' '+String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9ñ]+/g,' ').trim()+' '; }
+function chSuggest(text,clients,projects){
+  const t=chNorm(text), has=n=>{ const k=chNorm(n); return k.trim().length>=3&&t.includes(k); };
+  const best=l=>l.sort((a,b)=>b.name.length-a.name.length)[0];
+  const pc=best((clients||[]).filter(c=>has(c.name)));
+  const pool=(projects||[]).filter(p=>!pc||p.clientId===pc.id);
+  const pp=best(pool.filter(p=>has(p.name)));
+  const c=pc?pc.id:(pp?pp.clientId:'');
+  return {c:c||'',p:pp?pp.id:''};
+}
+
 /* Destinatarios de un mensaje: lista (d.tos) o uno solo (d.to), sin repetidos. */
 function chRecipients(d){ const l=Array.isArray(d.tos)?d.tos:(d.to?[d.to]:[]); return [...new Set(l.filter(Boolean))]; }
 
@@ -67,4 +80,4 @@ function chMerge(oldList,newList){
   return [...map.values()].sort((a,b)=>String(a.ts||'').localeCompare(String(b.ts||'')));
 }
 
-if(typeof module!=='undefined') module.exports={chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+if(typeof module!=='undefined') module.exports={chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
