@@ -21,7 +21,9 @@ create table if not exists chat_items (
   id          text primary key,
   user_id     text not null,        -- de quién es (quien lo ve y lo palomea)
   creado_por  text not null,
-  tipo        text not null check (tipo in ('captura','nota','palomeo')),
+  tipo        text not null check (tipo in ('captura','nota','palomeo','actividad','mensaje')),
+  origen      text not null default 'arya',   -- 'arya' = dictado a Arya; 'mensaje' = transformado desde un mensaje recibido
+  ref         jsonb,                          -- actividad: {tid, sid} de la subtarea creada
   texto       text not null default '',
   cliente_id  text,
   proyecto_id text,
