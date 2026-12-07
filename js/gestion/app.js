@@ -5592,7 +5592,7 @@ let ppOpen=false, ppMin='', ppPer='', ppShut={}, ppGeo=(()=>{ try{ return JSON.p
 let ppTeam=false;   // el PM solo ve lo suyo; con «Ver equipo» ve también lo de los demás (de sus proyectos)
 function ppTeamOn(){ return isPM()&&ppTeam; }
 function ppTeamTog(){ ppTeam=!ppTeam; ppPer=''; ppMin=''; ppRender(); }
-function ppMine(){ const mine=[]; mnAllPuntos().forEach(g=>{ const lk=g.head&&g.head.link; const lt=lk&&store.task(lk.tid); if(!pmSeesProject((lt||g.t).projectId)) return; g.items.forEach(l=>{ if(projVoid((lt||g.t).projectId,l.date)) return; if(!l.done&&(l.resp===currentUser||ppTeamOn())) mine.push({g,l}); }); }); return mine; }
+function ppMine(){ const mine=[]; mnAllPuntos().forEach(g=>{ const lk=g.head&&g.head.link; const lt=lk&&store.task(lk.tid); const ver=pmSeesProject((lt||g.t).projectId); g.items.forEach(l=>{ if(projVoid((lt||g.t).projectId,l.date)) return; if(!l.done&&(l.resp===currentUser||(ppTeamOn()&&ver))) mine.push({g,l}); }); }); return mine; }
 function ppGoMin(tid,sid,mid){ ppOpen=false; ppRender(); mnView(tid,sid,mid); }
 function ppToggle(){ ppOpen=!ppOpen; ppRender(); }
 function ppSetPer(v){ ppPer=v||''; ppRender(); }
