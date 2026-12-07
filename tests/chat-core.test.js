@@ -140,3 +140,11 @@ test('chSteps: pasos según el tipo', () => {
   assert.deepStrictEqual(C.chSteps('act'), ['c', 'p', 'a', 's', 'r', 'd', 'ok']);
   assert.deepStrictEqual(C.chSteps('act', true), ['c', 'p', 'a', 'nt', 'r', 'd', 'ok']);
 });
+test('chInbox: grupos y personas con mensajes, lo más reciente primero', () => {
+  const msgs = [{ de: 'me', para: 'a', ts: '2026-12-01', texto: 'viejo' }, { de: 'a', para: 'me', ts: '2026-12-05', texto: 'nuevo' },
+    { de: 'b', para: 'g_1', ts: '2026-12-06', texto: 'hola grupo' }, { de: 'x', para: 'me', ts: '2026-12-07' }];
+  const r = C.chInbox(msgs, [{ id: 'g_1', ts: '2026-11-01' }, { id: 'g_2', ts: '2026-12-03' }], 'me', ['a', 'b', 'c']);
+  assert.deepStrictEqual(r.map(x => x.id), ['g_1', 'a', 'g_2']);
+  assert.strictEqual(r[1].m.texto, 'nuevo');
+  assert.strictEqual(r[2].m, null);
+});

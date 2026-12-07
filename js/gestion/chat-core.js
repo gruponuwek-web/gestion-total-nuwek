@@ -121,6 +121,13 @@ function chMarkDeleted(m){ return Object.assign({},m,{eliminado:true,texto:'',ad
 function chIsGroup(id){ return /^g_/.test(String(id||'')); }
 /* No leídos: directos (para=yo sin leido_ts) y de grupo (de otro, sin mi marca en leidos). */
 function chUnread(msgs,me){ return (msgs||[]).filter(m=>{ if(m.eliminado) return false; if(chIsGroup(m.para)) return m.de!==me&&!(m.leidos&&m.leidos[me]); return m.para===me&&!m.leido_ts; }).length; }
+/* Lista de conversaciones: todos mis grupos y las personas con las que ya hay mensajes, lo más reciente primero. */
+function chInbox(msgs,groups,me,activeIds){
+  const last={}; (groups||[]).forEach(g=>{ last[g.id]={id:g.id,ts:g.ts||'',m:null}; });
+  (msgs||[]).forEach(m=>{ const o=chIsGroup(m.para)?m.para:(m.de===me?m.para:m.de); if(chIsGroup(o)?!last[o]:!(activeIds||[]).includes(o)) return;
+    const c=last[o]; if(!c||!c.m||String(m.ts)>String(c.m.ts)) last[o]={id:o,ts:m.ts,m}; });
+  return Object.values(last).sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
+}
 /* Lectura de un mensaje de grupo: quiénes lo leyeron de los demás miembros. */
 function chGroupRead(m,members){ const others=(members||[]).filter(x=>x!==m.de); const l=m.leidos||{}; const read=others.filter(x=>l[x]); return {n:read.length,total:others.length,read,pending:others.filter(x=>!l[x])}; }
 function chGroupStatus(m,members){ const r=chGroupRead(m,members); return r.n?'Leído por '+r.n+' de '+r.total:'Enviado'; }
@@ -152,4 +159,4 @@ function chVoiceEnd(t){
 function chSteps(k,newTask){
   return {msg:['to','ok'],nota:['ok'],palo:['c','p','r','ok'],act:['c','p','a',newTask?'nt':'s','r','d','ok']}[k]||[];
 }
-if(typeof module!=='undefined') module.exports={chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+if(typeof module!=='undefined') module.exports={chInbox,chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};

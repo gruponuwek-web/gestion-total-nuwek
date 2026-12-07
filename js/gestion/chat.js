@@ -64,14 +64,14 @@ async function chDelItem(id){
   if(error){ shareToast('No se pudo eliminar.'); return false; }
   chS.items=chS.items.filter(x=>x.id!==id); return true;
 }
-async function chMarkRead(){
-  if(!chS.open||chS.view!=='chat') return; const me=chMe(); const ts=new Date().toISOString();
-  if(chIsGroup(chS.cur)){
-    const todo=chS.msgs.filter(m=>m.para===chS.cur&&m.de!==me&&!m.eliminado&&!(m.leidos&&m.leidos[me]));
+async function chMarkRead(conv){   // conv: lo pide el celular, que no usa el panel de escritorio
+  if(!conv&&(!chS.open||chS.view!=='chat')) return; const me=chMe(); const ts=new Date().toISOString(); const cur=conv||chS.cur;
+  if(chIsGroup(cur)){
+    const todo=chS.msgs.filter(m=>m.para===cur&&m.de!==me&&!m.eliminado&&!(m.leidos&&m.leidos[me]));
     for(const m of todo){ const leidos=Object.assign({},m.leidos||{},{[me]:ts}); const {error}=await sb.from('chat_mensajes').update({leidos}).eq('id',m.id); if(!error) chS.msgs=chS.msgs.map(x=>x.id===m.id?Object.assign({},x,{leidos}):x); }
     if(todo.length) chRenderDock(); return;
   }
-  const ids=chS.msgs.filter(m=>m.para===me&&m.de===chS.cur&&!m.leido_ts&&!m.eliminado).map(m=>m.id);
+  const ids=chS.msgs.filter(m=>m.para===me&&m.de===cur&&!m.leido_ts&&!m.eliminado).map(m=>m.id);
   if(!ids.length) return;
   const {error}=await sb.from('chat_mensajes').update({leido_ts:ts}).in('id',ids);
   if(!error){ chS.msgs=chS.msgs.map(m=>ids.includes(m.id)?Object.assign({},m,{leido_ts:ts}):m); chRenderDock(); }
