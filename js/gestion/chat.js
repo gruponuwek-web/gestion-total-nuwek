@@ -62,7 +62,7 @@ function chEnsure(){
   if(chS.started) return;
   chS.started=true; chS.me=chMe();
   let r=chById('ch-root'); if(!r){ r=document.createElement('div'); r.id='ch-root'; document.body.appendChild(r); }
-  r.innerHTML='<section class="ch-panel" id="ch-panel" hidden aria-label="Chat"><div class="ch-hd"><div><b id="ch-who"></b><small id="ch-sub"></small></div><button data-a="min" id="ch-min"></button><button data-a="close" aria-label="Cerrar">✕</button></div><div class="ch-log" id="ch-log"></div><div class="ch-ft" id="ch-ft"><div class="ch-attl" id="ch-att"></div><div class="ch-row ch-compose"><button data-a="clip" aria-label="Adjuntar archivo">📎</button><input type="file" id="ch-file" hidden><textarea id="ch-txt" rows="1" aria-label="Mensaje" placeholder="Escribe un mensaje o pega un link"></textarea></div><div class="ch-row ch-end"><button class="ch-mini" id="ch-next" data-a="next" hidden></button><button data-a="cancel">Cancelar</button><button class="ch-go" data-a="send">Enviar</button></div></div></section><nav class="ch-dock" id="ch-dock" aria-label="Conversaciones"></nav>';
+  r.innerHTML='<section class="ch-panel" id="ch-panel" hidden aria-label="Chat"><div class="ch-hd"><div><b id="ch-who"></b><small id="ch-sub"></small></div><button data-a="min" id="ch-min"></button><button data-a="close" aria-label="Cerrar">✕</button></div><div class="ch-log" id="ch-log"></div><div class="ch-pick" id="ch-pick" hidden></div><div class="ch-ft" id="ch-ft"><div class="ch-attl" id="ch-att"></div><div class="ch-row ch-compose"><button data-a="clip" aria-label="Adjuntar archivo">📎</button><input type="file" id="ch-file" hidden><textarea id="ch-txt" rows="1" aria-label="Mensaje" placeholder="Escribe un mensaje o pega un link"></textarea></div><div class="ch-row ch-end"><button class="ch-mini" id="ch-next" data-a="next" hidden></button><button data-a="cancel">Cancelar</button><button class="ch-go" data-a="send">Enviar</button></div></div></section><nav class="ch-dock" id="ch-dock" aria-label="Conversaciones"></nav>';
   chRenderAll();
   chLoad().then(()=>{ chRenderAll(); });
   chS.timer=setInterval(async()=>{ if(!session||document.hidden||chS.busy) return; await chLoad(); const sig=chS.msgs.length+'|'+chS.msgs.map(m=>(m.leido_ts?1:0)+(m.eliminado?1:0)+(m.editado?1:0)).join('')+'|'+chS.items.length+'|'+chS.items.filter(x=>x.hecho).length+'|'+chS.err;
@@ -93,7 +93,7 @@ function chRenderAll(){
   chById('ch-ft').hidden=min||chS.cur==='new';
   const nx=chById('ch-next'); nx.hidden=!(chS.cur==='arya'&&pend&&!chS.draft); nx.textContent='✨'; nx.title='Clasificar pendientes ('+pend+')'; nx.setAttribute('aria-label',nx.title);
   chById('ch-txt').placeholder=chS.cur==='arya'?'Dicta o escribe lo que quieres anotar':'Escribe un mensaje o pega un link';
-  chRenderAtt(); chRenderLog(true);
+  chRenderAtt(); chRenderLog(true); if(!chS.draft){ chS.pick=false; } chRenderPick();
 }
 function chRenderAtt(){ const a=chById('ch-att'); if(a) a.innerHTML=chS.att.map((x,i)=>'<span class="ch-chip">'+chEsc(x.n)+' <button data-a="rmatt" data-id="'+i+'" aria-label="Quitar">✕</button></span>').join(''); }
 function chRenderLog(bottom){
@@ -154,7 +154,8 @@ function chCard(){
   if(d.plain) return head+foot;
   let h=head+'<div class="ch-chips">'+Object.entries(chKinds).filter(([k])=>k!=='msg'||!d.msg).map(([k,v])=>'<button data-a="kind" data-id="'+k+'" class="'+(d.k===k?'on':'')+'">'+v+'</button>').join('')+'</div>';
   if(d.k==='msg'){ const ppl=chPeople(), sel=chRecipients(d), all=ppl.length&&ppl.every(u=>sel.includes(u.id));
-    h+='<div class="ch-to"><span>Para</span>'+(d.lockTos?'<b>'+chEsc(sel.map(chNom).join(', '))+'</b><div class="ch-hint">Los destinatarios no se cambian al corregir.</div>':'<label class="ch-chk"><input type="checkbox" data-all="1"'+(all?' checked':'')+'><b>Todos</b></label>'+ppl.map(u=>'<label class="ch-chk"><input type="checkbox" data-to="'+u.id+'"'+(sel.includes(u.id)?' checked':'')+'><span>'+chEsc(u.name)+'</span></label>').join(''))+'</div><div class="ch-hint">Queda como nota en tu Minuta general y cada persona la recibe como mensaje suyo, solo para ella.</div>'; }
+    const lab=!sel.length?'Elegir personas…':all?'Todos ('+sel.length+')':sel.length<=2?sel.map(chNom).join(', '):sel.length+' personas';
+    h+='<div class="ch-to"><span>Para</span>'+(d.lockTos?'<b>'+chEsc(sel.map(chNom).join(', '))+'</b><div class="ch-hint">Los destinatarios no se cambian al corregir.</div>':'<button type="button" class="ch-pickbtn" data-a="pick">👥 '+chEsc(lab)+'</button>')+'</div><div class="ch-hint">Queda como nota en tu Minuta general y cada persona la recibe como mensaje suyo, solo para ella.</div>'; }
   if(d.k==='nota') h+='<div class="ch-hint">Texto en tu <b>Minuta general</b>.</div>';
   if(d.k==='palo'||d.k==='act'){
     const ps=store.d.projects.filter(p=>p.clientId===d.c), ts=store.d.tasks.filter(t=>t.projectId===d.p), tk=store.task(d.a), subs=tk?(tk.subtasks||[]).filter(x=>!x.parentId):[];
@@ -168,6 +169,13 @@ function chCard(){
 function chDraft(base){ return Object.assign({k:'nota',tos:[],lockTos:false,c:'',p:'',a:'',s:'',d:'',r:chMe(),err:'',edit:false,plain:false,item:null,msg:null},base); }
 function chCtx(d){ return {canAssign:chCanAssign(),me:chMe(),hasTasks:d.k==='act'?store.d.tasks.some(t=>t.projectId===d.p):true}; }
 
+function chRenderPick(){
+  const o=chById('ch-pick'); if(!o) return; if(!chS.pick||!chS.draft){ o.hidden=true; return; }
+  const sel=chRecipients(chS.draft), ppl=chPeople(), all=ppl.length&&ppl.every(u=>sel.includes(u.id)); const keep=o.querySelector('.ch-pgrid');
+  const top=keep?keep.scrollTop:0;
+  o.innerHTML='<div class="ch-ph"><b>¿A quién se lo mandas?</b><button data-a="pdone">Listo</button></div><button class="ch-pall'+(all?' on':'')+'" data-a="pall">'+(all?'✓ ':'')+'Todos</button><div class="ch-pgrid">'+ppl.map(u=>'<button class="ch-pp'+(sel.includes(u.id)?' on':'')+'" data-a="ptog" data-id="'+u.id+'">'+avatar(u,true)+'<span>'+chEsc(u.name.split(' ')[0])+'</span>'+(sel.includes(u.id)?'<i>✓</i>':'')+'</button>').join('')+'</div><div class="ch-hint" style="text-align:center">'+(sel.length?sel.length+' elegida(s)':'Toca para elegir')+'</div>';
+  o.hidden=false; const g=o.querySelector('.ch-pgrid'); if(g) g.scrollTop=top;
+}
 /* ---------------- Aprobar, corregir, eliminar ---------------- */
 async function chApprove(){
   const d=chS.draft; if(!d||chS.busy) return;
@@ -243,6 +251,10 @@ document.addEventListener('click',async e=>{
     chS.sure=false; chRenderLog(); }
   else if(a==='conv'){ const m=chS.msgs.find(x=>x.id===id); if(!m) return; const it=chS.items.find(x=>x.mensaje_id===id&&x.origen==='mensaje');
     chS.draft=it?chDraft({item:it,msg:m,t:it.texto,edit:true,k:it.tipo==='palomeo'?'palo':'nota',c:it.cliente_id||'',p:it.proyecto_id||'',r:it.responsable||chMe()}):chDraft({msg:m,t:m.texto,k:chGuess(m.texto)==='msg'?'nota':chGuess(m.texto)}); chRenderLog(); }
+  else if(a==='pick'){ chS.pick=true; chRenderPick(); }
+  else if(a==='pdone'){ chS.pick=false; chRenderPick(); if(chS.draft) chS.draft.err=''; chRenderLog(); }
+  else if(a==='pall'){ const d=chS.draft; const ppl=chPeople(); d.tos=ppl.every(u=>chRecipients(d).includes(u.id))?[]:ppl.map(u=>u.id); chRenderPick(); }
+  else if(a==='ptog'){ const d=chS.draft, l=new Set(chRecipients(d)); l.has(id)?l.delete(id):l.add(id); d.tos=[...l]; chRenderPick(); }
   else if(a==='kind'){ chS.draft.k=id; chS.draft.err=''; chRenderLog(); }
   else if(a==='dok') chApprove();
   else if(a==='dno'){ chS.draft=null; chS.sure=false; chRenderAll(); }
