@@ -1702,3 +1702,6 @@
 .ch-pickbtn{border:1px solid #ccc;background:#fff;border-radius:10px;padding:8px;cursor:pointer;text-align:left;font:inherit;font-size:.84rem}
 #pp-root .pp-fab::after,.nf-fab::after{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);background:var(--green-deep);color:#fff;border:2px solid #fff;border-radius:9px;padding:0 6px;font:700 .62rem/14px 'Inter',sans-serif}
 #pp-root .pp-fab::after{content:'F8'}.nf-fab::after{content:'F9'}
+
+.ch-x{position:absolute;top:-5px;left:-5px;width:20px;height:20px;border-radius:50%;background:#fff;color:#444;border:1px solid #ccc;font:700 .66rem/18px 'Inter',sans-serif;text-align:center;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.ch-x:hover{background:#d33;color:#fff;border-color:#d33}

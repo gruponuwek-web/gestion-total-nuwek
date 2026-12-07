@@ -10,6 +10,9 @@ const chMe=()=>currentUser;
 const chNom=id=>id==='arya'?'Arya':(((store.person(id)||{}).name)||'—').split(' ')[0];
 const chFoto=id=>((store.person(id)||{}).photo)||'';
 const chMids=x=>(x.ref&&x.ref.mids)||(x.mensaje_id?[x.mensaje_id]:[]);
+const chHKey=()=>'nuwekChatHide_'+chMe();
+const chHidden=()=>{ try{ return JSON.parse(localStorage.getItem(chHKey())||'{}'); }catch(e){ return {}; } };
+const chSetHidden=h=>{ try{ localStorage.setItem(chHKey(),JSON.stringify(h)); }catch(e){} };
 const chIni=id=>id==='arya'?'A':chNom(id).slice(0,2).toUpperCase();
 const chKinds={msg:'💬 Mensaje',nota:'📝 Nota',palo:'☐ Palomeo',act:'📌 Actividad'};
 const chCanAssign=()=>isDireccion()||['pm','gerente','gerencia'].includes(role);
@@ -73,13 +76,15 @@ function chToggle(v){ chS.open=(v===undefined)?!chS.open:v; chRenderAll(); if(ch
 
 /* ---------------- Pantalla ---------------- */
 function chConvs(){
-  const me=chMe(); const last={};
+  const me=chMe(), hid=chHidden(); const last={};
   chS.msgs.forEach(m=>{ const o=m.de===me?m.para:m.de; if(!last[o]||m.ts>last[o]) last[o]=m.ts; });
-  return Object.keys(last).filter(id=>store.activeStaff().some(u=>u.id===id)).sort((a,b)=>last[b].localeCompare(last[a])).slice(0,4);
+  let ids=Object.keys(last).filter(id=>store.activeStaff().some(u=>u.id===id)&&!(hid[id]&&last[id]<=hid[id])).sort((a,b)=>last[b].localeCompare(last[a])).slice(0,4);
+  if(chS.open&&chS.view==='chat'&&chS.cur!=='arya'&&chS.cur!=='new'&&!ids.includes(chS.cur)) ids.unshift(chS.cur);
+  return ids;
 }
 function chRenderDock(){
   const d=chById('ch-dock'); if(!d) return; const me=chMe(); const un=id=>chS.msgs.filter(m=>m.de===id&&m.para===me&&!m.leido_ts&&!m.eliminado).length;
-  const b=(id,cls)=>'<button class="ch-bub '+cls+(chS.open&&chS.view==='chat'&&chS.cur===id?' on':'')+'" data-a="chat" data-id="'+id+'" title="'+chNom(id)+'" aria-label="'+chNom(id)+'"'+(chFoto(id)?' style="background:url(\''+chEsc(chFoto(id))+'\') center/cover"':'')+'>'+(chFoto(id)?'':chIni(id))+(un(id)?'<i>'+un(id)+'</i>':'')+'</button>';
+  const b=(id,cls)=>'<button class="ch-bub '+cls+(chS.open&&chS.view==='chat'&&chS.cur===id?' on':'')+'" data-a="chat" data-id="'+id+'" title="'+chNom(id)+'" aria-label="'+chNom(id)+'"'+(chFoto(id)?' style="background:url(\''+chEsc(chFoto(id))+'\') center/cover"':'')+'>'+(chFoto(id)?'':chIni(id))+(un(id)?'<i>'+un(id)+'</i>':'')+(id!=='arya'?'<span class="ch-x" role="button" aria-label="Cerrar esta conversación" title="Cerrar conversación" data-a="chide" data-id="'+id+'">✕</span>':'')+'</button>';
   const tot=chUnread(chS.msgs,me);
   const fp=chFoto('arya');
   d.innerHTML='<button class="ch-bub ch-fab'+(chS.open&&chS.cur==='arya'&&chS.view==='chat'?' on':'')+'" data-a="toggle" aria-label="Arya, abrir o cerrar el chat (F7)" title="Arya (F7)"'+(fp?' style="background:url(\''+chEsc(fp)+'\') center/cover"':'')+'>'+(fp?'':'F7')+'<em>F7</em>'+(tot?'<i>'+tot+'</i>':'')+'</button>'+(chS.open?chConvs().map(id=>b(id,'')).join('')+'<button class="ch-bub'+(chS.cur==='new'&&chS.open?' on':'')+'" data-a="new" title="Nueva conversación" aria-label="Nueva conversación">＋</button>':'');
@@ -236,7 +241,8 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest&&e.target.closest('#ch-root [data-a]'); if(!b) return; const a=b.dataset.a, id=b.dataset.id;
   if(a==='toggle'){ if(chS.open&&(chS.cur!=='arya'||chS.view!=='chat')){ chS.cur='arya'; chS.view='chat'; chS.draft=null; chRenderAll(); } else chToggle(); }
   else if(a==='close') chToggle(false);
-  else if(a==='chat'){ chS.cur=id; chS.view='chat'; chS.draft=null; chS.sure=false; chRenderAll(); chMarkRead(); }
+  else if(a==='chide'){ const h=chHidden(); h[id]=new Date().toISOString(); chSetHidden(h); if(chS.cur===id){ chS.cur='arya'; chS.view='chat'; chS.draft=null; } chRenderAll(); }
+  else if(a==='chat'){ if(chS.cur==='new'){ const h=chHidden(); if(h[id]){ delete h[id]; chSetHidden(h); } } chS.cur=id; chS.view='chat'; chS.draft=null; chS.sure=false; chRenderAll(); chMarkRead(); }
   else if(a==='new'){ chS.cur='new'; chS.view='chat'; chS.draft=null; chRenderAll(); }
   else if(a==='min'){ chS.view=chS.view==='min'?'chat':'min'; chS.draft=null; chRenderAll(); }
   else if(a==='clip') chById('ch-file').click();
