@@ -143,4 +143,13 @@ function chWeekBuckets(items,today,end){
   Object.values(r).forEach(l=>l.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))));
   return r;
 }
-if(typeof module!=='undefined') module.exports={chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+/* «Arya, terminé» al final de lo dictado: cierra el dictado sin guardar esa frase. */
+function chVoiceEnd(t){
+  const m=String(t||'').match(/(^|[\s,.])ar[iy]a[\s,.]+(ya[\s,]+)?(he[\s]+)?termin(é|e|amos|ado)[\s.!]*$/i);
+  return m?{end:true,text:t.slice(0,m.index).replace(/[\s,.]+$/,'')}:{end:false,text:t};
+}
+/* Pantallas del paso a paso en el celular. */
+function chSteps(k,newTask){
+  return {msg:['to','ok'],nota:['ok'],palo:['c','p','r','ok'],act:['c','p','a',newTask?'nt':'s','r','d','ok']}[k]||[];
+}
+if(typeof module!=='undefined') module.exports={chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};

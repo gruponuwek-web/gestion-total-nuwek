@@ -128,3 +128,15 @@ test('chWeekBuckets separa vencido, semana, sin fecha y después', () => {
   assert.strictEqual(r.nodate.length, 1);
   assert.strictEqual(r.later.length, 1);
 });
+test('chVoiceEnd detecta «Arya, terminé» y conserva lo dicho antes', () => {
+  assert.deepStrictEqual(C.chVoiceEnd('Arya, terminé.'), { end: true, text: '' });
+  assert.deepStrictEqual(C.chVoiceEnd('llamar a Eva Arya ya terminé'), { end: true, text: 'llamar a Eva' });
+  assert.deepStrictEqual(C.chVoiceEnd('ya terminé el reporte de Eva'), { end: false, text: 'ya terminé el reporte de Eva' });
+});
+test('chSteps: pasos según el tipo', () => {
+  assert.deepStrictEqual(C.chSteps('msg'), ['to', 'ok']);
+  assert.deepStrictEqual(C.chSteps('nota'), ['ok']);
+  assert.deepStrictEqual(C.chSteps('palo'), ['c', 'p', 'r', 'ok']);
+  assert.deepStrictEqual(C.chSteps('act'), ['c', 'p', 'a', 's', 'r', 'd', 'ok']);
+  assert.deepStrictEqual(C.chSteps('act', true), ['c', 'p', 'a', 'nt', 'r', 'd', 'ok']);
+});

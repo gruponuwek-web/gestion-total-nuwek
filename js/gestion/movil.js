@@ -1,0 +1,238 @@
+// ============================================================
+//  Versión de celular (parte 1): módulos, Arya por voz y chat con Arya.
+//  Reutiliza los datos y la lógica de chat.js: aquí solo está la pantalla.
+//  Por ahora solo la ven las personas de MV_USERS.
+// ============================================================
+const MV_USERS=['u_car'];
+const mv={on:false,out:false,screen:'home',notes:[],live:'',rec:null,want:false,ask:false,sent:false,vErr:'',timer:null,w:null,cmd:false,att:false,sig:'',draft:'',range:null};
+const mvEsc=s=>chEsc(s);
+const mvKey=()=>'nuwekMvNotas_'+currentUser;
+const mvSaveNotes=()=>{ try{ localStorage.setItem(mvKey(),JSON.stringify(mv.notes)); }catch(e){} };
+const mvPhone=()=>window.matchMedia('(pointer: coarse)').matches&&Math.min(window.innerWidth,screen.width,screen.height)<=600;   // solo teléfonos, no ventanas angostas de la compu
+const mvFace=()=>(store.person('arya')||{}).photo||'img/arya.jpg';
+const mvCaps=()=>chS.items.filter(x=>x.origen==='arya'&&x.user_id===currentUser).sort((a,b)=>String(a.ts).localeCompare(String(b.ts)));
+const mvPend=()=>mvCaps().filter(x=>x.tipo==='captura');
+function mvRoot(){ let r=document.getElementById('mv'); if(!r){ r=document.createElement('div'); r.id='mv'; document.body.appendChild(r); } return r; }
+
+/* ---------------- Encender y apagar ---------------- */
+function mvCheck(){
+  const should=!!session&&MV_USERS.includes(currentUser)&&mvPhone();
+  if(should&&!mv.on){ mv.on=true; mv.out=false; mv.screen='home'; try{ mv.notes=JSON.parse(localStorage.getItem(mvKey())||'[]'); }catch(e){ mv.notes=[]; } chEnsure(); mvRender(); }
+  else if(!should&&mv.on){ mv.on=false; mvStop(); const r=document.getElementById('mv'); if(r) r.remove(); document.body.classList.remove('mv-on'); const b=document.getElementById('mv-back'); if(b) b.remove(); return; }
+  if(!mv.on) return;
+  if(!mv.out&&mv.screen==='chat'&&!mv.w){ const sig=chS.items.map(x=>x.id+x.tipo).join()+chS.replies.length+chS.err; if(sig!==mv.sig){ mv.sig=sig; mvLog(); } }
+  else if(!mv.out&&mv.screen==='home'&&!mv.w){ const sig='h'+mvPend().length; if(sig!==mv.sig){ mv.sig=sig; mvRender(); } }
+}
+/* Salir un momento al portal completo; queda un botón para volver */
+function mvLeave(){
+  mv.out=true; mvStop(); mvRoot().hidden=true; document.body.classList.remove('mv-on');
+  let b=document.getElementById('mv-back'); if(!b){ b=document.createElement('button'); b.id='mv-back'; b.textContent='← Volver a módulos'; b.onclick=()=>{ b.remove(); mv.out=false; mv.screen='home'; mvRender(); }; document.body.appendChild(b); }
+}
+
+/* ---------------- Pantallas ---------------- */
+function mvRender(){
+  if(!mv.on||mv.out) return; const r=mvRoot(); r.hidden=false; document.body.classList.add('mv-on');
+  if(mv.w){ r.innerHTML=mvWizard(); return; }
+  const me=store.person(currentUser)||{}, first=(me.name||'').split(' ')[0];
+  const bar='<div class="mv-bar"><span class="mv-logo">N</span><b>Gestión Nuwek</b><small>'+mvEsc(first)+'</small></div>';
+  const back=(to,l)=>'<button class="mv-back" data-m="go" data-v="'+to+'">‹ '+l+'</button>';
+  const face='<span class="mv-face" style="background-image:url(\''+mvEsc(mvFace())+'\')"></span>';
+  if(mv.screen==='home'){
+    const n=mvPend().length;
+    r.innerHTML=bar+'<div class="mv-body"><h2>Hola, '+mvEsc(first)+'</h2><p class="mv-mut">Elige un módulo</p><div class="mv-grid">'
+      +'<button class="mv-tile" data-m="voice">'+face+'<b>Asistente Arya</b><span>Habla y anota</span></button>'
+      +'<button class="mv-tile" data-m="go" data-v="list"><span class="mv-ic">💬'+(n?'<i>'+n+'</i>':'')+'</span><b>Mensajes</b><span>Escríbele a Arya</span></button>'
+      +'<button class="mv-tile mv-soon" disabled><span class="mv-ic">☑</span><b>Minutas</b><span>Pronto</span></button></div>'
+      +'<button class="mv-full" data-m="leave">Ver el portal completo</button></div>';
+  }else if(mv.screen==='list'){
+    const n=mvPend().length, last=mvCaps().slice(-1)[0];
+    r.innerHTML=bar+'<div class="mv-body">'+back('home','Módulos')+'<h2>Mensajes</h2><button class="mv-row" data-m="go" data-v="chat">'+face+'<span><b>Arya</b><small>'+mvEsc(last?last.texto.slice(0,40):'Tu asistente')+'</small></span>'+(n?'<i>'+n+'</i>':'')+'</button><p class="mv-mut">Los grupos y las personas llegan en la siguiente parte. Mientras, están en «Ver el portal completo».</p></div>';
+  }else if(mv.screen==='voice'){ r.innerHTML=bar+'<div class="mv-body mv-voice">'+back('home','Módulos')+face+'<h3>Arya</h3><p class="mv-mut" id="mv-hint"></p><div class="mv-paras" id="mv-paras"></div><div id="mv-ctl"></div></div>'; mvVoiceDraw(); }
+  else if(mv.screen==='chat'){
+    r.innerHTML='<div class="mv-wh"><button data-m="go" data-v="list" aria-label="Regresar">‹</button>'+face+'<span><b>Arya</b><small>solo tú ves esto</small></span></div><div class="mv-log" id="mv-log"></div><div id="mv-cmds"></div><div class="mv-comp"><span class="mv-x"><span id="mv-magic"></span><button class="mv-clip" data-m="att" aria-label="Adjuntar">📎</button></span><textarea id="mv-txt" rows="3" placeholder="Escribe a Arya o usa /">'+mvEsc(mv.draft)+'</textarea><button class="mv-send" data-m="send" aria-label="Enviar">➤</button></div><div id="mv-sheet"></div>';
+    mvLog(true); mvCmds();
+  }
+}
+function mvLog(bottom){
+  const L=document.getElementById('mv-log'); if(!L) return; const near=bottom||L.scrollHeight-L.scrollTop-L.clientHeight<80;
+  let h=(chS.err?'<div class="mv-warn">'+mvEsc(chS.err)+'</div>':'')+(chS.loaded?'':'<div class="mv-mut" style="text-align:center">Cargando…</div>')+'<div class="mv-b">Hola, soy Arya. Escribe y yo lo anoto; después decidimos qué es.</div>';
+  const items=mvCaps().map(x=>({ts:x.ts,x})), reps=chS.replies.map(r=>({ts:r.ts,r}));
+  items.concat(reps).sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).forEach(o=>{
+    if(o.r){ h+='<div class="mv-b me">'+mvEsc(o.r.cmd)+'<time>'+chHora(o.r.ts)+'</time></div><div class="mv-b">'+mvClean(o.r.html||'')+'</div>'; return; }
+    const x=o.x, cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
+    const lab={nota:'📝 Nota',palomeo:'☐ Palomeo · '+mvEsc((cc.name||'')+' › '+(cp.name||'')),actividad:'📌 Actividad creada',mensaje:'💬 Enviado'}[x.tipo];
+    h+='<div class="mv-b me">'+chLive(x.texto)+'<time>'+chHora(x.ts)+'</time>'+(x.tipo==='captura'?'<button class="mv-mg" data-m="clas" data-v="'+x.id+'">✨ Clasificar</button>':'<span class="mv-res">'+lab+'</span>'+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button class="mv-mg" data-m="task" data-v="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':''))+'</div>';
+  });
+  L.innerHTML=h; if(near) L.scrollTop=L.scrollHeight;
+  const m=document.getElementById('mv-magic'); if(m){ const n=mvPend().length; m.innerHTML=n?'<button class="mv-magic" data-m="magic" aria-label="Clasificar pendientes">✨<i>'+n+'</i></button>':''; }
+}
+/* Las respuestas de /pendientes traen botones de la versión de escritorio: aquí se quitan */
+const mvClean=h=>h.replace(/<div class="ch-chips">.*?<\/div>/g,'').replace(/<button data-a="opensub"[^>]*>🔗<\/button>/g,'');
+function mvCmds(){
+  const o=document.getElementById('mv-cmds'); if(!o) return; const v=mv.draft.trim().toLowerCase();
+  const list=[['/now','¿Dónde voy en mi día?'],['/pendientes','Lo que tiene alguien']].filter(c=>v.startsWith('/')&&c[0].startsWith(v));
+  o.innerHTML=list.length?'<div class="mv-cmds">'+list.map(c=>'<button data-m="cmd" data-v="'+c[0]+'"><b>'+c[0]+'</b><small>'+c[1]+'</small></button>').join('')+'</div>':'';
+}
+async function mvCapture(texto){
+  const row={id:uidf('ci_'),user_id:currentUser,creado_por:currentUser,tipo:'captura',origen:'arya',texto,ts:new Date().toISOString(),hecho:false,editado:false};
+  return chSaveItem(row);
+}
+function mvCommand(c){
+  mv.draft=''; const t=document.getElementById('mv-txt'); if(t) t.value=''; mvCmds();
+  if(c==='/pendientes'){ mv.w={pend:true,i:0,uid:'',mode:'',from:todayISO(),to:todayISO(),err:''}; return mvRender(); }
+  chCommand(c); mvLog(true);
+}
+async function mvSend(){
+  const t=document.getElementById('mv-txt'); const v=(t.value||'').trim(); if(!v||mv.sending) return;
+  if(v.startsWith('/')){ if(v.toLowerCase()==='/pendientes') return mvCommand('/pendientes'); chCommand(v); mv.draft=''; t.value=''; mvCmds(); return mvLog(true); }
+  mv.sending=true; const ok=await mvCapture(v); mv.sending=false;
+  if(ok){ mv.draft=''; const t2=document.getElementById('mv-txt'); if(t2) t2.value=''; mvLog(true); }
+}
+async function mvAttach(file){
+  const s=document.getElementById('mv-sheet'); if(s) s.innerHTML=''; if(!file) return;
+  if(file.size>8*1024*1024){ shareToast('El archivo pesa más de 8 MB.'); return; }
+  shareToast('Subiendo archivo…');
+  try{ const ext=(file.name.split('.').pop()||'bin').toLowerCase().slice(0,8); const u=await dbUploadFile(file,'chat',ext,file.type); if(await mvCapture('📎 '+file.name+'\n'+u)) mvLog(true); }
+  catch(e){ shareToast('No se pudo subir el archivo.'); }
+}
+
+/* ---------------- Voz ---------------- */
+const mvSR=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
+function mvListen(){
+  mv.ask=false; mv.sent=false; mv.vErr='';
+  if(!mvSR()){ mv.vErr='nosoporta'; return mvVoiceDraw(); }
+  mv.want=true; mvStartRec(); mvVoiceDraw();
+}
+function mvStartRec(){
+  if(mv.rec) return;
+  const R=mvSR(); const rec=new R(); rec.lang='es-MX'; rec.continuous=true; rec.interimResults=true; mv.rec=rec;
+  rec.onresult=e=>{ if(mv.rec!==rec) return; let t=''; for(let i=0;i<e.results.length;i++) t+=e.results[i][0].transcript+' '; mv.live=t.replace(/\s+/g,' ').trim(); mvVoiceDraw();
+    clearTimeout(mv.timer); mv.timer=setTimeout(()=>{ try{ rec.stop(); }catch(er){} },1800); };   // una pausa = párrafo nuevo
+  rec.onerror=e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed'){ mv.want=false; mv.vErr='permiso'; } else if(e.error==='audio-capture'||e.error==='network'||e.error==='language-not-supported'){ mv.want=false; mv.vErr='fallo'; } };
+  rec.onend=()=>{ if(mv.rec!==rec) return; mv.rec=null; clearTimeout(mv.timer); const end=mvCommit(); if(end) return mvFinish();
+    if(mv.want){ setTimeout(()=>{ if(mv.want&&!mv.rec) mvStartRec(); },250); } mvVoiceDraw(); };
+  try{ rec.start(); }catch(e){ mv.rec=null; mv.want=false; mv.vErr='fallo'; }
+}
+/* Pasa lo que se está dictando a un párrafo. Devuelve true si dijiste «Arya, terminé» */
+function mvCommit(){
+  if(!mv.live) return false; const r=chVoiceEnd(mv.live); mv.live=''; if(r.text){ mv.notes.push(r.text.charAt(0).toUpperCase()+r.text.slice(1)); mvSaveNotes(); } return r.end;
+}
+function mvStop(){ mv.want=false; clearTimeout(mv.timer); const rec=mv.rec; mv.rec=null; if(rec){ try{ rec.abort(); }catch(e){} } if(mv.live) mvCommit(); }
+function mvFinish(){ mvStop(); mv.ask=mv.notes.length>0; mvVoiceDraw(); }
+function mvVoiceDraw(){
+  const P=document.getElementById('mv-paras'), C=document.getElementById('mv-ctl'), H=document.getElementById('mv-hint'); if(!P||!C||!H) return;
+  P.innerHTML=mv.notes.map((n,i)=>'<p><span>'+mvEsc(n)+'</span><button data-m="delnote" data-v="'+i+'" aria-label="Quitar esta nota">✕</button></p>').join('')+(mv.live?'<p class="now"><span>'+mvEsc(mv.live)+'</span></p>':'')||'<p class="vac">'+(mv.sent?'':'Aquí aparece lo que dictas…')+'</p>';
+  P.scrollTop=P.scrollHeight;
+  const err={nosoporta:'Este navegador no deja dictar desde la página.',permiso:'No tengo permiso para usar el micrófono. Revísalo en Ajustes › Safari › Micrófono y Dictado.',fallo:'El dictado falló en este teléfono.'}[mv.vErr];
+  H.textContent=err?err:mv.ask?'Confirma para enviar.':mv.want?'Te escucho… al final di «Arya, terminé».':mv.sent?'Listo.':mv.notes.length?'En pausa.':'Toca el micrófono para hablar.';
+  const n=mv.notes.length;
+  if(mv.ask) C.innerHTML='<div class="mv-ask"><b>'+(n===1?'¿Confirmo el envío de esta nota?':'¿Confirmo el envío de estas '+n+' notas?')+'</b><div><button data-m="yes">Sí, enviar</button><button class="g" data-m="mic">No, sigo dictando</button></div></div>';
+  else if(mv.sent) C.innerHTML='<div class="mv-ask"><b>✓ Enviado a tu chat con Arya</b><div><button data-m="go" data-v="chat">Ver en Mensajes</button><button class="g" data-m="mic">Seguir dictando</button></div></div>';
+  else C.innerHTML=(mv.vErr?'<div class="mv-alt"><textarea id="mv-alt" rows="3" placeholder="Toca aquí y usa el micrófono del teclado"></textarea><button data-m="addalt">Agregar nota</button></div>':'')+'<div class="mv-ctl"><button class="mv-mic'+(mv.want?' rec':'')+'" data-m="mic" aria-label="Dictar o pausar">'+(mv.want?'❚❚':'🎤')+'</button><button class="mv-fin" data-m="fin"'+(n||mv.live?'':' disabled')+'>Terminé</button></div>';
+}
+async function mvSendNotes(){
+  if(mv.sending) return; mv.sending=true;
+  while(mv.notes.length){ if(!await mvCapture(mv.notes[0])) break; mv.notes.shift(); mvSaveNotes(); }
+  mv.sending=false; mv.ask=false; mv.sent=!mv.notes.length; mvVoiceDraw();
+}
+
+/* ---------------- Paso a paso ---------------- */
+function mvClassify(id){
+  const x=chS.items.find(i=>i.id===id); if(!x) return;
+  const d=chDraft(chAuto(x.texto,{item:x})); mv.w={d,k:'',i:0}; mvRender();
+}
+function mvDots(now,total){
+  const left=total-now;
+  return '<div class="mv-steps"><div class="mv-dots">'+Array.from({length:total},(z,i)=>'<i class="'+(i+1<now?'ok':i+1===now?'now':'')+'">'+(i+1<now?'✓':i+1)+'</i>').join('')+'</div><b>Paso '+now+' de '+total+'</b> · '+(left===0?'es el último':left===1?'falta 1':'faltan '+left)+'</div>';
+}
+const mvOp=(label,v,on,m,cls)=>'<button class="mv-op'+(on?' on':'')+(cls?' '+cls:'')+'" data-m="'+(m||'pick')+'" data-v="'+mvEsc(v)+'">'+mvEsc(label)+'</button>';
+function mvShell(title,steps,quote,q,body,foot){
+  return '<div class="mv-wh"><button data-m="wback" aria-label="Regresar">‹</button><span><b>'+title+'</b></span><button class="mv-x2" data-m="wclose" aria-label="Cancelar">✕</button></div>'+steps+'<div class="mv-wb">'+(quote?'<div class="mv-q">'+mvEsc(quote)+'</div>':'')+'<h3>'+q+'</h3>'+body+'</div>'+(foot?'<div class="mv-wf">'+foot+'</div>':'');
+}
+function mvWizard(){
+  const w=mv.w; if(w.pend) return mvPendWizard();
+  const d=w.d;
+  if(!w.k) return mvShell('✨ Clasificar','<div class="mv-steps"><div class="mv-dots"><i class="now">1</i><i></i><i></i></div><b>Paso 1</b> · al elegir verás cuántos faltan</div>',d.t,'¿Qué es esto?',Object.entries(chKinds).map(([k,v])=>'<button class="mv-op" data-m="kind" data-v="'+k+'">'+v+'</button>').join(''));
+  const steps=chSteps(w.k,d.a==='__newt'), step=steps[w.i]; let q='', h='', foot='';
+  const err=d.err?'<div class="mv-warn">'+mvEsc(d.err)+'</div>':'';
+  const next=(ok,l)=>'<button data-m="next"'+(ok?'':' disabled')+'>'+(l||'Siguiente')+'</button>';
+  if(step==='c'){ q='¿De qué cliente?'; h=store.d.clients.slice().sort((a,b)=>(a.id===d.c?-1:b.id===d.c?1:a.name.localeCompare(b.name))).map(c=>mvOp(c.name,c.id,c.id===d.c)).join(''); }
+  if(step==='p'){ q='¿Qué proyecto?'; h=store.d.projects.filter(p=>p.clientId===d.c).map(p=>mvOp(p.name,p.id,p.id===d.p)).join('')||'<p class="mv-mut">Este cliente no tiene proyectos.</p>'; }
+  if(step==='a'){ q='¿En qué tarea?'; h=store.d.tasks.filter(t=>t.projectId===d.p).map(t=>mvOp(t.name,t.id,t.id===d.a)).join('')+mvOp('＋ Nueva tarea','__newt',false,'pick','new'); }
+  if(step==='s'){ q='¿Dentro de una subtarea?'; const tk=store.task(d.a); h=mvOp('No, directo en la tarea','',!d.s)+(tk?(tk.subtasks||[]).filter(x=>!x.parentId):[]).map(s=>mvOp(s.name,s.id,s.id===d.s)).join(''); }
+  if(step==='nt'){ q='Nueva tarea'; h='<input data-w="tn" placeholder="Nombre de la tarea" value="'+mvEsc(d.tn||'')+'"><label class="mv-lab">Frente</label>'+store.frentesOf(d.p).map(f=>mvOp(f.name,f.id,f.id===d.fr,'fr')).join('')+'<label class="mv-lab">Etapa</label>'+store.etapasOf(d.p).map(e=>mvOp(e.name,e.id,e.id===d.et,'et')).join('')+err; foot=next(true); }
+  if(step==='r'){ q='¿Quién es responsable?'; h=store.activeStaff().map(u=>mvOp(u.id===currentUser?'Yo':u.name,u.id,u.id===d.r)).join(''); }
+  if(step==='d'){ q='¿Para cuándo?'; const td=todayISO(), fri=addDaysISO(mondayOf(td),4); h=mvOp('Hoy',td,d.d===td)+mvOp('Mañana',addDaysISO(td,1),false)+(fri>addDaysISO(td,1)?mvOp('Este viernes',fri,d.d===fri):'')+'<label class="mv-lab">Otra fecha</label><input type="date" data-w="d" value="'+mvEsc(d.d||'')+'">'; foot=next(!!d.d); }
+  if(step==='to'){ q='¿A quién se lo mandas?'; const ppl=chPeople(), sel=chRecipients(d); h=mvOp('Todos','__all',ppl.every(u=>sel.includes(u.id)),'to')+ppl.map(u=>mvOp(u.name,u.id,sel.includes(u.id),'to')).join(''); foot=next(sel.length); }
+  if(step==='ok'){
+    const name=(l,id)=>(l.find(x=>x.id===id)||{}).name||'';
+    const rows=w.k==='msg'?[['Para',chRecipients(d).map(chNom).join(', ')]]:w.k==='nota'?[]:[['Cliente',(store.client(d.c)||{}).name],['Proyecto',(store.project(d.p)||{}).name]].concat(w.k==='act'?[['Tarea',d.a==='__newt'?(d.tn||'')+' (nueva)':(store.task(d.a)||{}).name],['Subtarea',d.s?name((store.task(d.a)||{}).subtasks||[],d.s):'Directo en la tarea']]:[]).concat([['Responsable',chNom(d.r||currentUser)]]).concat(w.k==='act'?[['Fecha',dLabel(d.d)]]:[]);
+    q={msg:'Revisa tu mensaje',nota:'Revisa tu nota',palo:'¿Está bien así?',act:'¿Está bien así?'}[w.k];
+    h='<textarea data-w="t" rows="4">'+mvEsc(d.t)+'</textarea>'+rows.map(r=>'<div class="mv-q"><b>'+r[0]+':</b> '+mvEsc(r[1]||'')+'</div>').join('')+err;
+    foot='<button data-m="done"'+(mv.sending?' disabled':'')+'>'+{msg:'Enviar',nota:'Guardar nota',palo:'Crear palomeo',act:'Crear actividad'}[w.k]+'</button>';
+  }
+  return mvShell(chKinds[w.k],mvDots(w.i+2,steps.length+1),step==='ok'?'':d.t,q,h,foot);
+}
+function mvPendWizard(){
+  const w=mv.w;
+  if(w.i===0) return mvShell('☐ Pendientes',mvDots(1,2),'','¿De quién?',store.activeStaff().map(u=>mvOp(u.id===currentUser?'Míos':u.name,u.id,false,'quien')).join(''));
+  if(w.mode==='fechas') return mvShell('☐ Pendientes',mvDots(2,2),'','¿De qué día a qué día?','<label class="mv-lab">Desde</label><input type="date" data-p="from" value="'+w.from+'"><label class="mv-lab">Hasta</label><input type="date" data-p="to" value="'+w.to+'">'+(w.err?'<div class="mv-warn">'+mvEsc(w.err)+'</div>':''),'<button data-m="ver">Ver</button>');
+  return mvShell('☐ Pendientes',mvDots(2,2),'','¿De cuándo?',Object.entries(chRangos).map(([k,v])=>mvOp(v,k,false,'cuando')).join(''));
+}
+function mvPendShow(){
+  const w=mv.w; chS.replies.push({id:'r'+Date.now(),ts:new Date().toISOString(),cmd:'/pendientes '+chNom(w.uid)+' · '+chRangos[w.mode],html:chPendRes(w.uid,w.mode,w.from,w.to)});
+  mv.w=null; mvRender();
+}
+async function mvDone(){
+  const w=mv.w, d=w.d; if(mv.sending) return; mv.sending=true; d.err=''; mvRender();
+  chS.draft=d; d.k=w.k;
+  try{ await chApprove(); } catch(e){ d.err='No se pudo guardar. Intenta de nuevo.'; }
+  mv.sending=false;
+  if(chS.draft===d){ chS.draft=null; if(!d.err) d.err='No se pudo guardar. Intenta de nuevo.'; return mvRender(); }
+  mv.w=null; mvRender();
+}
+
+/* ---------------- Toques ---------------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('#mv [data-m]'); if(!b||b.disabled) return; const a=b.dataset.m, v=b.dataset.v, w=mv.w;
+  if(a==='go'){ mvStop(); mv.screen=v; mv.ask=false; mv.sent=false; mvRender(); }
+  else if(a==='voice'){ mv.screen='voice'; mv.ask=false; mv.sent=false; mvRender(); mvListen(); }
+  else if(a==='leave') mvLeave();
+  else if(a==='mic'){ if(mv.want){ mvStop(); mvVoiceDraw(); } else mvListen(); }
+  else if(a==='fin') mvFinish();
+  else if(a==='yes') mvSendNotes();
+  else if(a==='delnote'){ mv.notes.splice(+v,1); mvSaveNotes(); if(!mv.notes.length) mv.ask=false; mvVoiceDraw(); }
+  else if(a==='addalt'){ const t=document.getElementById('mv-alt'); const x=(t.value||'').trim(); if(x){ mv.notes.push(x); mvSaveNotes(); mvVoiceDraw(); } }
+  else if(a==='send') mvSend();
+  else if(a==='cmd') mvCommand(v);
+  else if(a==='att'){ document.getElementById('mv-sheet').innerHTML='<div class="mv-shade" data-m="attno"><div class="mv-sheet"><label>📷 Tomar foto<input type="file" accept="image/*" capture="environment"></label><label>🖼 Foto de la galería<input type="file" accept="image/*"></label><label>📄 Documento o PDF<input type="file"></label><button data-m="attno">Cancelar</button></div></div>'; }
+  else if(a==='attno'){ if(e.target.closest('label')) return; document.getElementById('mv-sheet').innerHTML=''; }
+  else if(a==='clas') mvClassify(v);
+  else if(a==='magic'){ const x=mvPend()[0]; if(x) mvClassify(x.id); }
+  else if(a==='task'){ const [tid,sid]=v.split('|'); mvLeave(); if(sid&&typeof openTaskHi==='function') openTaskHi(tid,[sid]); else openTask(tid); }
+  else if(!w) return;
+  else if(a==='wclose'){ mv.w=null; mvRender(); }
+  else if(a==='wback'){ if(w.pend){ if(w.i===0) mv.w=null; else if(w.mode==='fechas') w.mode=''; else w.i=0; } else if(!w.k) mv.w=null; else if(w.i===0) w.k=''; else w.i--; if(mv.w&&w.d) w.d.err=''; mvRender(); }
+  else if(a==='quien'){ w.uid=v; w.i=1; mvRender(); }
+  else if(a==='cuando'){ w.mode=v; if(v==='fechas') mvRender(); else mvPendShow(); }
+  else if(a==='ver'){ if(!w.from||!w.to||w.from>w.to){ w.err='Pon las dos fechas, la primera antes que la segunda.'; mvRender(); } else mvPendShow(); }
+  else if(a==='kind'){ w.k=v; w.d.k=v; w.i=0; if(!w.d.r) w.d.r=currentUser; mvRender(); }
+  else if(a==='done') mvDone();
+  else if(a==='next'){ const d=w.d, step=chSteps(w.k,d.a==='__newt')[w.i];
+    if(step==='nt'&&(!(d.tn||'').trim()||!d.fr||!d.et)){ d.err='Pon el nombre, el frente y la etapa.'; return mvRender(); }
+    d.err=''; w.i++; mvRender(); }
+  else if(a==='to'){ const d=w.d, ppl=chPeople().map(u=>u.id), l=new Set(chRecipients(d)); if(v==='__all') d.tos=ppl.every(x=>l.has(x))?[]:ppl; else { l.has(v)?l.delete(v):l.add(v); d.tos=[...l]; } mvRender(); }
+  else if(a==='fr'||a==='et'){ w.d[a]=v; w.d.err=''; mvRender(); }
+  else if(a==='pick'){ const d=w.d, step=chSteps(w.k,d.a==='__newt')[w.i];
+    if(step==='c'&&d.c!==v){ d.p=''; d.a=''; d.s=''; } if(step==='p'&&d.p!==v){ d.a=''; d.s=''; } if(step==='a'&&d.a!==v) d.s='';
+    d[step]=v; d.err=''; w.i++; mvRender(); }
+});
+document.addEventListener('input',e=>{
+  const t=e.target; if(!t.closest||!t.closest('#mv')) return;
+  if(t.id==='mv-txt'){ mv.draft=t.value; mvCmds(); }
+  else if(t.dataset.w&&mv.w&&mv.w.d){ mv.w.d[t.dataset.w]=t.value; if(t.dataset.w==='d'){ const n=document.querySelector('#mv [data-m="next"]'); if(n) n.disabled=!t.value; } }
+  else if(t.dataset.p&&mv.w){ mv.w[t.dataset.p]=t.value; mv.w.err=''; }
+});
+document.addEventListener('change',e=>{ const t=e.target; if(t.type==='file'&&t.closest&&t.closest('#mv')) mvAttach(t.files[0]); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&mv.want){ mvStop(); mvVoiceDraw(); } });
+setInterval(()=>{ try{ mvCheck(); }catch(e){ console.error('móvil',e); } },700);
