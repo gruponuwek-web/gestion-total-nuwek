@@ -1619,3 +1619,68 @@
 .ch-card select,.ch-card input,.ch-card textarea{font:inherit;font-size:.84rem;padding:5px;border:1px solid #ccc;border-radius:8px}
 .ch-chips{display:flex;flex-wrap:wrap;gap:4px}.ch-chips button{border:1px solid #ccc;background:#fff;border-radius:14px;padding:3px 9px;cursor:pointer;font-size:.76rem}.ch-chips button.on{background:var(--green);color:#fff;border-color:var(--green)}
 @media (max-width:600px){ #ch-root{right:12px;bottom:76px} .ch-panel{position:fixed;left:8px;right:8px;bottom:8px;width:auto;height:calc(100vh - 100px);z-index:2} .ch-dock{z-index:3} }
+
+/* ================== CELULAR Y PANTALLAS TÁCTILES [2026-12-02] ==================
+   Todo lo de abajo vive dentro de @media: en computadora (más de 640 px y con mouse) no cambia nada.
+   1) Barra superior: arriba la marca y tu sesión; abajo el menú, que se desliza de lado si no cabe
+      (antes la sesión se encimaba sobre «Gestión» y «Catálogos»).
+   2) Nada se sale de la pantalla: botones y filtros bajan de renglón y los campos no rebasan el ancho.
+   3) Campos con letra de 16 px: así el iPhone ya no hace zoom solo al escribir.
+   4) Botones con área de toque cómoda (mínimo ~38-40 px) en pantallas táctiles.
+   5) Botones flotantes más chicos y espacio al final de la página para que no tapen lo último. */
+@media (max-width:640px){
+  /* 1) barra superior en dos renglones */
+  .topbar-in{flex-wrap:wrap;row-gap:6px;padding:8px 12px 6px}
+  .topbar-in .brand{order:1;flex:0 0 auto}
+  .topbar-in .sessbar{order:2;flex:1 1 auto;min-width:0;justify-content:flex-end;gap:6px}
+  .topbar-in .nav{order:3;flex:0 0 100%;margin:0 -12px;padding:0 12px 2px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .topbar-in .nav::-webkit-scrollbar{display:none}
+  .topbar-in .nav button{flex:0 0 auto;white-space:nowrap;min-height:40px;padding:8px 14px}
+  .topbar-in .nav~.sessbar .sess-info{display:none}            /* el círculo con tu inicial ya dice quién eres */
+  .topbar-in .sessbar .next-btn{flex-shrink:0}
+  .topbar-in .sessbar .sess-out{flex-shrink:0;min-height:36px;margin-left:0}
+
+  /* 2) que nada se salga de lado */
+  .wrap{padding:18px 14px 110px}
+  .sec-title{flex-wrap:wrap}
+  .sec-title>div{flex-wrap:wrap;max-width:100%}
+  #app input,#app select,#app textarea,#modal-root input,#modal-root select,#modal-root textarea{max-width:100%}
+  .proj-hub-btns{flex-wrap:wrap}
+  .filt{max-width:100%;min-width:0}
+  .filt>select,.filt>input{min-width:0;flex:1 1 auto}
+
+  /* ventanas (modales) aprovechan el ancho del celular */
+  .modal{padding:10px 8px}
+  .modal-card{margin:6px auto}
+  .m-head{padding:14px 14px 12px}
+  .m-top{flex-wrap:wrap;gap:8px}
+  .m-top>div:last-child{flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+  .m-top .x{min-width:40px;min-height:40px}
+
+  /* 3) sin zoom automático del iPhone al escribir */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),
+  select,textarea{font-size:16px!important}
+
+  /* 5) botones flotantes */
+  #notif-root{right:12px;bottom:12px}
+  .nf-fab,.pp-fab{width:52px;height:52px}
+  #pp-root{right:74px;bottom:12px}
+  body:has(#modal-root .modal.active) #pp-root{display:none}   /* con una ventana abierta no tapa sus botones */
+}
+/* tableta (641-900 px): la barra cabe en un renglón sin partir «Gestión Nuwek» ni «Mi espacio» */
+@media (min-width:641px) and (max-width:900px){
+  .topbar-in{gap:8px 10px;padding:10px 16px;flex-wrap:wrap}
+  .topbar-in .brand,.topbar-in .nav button{white-space:nowrap}
+  .topbar-in .nav{margin-left:0}
+  .topbar-in .nav button{padding:7px 10px}
+  .topbar-in .nav~.sessbar .sess-info{display:none}
+}
+@media (max-width:380px){
+  .topbar-in .live-clock{display:none}                      /* en celulares muy angostos el reloj no cabe */
+}
+/* 4) en pantallas táctiles (celular y tableta) los botones chicos se agrandan un poco para el dedo */
+@media (pointer:coarse){
+  .btn.sm{min-height:36px}
+  .next-btn{width:38px;height:38px}
+  .sess-out{min-height:36px}
+}
