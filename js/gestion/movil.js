@@ -19,7 +19,7 @@ function mvRoot(){ let r=document.getElementById('mv'); if(!r){ r=document.creat
 /* ---------------- Encender y apagar ---------------- */
 function mvCheck(){
   const should=!!session&&MV_USERS.includes(currentUser)&&mvPhone();
-  if(should&&!mv.on){ mv.on=true; mv.out=false; mv.screen='home'; mv.text=mvLoadText(); chEnsure(); mvRender(); }
+  if(should&&!mv.on){ mv.on=true; mv.out=false; mv.screen='home'; mv.text=mvLoadText(); const av=document.getElementById('notion-aviso'); if(av) av.remove(); chEnsure(); mvRender(); }
   else if(!should&&mv.on){ mv.on=false; const r=document.getElementById('mv'); if(r) r.remove(); document.body.classList.remove('mv-on'); const b=document.getElementById('mv-back'); if(b) b.remove(); return; }
   if(!mv.on) return;
   if(!mv.out&&mv.screen==='chat'&&!mv.w){ const sig=chS.items.map(x=>x.id+x.tipo).join()+chS.replies.length+chS.err; if(sig!==mv.sig){ mv.sig=sig; mvLog(); } }
@@ -35,8 +35,8 @@ function mvLeave(){
 /* ---------------- Pantallas ---------------- */
 function mvRender(){
   if(!mv.on||mv.out) return; const r=mvRoot(); r.hidden=false; document.body.classList.add('mv-on'); mvFit();
-  const old=r.querySelector('.mv-wb'), at=mv.w?'w'+mv.w.k+mv.w.i:mv.screen, top=old&&mv.at===at?old.scrollTop:0; mv.at=at;   // elegir algo no regresa la lista al inicio
-  mvScreen(r); const now=r.querySelector('.mv-wb'); if(now&&top) now.scrollTop=top;
+  const old=r.querySelector('.mv-wb,.mv-body'), at=mv.w?'w'+mv.w.k+mv.w.i:mv.screen, top=old&&mv.at===at?old.scrollTop:0; mv.at=at;   // elegir algo no regresa la lista al inicio
+  mvScreen(r); const now=r.querySelector('.mv-wb,.mv-body'); if(now&&top) now.scrollTop=top;
 }
 function mvScreen(r){
   if(mv.w){ r.innerHTML=mvWizard(); return; }

@@ -1727,7 +1727,7 @@
 #mv{position:fixed;inset:0;height:100dvh;z-index:9000;background:#f7f5ef;color:#16261f;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif}
 #mv[hidden]{display:none}
 body.mv-on{overflow:hidden}
-body.mv-on #notif-root{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9100}
+body.mv-on #notif-root{position:fixed;top:10px;left:50%;right:auto;bottom:auto;transform:translateX(-50%);z-index:9100;pointer-events:none}body.mv-on #notif-root>.nf-toast{pointer-events:auto}
 body.mv-on #notif-root>*:not(.nf-toast){display:none!important}
 #mv-back{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:9000;border:0;border-radius:24px;background:#F3DA5D;color:#223c36;font-weight:700;padding:12px 20px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
 #mv button{font-family:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -1779,3 +1779,6 @@ label.mv-op{box-sizing:border-box;cursor:pointer;text-align:center;border:2px da
 .mv-b strong{display:block;font-size:12px;color:#5b2d91}.mv-log .mv-b time{display:inline-block}
 .mv-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px;background:#efeae0}.mv-chips span{background:#fff;border-radius:12px;padding:6px 10px;font-size:13px;margin-top:6px}#mv .mv-chips button{border:0;background:none;color:#999}
 .mv-wf .mv-warn{margin-bottom:8px}.mv-comp>.mv-clip{height:52px}
+/* El dedo desplaza la lista y no la página de atrás */
+body.mv-on #notion-aviso{display:none!important}
+.mv-body,.mv-wb,.mv-log,.mv-paras{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}

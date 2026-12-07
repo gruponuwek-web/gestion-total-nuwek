@@ -283,6 +283,7 @@ function notionAvisoCands(){
   return out.filter(c => c.start && now >= c.start - 5 * 60000 && now <= c.start + 20 * 60000).sort((a, b) => a.start - b.start);
 }
 function notionAvisoWatch(){
+  if (typeof mv !== 'undefined' && mv.on){ if (notionAvisoCur) notionAvisoCerrar(); return; }   // en la versión de celular no se muestra
   if (notionSt.off || !notionWho() || document.hidden || notionAvisoCur) return;
   const c = notionAvisoCands().find(c => !notionAvisoVisto.has(c.sid + ':' + c.start)); if (!c) return;
   notionAvisoVisto.add(c.sid + ':' + c.start); notionAvisoCur = c; notionAvisoRender();
