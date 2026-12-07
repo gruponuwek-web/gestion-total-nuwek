@@ -182,6 +182,13 @@ function chRenderAll(){
 function chRenderAtt(){ const a=chById('ch-att'); if(a) a.innerHTML=chS.att.map((x,i)=>'<span class="ch-chip">'+chEsc(x.n)+' <button data-a="rmatt" data-id="'+i+'" aria-label="Quitar">✕</button></span>').join(''); }
 function chRenderLog(bottom){
   const L=chById('ch-log'); if(!L) return; const top=L.scrollTop;
+  const ft=chById('ch-ft');
+  if(chS.draft){   /* la tarjeta ocupa toda la pantalla del chat: paso a paso */
+    const d=chS.draft; if(ft) ft.hidden=true;
+    L.innerHTML='<div class="ch-focus"><div class="ch-step"><button data-a="dno" aria-label="Volver">← Volver</button><span>'+(d.edit?'Corrigiendo':'Paso a paso: ¿qué hacemos con esto?')+'</span></div>'+chCard()+'</div>';
+    L.scrollTop=chS.focused?top:0; chS.focused=true; return;
+  }
+  chS.focused=false; if(ft) ft.hidden=(chS.view==='min'||chS.cur==='new');
   let h=chS.err?'<div class="ch-warn">'+chEsc(chS.err)+'</div>':'';
   if(chS.view==='min') h+=(chS.draft?chCard():'')+chMinuta();
   else if(chS.cur==='new') h+=(chS.groups.length||chCanGroup()?'<div class="ch-sec">Grupos</div><div class="ch-people">'+chS.groups.map(g=>'<button data-a="chat" data-id="'+g.id+'"><span class="avatar sm" style="background:'+(g.foto?'url(\''+chEsc(g.foto)+'\') center/cover':'#5b2d91')+'">'+(g.foto?'':'👥')+'</span> '+chEsc(g.nombre)+'</button>').join('')+(chCanGroup()?'<button data-a="gnew" class="ch-gnew">＋ Nuevo grupo</button>':'')+'</div><div class="ch-sec">Personas</div>':'')+'<div class="ch-people">'+chPeople().map(u=>'<button data-a="chat" data-id="'+u.id+'">'+avatar(u,true)+' '+chEsc(u.name)+'</button>').join('')+'</div>';
