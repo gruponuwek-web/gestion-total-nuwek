@@ -75,10 +75,10 @@ function mvLog(bottom){
   const m=document.getElementById('mv-magic'); if(m){ const n=mvPend().length; m.innerHTML=n?'<button class="mv-magic" data-m="magic" aria-label="Clasificar pendientes">✨<i>'+n+'</i></button>':''; }
 }
 /* Las respuestas de /pendientes traen botones de la versión de escritorio: aquí se quitan */
-const mvClean=h=>h.replace(/<div class="ch-chips">.*?<\/div>/g,'').replace(/<button data-a="opensub"[^>]*>🔗<\/button>/g,'');
+const mvClean=h=>h.replace(/<div class="ch-chips">.*?<\/div>/g,'').replace(/<button data-a="opensub" data-id="([^"]*)"[^>]*>/g,'<button class="mv-ln" data-m="task" data-v="$1" aria-label="Ver en la tarea">');
 function mvCmds(){
   const o=document.getElementById('mv-cmds'); if(!o) return; const v=mv.draft.trim().toLowerCase();
-  const list=[['/now','¿Dónde voy en mi día?'],['/pendientes','Lo que tiene alguien']].filter(c=>v.startsWith('/')&&c[0].startsWith(v));
+  const list=[['/daily','Mi día de hoy'],['/bt','Antes de mañana: qué me falta'],['/now','¿Dónde voy en mi día?'],['/pendientes','Lo que tiene alguien']].filter(c=>v.startsWith('/')&&c[0].startsWith(v));
   o.innerHTML=list.length?'<div class="mv-cmds">'+list.map(c=>'<button data-m="cmd" data-v="'+c[0]+'"><b>'+c[0]+'</b><small>'+c[1]+'</small></button>').join('')+'</div>':'';
 }
 async function mvCapture(texto){

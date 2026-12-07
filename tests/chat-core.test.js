@@ -148,3 +148,26 @@ test('chInbox: grupos y personas con mensajes, lo más reciente primero', () => 
   assert.strictEqual(r[1].m.texto, 'nuevo');
   assert.strictEqual(r[2].m, null);
 });
+test('chNextWorkday salta el fin de semana', () => {
+  assert.strictEqual(C.chNextWorkday('2026-12-07'), '2026-12-08');
+  assert.strictEqual(C.chNextWorkday('2026-12-11'), '2026-12-14');
+  assert.strictEqual(C.chNextWorkday('2026-12-12'), '2026-12-14');
+});
+test('chBrief separa citas, actividades, atrasado, sábado y siguiente día hábil', () => {
+  const a = (n, date, extra) => ({ name: n, date, time: '', done: false, cita: null, ...extra });
+  const r = C.chBrief([
+    a('cita tarde', '2026-12-11', { cita: 'cliente', time: '16:00' }), a('cita temprano', '2026-12-11', { cita: 'interna', time: '09:00' }),
+    a('tarea hoy', '2026-12-11'), a('hecha hoy', '2026-12-11', { done: true }), a('vieja', '2026-12-01'), a('vieja hecha', '2026-12-01', { done: true }),
+    a('sabado', '2026-12-12'), a('lunes', '2026-12-14'), a('martes', '2026-12-15'), a('sin fecha', '')],
+    [{ txt: 'm hoy', date: '2026-12-11' }, { txt: 'm vieja', date: '2026-12-02' }, { txt: 'm lunes', date: '2026-12-14' }, { txt: 'm sin', date: '' }], '2026-12-11');
+  assert.strictEqual(r.next, '2026-12-14');
+  assert.deepStrictEqual(r.citas.map(x => x.name), ['cita temprano', 'cita tarde']);
+  assert.deepStrictEqual(r.acts.map(x => x.name), ['tarea hoy']);
+  assert.strictEqual(r.done, 1);
+  assert.deepStrictEqual(r.late.map(x => x.name), ['vieja']);
+  assert.deepStrictEqual(r.later.map(x => x.name), ['sabado', 'lunes']);
+  assert.deepStrictEqual(r.mins.map(x => x.txt), ['m hoy']);
+  assert.deepStrictEqual(r.minLate.map(x => x.txt), ['m vieja']);
+  assert.deepStrictEqual(r.minNext.map(x => x.txt), ['m lunes']);
+  assert.strictEqual(r.minNoDate, 1);
+});
