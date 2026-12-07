@@ -222,7 +222,7 @@ function chAryaLog(){
     const cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
     const lab={captura:'Por clasificar',nota:'📝 Nota',palomeo:'☐ Palomeo · '+chEsc((cc.name||'')+' › '+(cp.name||'')),actividad:'📌 Actividad creada',mensaje:'💬 Enviado'}[x.tipo]||'';
     const open=chS.draft&&chS.draft.item&&chS.draft.item.id===x.id;
-    h+=chBub('me',chLive(x.texto),'<span>'+chHora(x.ts)+'</span><span>'+lab+'</span>'+(x.editado?'<span>editado</span>':'')+(x.tipo==='actividad'&&x.ref&&(x.ref.nsid||x.ref.ntask)?'<button data-a="opensub" data-id="'+x.ref.tid+'|'+(x.ref.nsid||'')+'">🔗 Abrir '+(x.ref.nsid?'la subtarea nueva':'la tarea nueva')+'</button>':'')+(x.tipo==='actividad'?'':'<button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button>')+(x.tipo==='captura'?'<button data-a="clas" data-id="'+x.id+'">✨ Clasificar</button>':''));
+    h+=chBub('me',chLive(x.texto),'<span>'+chHora(x.ts)+'</span><span>'+lab+'</span>'+(x.editado?'<span>editado</span>':'')+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button data-a="opensub" data-id="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':'')+(x.tipo==='actividad'?'':'<button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button>')+(x.tipo==='captura'?'<button data-a="clas" data-id="'+x.id+'">✨ Clasificar</button>':''));
     if(open) h+=chCard();
   });
   chS.replies.forEach(r=>{ h+=chBub('me',chEsc(r.cmd),'<span>'+chHora(r.ts)+'</span>')+'<div class="ch-m ch-sys">'+r.html+'</div>'; });
@@ -257,7 +257,7 @@ function chCard(){
     h+='<div class="ch-hint">'+(d.k==='palo'?'Casilla en la <b>Minuta general</b>. Solo cliente y proyecto.':'Vive en la <b>tarea del proyecto</b>, con fecha.')+'</div>'
       +(d.auto&&d.c?'<div class="ch-hint">✨ Arya sugirió el cliente'+(d.p?' y el proyecto':'')+' por el nombre. Corrígelo si no es.</div>':'')+chSel('c','Cliente',store.d.clients.map(c=>[c.id,c.name]).sort((a,b)=>a[1].localeCompare(b[1])),d.c)+chSel('p','Proyecto',ps.map(p=>[p.id,p.name]),d.p)
       +chSel('r',d.msg&&chIsGroup(d.msg.para)?'Para quién aplica':'Responsable',[...store.activeStaff().map(u=>[u.id,u.id===chMe()?'Tú':u.name]),...(d.k==='palo'&&d.msg&&chIsGroup(d.msg.para)?[['__all','👥 Todo el grupo']]:[])],d.r||chMe());
-    if(d.k==='act') h+=chSel('a','Tarea',ts.map(t=>[t.id,t.name]).concat([['__newt','＋ Nueva tarea…']]),d.a)+(d.a==='__newt'?'<label>Nombre de la nueva tarea<input data-f="tn" placeholder="Nombre" value="'+chEsc(d.tn||'')+'"></label>'+chSel('fr','Frente',store.frentesOf(d.p).map(f=>[f.id,f.name]),d.fr)+chSel('et','Etapa',store.etapasOf(d.p).map(e=>[e.id,e.name]),d.et)+'<div class="ch-hint">Se crea incompleta. Después te dejo el enlace para terminarla.</div>':'')+chSel('s','Subtarea (opcional)',subs.map(s=>[s.id,s.name]).concat([['__new','＋ Nueva subtarea…']]),d.s)+(d.s==='__new'?'<label>Nombre de la nueva subtarea<input data-f="sn" placeholder="Nombre" value="'+chEsc(d.sn||'')+'"></label><div class="ch-hint">Se crea incompleta (en rojo). Después te dejo el enlace para terminarla.</div>':'')+'<label>Fecha<input type="date" data-f="d" value="'+chEsc(d.d||'')+'"></label>';
+    if(d.k==='act') h+=chSel('a','Tarea',ts.map(t=>[t.id,t.name]).concat([['__newt','＋ Nueva tarea…']]),d.a)+(d.a==='__newt'?'<label>Nombre de la nueva tarea<input data-f="tn" placeholder="Nombre" value="'+chEsc(d.tn||'')+'"></label>'+chSel('fr','Frente',store.frentesOf(d.p).map(f=>[f.id,f.name]),d.fr)+chSel('et','Etapa',store.etapasOf(d.p).map(e=>[e.id,e.name]),d.et)+'<div class="ch-hint">Se crea incompleta. Después te dejo el enlace para terminarla.</div>':'')+chSel('s','Subtarea (opcional)',subs.map(s=>[s.id,s.name]),d.s)+'<label>Fecha<input type="date" data-f="d" value="'+chEsc(d.d||'')+'"></label>';
   }
   return h+foot;
 }
@@ -322,7 +322,7 @@ async function chApprove(){
   const d=chS.draft; if(!d||chS.busy) return;
   if(d.plain&&d.msg&&!d.item){ if(!d.t.trim()){ d.err='Escribe el texto.'; return chRenderLog(); } chS.busy=true; try{ if(d.t!==d.msg.texto&&!await chPatchMsg(d.msg.id,{texto:d.t,editado:true})) return; chS.draft=null; } finally{ chS.busy=false; } return chRenderAll(); }
   if(d.plain){ if(!d.t.trim()){ d.err='Escribe el texto.'; return chRenderLog(); } chS.busy=true; try{ const ok=await chSaveItem(Object.assign({},d.item,{texto:d.t,editado:d.item.tipo!=='captura'})); if(ok){ chS.draft=null; } else return; } finally{ chS.busy=false; } return chRenderAll(); }
-  const err=(d.k==='act'&&d.a==='__newt'&&(!(d.tn||'').trim()?'Escribe el nombre de la nueva tarea.':!d.fr||!d.et?'Elige frente y etapa para la nueva tarea.':''))||(d.k==='act'&&d.s==='__new'&&!(d.sn||'').trim()?'Escribe el nombre de la nueva subtarea.':'')||chValidate(d,chCtx(d))||(d.k==='act'&&d.r==='__all'?'La actividad se asigna a una sola persona.':''); if(err){ d.err=err; return chRenderLog(); }
+  const err=(d.k==='act'&&d.a==='__newt'&&(!(d.tn||'').trim()?'Escribe el nombre de la nueva tarea.':!d.fr||!d.et?'Elige frente y etapa para la nueva tarea.':''))||chValidate(d,chCtx(d))||(d.k==='act'&&d.r==='__all'?'La actividad se asigna a una sola persona.':''); if(err){ d.err=err; return chRenderLog(); }
   chS.busy=true;
   try{
     const me=chMe(), old=d.item; const row=old?Object.assign({},old):{id:uidf('ci_'),user_id:me,creado_por:me,origen:d.msg?'mensaje':'arya',mensaje_id:d.msg?d.msg.id:null,ts:new Date().toISOString(),hecho:false,tipo:'captura'};
@@ -341,10 +341,10 @@ async function chApprove(){
         else row.responsable=d.r||me; }
       else{
         let ntask=false; if(d.a==='__newt'){ const pr=store.project(d.p), et=store.etapasOf(d.p).find(e=>e.id===d.et); const nt=store.addTask({projectId:d.p,frenteId:d.fr,name:d.tn.trim(),subtitle:(store.client(pr.clientId)||{}).name||'',description:'',tags:[],workLink:'',deliverables:[],responsibleId:d.r||me,status:'to-do',dueDate:(et&&et.end)||d.d,viaticos:0,subtasks:[]}); logEvent(nt.id,'Creó la tarea «'+nt.name.slice(0,80)+'» desde el chat con Arya'); d.a=nt.id; ntask=true; }
-        let nsid=''; if(d.s==='__new'){ const ns={name:d.sn.trim(),personId:d.r||me,date:'',time:'',durMin:null,invitados:[]}; store.addSubtask(d.a,ns); logEvent(d.a,'Creó la subtarea «'+ns.name.slice(0,80)+'» desde el chat con Arya'); nsid=ns.id; }
-        const st={name:d.t,personId:d.r||me,date:d.d,time:'',durMin:null,invitados:[]}; if(nsid) st.parentId=nsid; else if(d.s) st.parentId=d.s;
+        
+        const st={name:d.t,personId:d.r||me,date:d.d,time:'',durMin:null,invitados:[]}; if(d.s) st.parentId=d.s;
         store.addSubtask(d.a,st); logEvent(d.a,'Creó la actividad «'+st.name.slice(0,80)+'» desde el chat con Arya');
-        row.tipo='actividad'; row.cliente_id=d.c; row.proyecto_id=d.p; row.responsable=d.r||me; row.ref={tid:d.a,sid:st.id}; if(nsid) row.ref.nsid=nsid; if(ntask) row.ref.ntask=true;
+        row.tipo='actividad'; row.cliente_id=d.c; row.proyecto_id=d.p; row.responsable=d.r||me; row.ref={tid:d.a,sid:st.id}; if(ntask) row.ref.ntask=true;
       }
     }
     row.texto=d.t; row.editado=!!old&&old.tipo!=='captura';
@@ -418,7 +418,7 @@ document.addEventListener('click',async e=>{
   else if(a==='gtog1'){ chS.gf.sel=[id]; chS.gf.err=''; chRenderG(); }
   else if(a==='gadminok') chSetAdmin();
   else if(a==='backup') chBackup();
-  else if(a==='opensub'){ const [tid,sid]=String(id).split('|'); chS.open=false; chRenderAll(); if(sid){ if(typeof openSubEdit==='function') openSubEdit(tid,sid); } else if(typeof openTask==='function') openTask(tid); }
+  else if(a==='opensub'){ const [tid,sid]=String(id).split('|'); chS.open=false; chRenderAll(); if(typeof openTaskHi==='function'&&sid) openTaskHi(tid,[sid]); else if(typeof openTask==='function') openTask(tid); }
   else if(a==='gundo') chUndoClose();
   else if(a==='gadd') chAddMembers();
   else if(a==='kind'){ chS.draft.k=id; chS.draft.err=''; chRenderLog(); }
