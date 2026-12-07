@@ -82,6 +82,16 @@ async function chCreateGroup(){
   } finally { chS.busy=false; }
   chRenderAll();
 }
+async function chDeleteGroup(){
+  const f=chS.gf, g=f&&chGrp(f.gid); if(!g||!(g.creado_por===chMe()||isDireccion())) return;
+  if(!f.sure){ f.sure=true; return chRenderG(); }
+  chS.busy=true; try{
+    let r=await sb.from('chat_mensajes').delete().eq('para',g.id); if(r.error){ f.err='No se pudieron borrar los mensajes.'; return chRenderG(); }
+    r=await sb.from('chat_grupos').delete().eq('id',g.id); if(r.error){ f.err='No se pudo eliminar el grupo.'; return chRenderG(); }
+    chS.groups=chS.groups.filter(x=>x.id!==g.id); chS.msgs=chS.msgs.filter(m=>m.para!==g.id); chS.gf=null; chS.cur='arya'; chS.view='chat'; shareToast('Grupo eliminado.');
+  } finally { chS.busy=false; }
+  chRenderAll();
+}
 async function chAddMembers(){
   const f=chS.gf, g=chGrp(f.gid); if(!g||!f.sel.length){ chS.gf=null; return chRenderG(); }
   const miembros=[...new Set([...g.miembros,...f.sel])]; const {error}=await sb.from('chat_grupos').update({miembros}).eq('id',g.id);
@@ -253,7 +263,7 @@ function chRenderG(){
     h=head('Agregar personas')+(rest.length?grid(rest)+err+'<button class="ch-go ch-big" data-a="gadd">Agregar</button>':'<div class="ch-hint">Ya están todos en el grupo.</div>');
   }else if(f.mode==='info'){
     const mine=g.creado_por===chMe();
-    h=head(chEsc(g.nombre))+'<div class="ch-hint">'+g.miembros.length+' miembros. Quien entra ve todo el historial.</div><div class="ch-mlist">'+g.miembros.map(id=>'<div class="ch-mrow">'+chPerson(id)+(id===g.creado_por?'<small>creó el grupo</small>':'')+'</div>').join('')+'</div>'+(mine?'<button class="ch-go ch-big" data-a="gaddopen">＋ Agregar personas</button>':'<div class="ch-hint">Solo quien creó el grupo agrega personas.</div>');
+    h=head(chEsc(g.nombre))+'<div class="ch-hint">'+g.miembros.length+' miembros. Quien entra ve todo el historial.</div><div class="ch-mlist">'+g.miembros.map(id=>'<div class="ch-mrow">'+chPerson(id)+(id===g.creado_por?'<small>creó el grupo</small>':'')+'</div>').join('')+'</div>'+(mine?'<button class="ch-go ch-big" data-a="gaddopen">＋ Agregar personas</button>':'<div class="ch-hint">Solo quien creó el grupo agrega personas.</div>')+((mine||isDireccion())?'<button class="ch-danger" data-a="gdel">'+(f.sure?'Sí, eliminar el grupo y sus mensajes':'🗑 Eliminar grupo')+'</button>'+(f.sure?'<div class="ch-hint">Se borra para todos y no se puede deshacer. Si necesitas los archivos, respáldalos antes.</div>':''):'');
   }else if(f.mode==='readers'){
     const m=chS.msgs.find(x=>x.id===f.mid)||{}; const r=chGroupRead(m,chMembers(m.para));
     h=head('¿Quién lo leyó?')+'<div class="ch-mlist">'+r.read.map(id=>'<div class="ch-mrow">'+chPerson(id)+'<small class="ch-read">✓✓ '+chHora((m.leidos||{})[id])+'</small></div>').join('')+r.pending.map(id=>'<div class="ch-mrow">'+chPerson(id)+'<small>sin leer</small></div>').join('')+'</div>';
@@ -346,7 +356,7 @@ document.addEventListener('click',async e=>{
   else if(a==='pall'){ const d=chS.draft; const ppl=chPeople(); d.tos=ppl.every(u=>chRecipients(d).includes(u.id))?[]:ppl.map(u=>u.id); chRenderPick(); }
   else if(a==='ptog'){ const d=chS.draft, l=new Set(chRecipients(d)); l.has(id)?l.delete(id):l.add(id); d.tos=[...l]; chRenderPick(); }
   else if(a==='gnew'){ chS.gf={mode:'new',nombre:'',foto:'',sel:[],err:''}; chRenderG(); }
-  else if(a==='gmem'){ chS.gf={mode:'info',gid:chS.cur,sel:[],err:''}; chRenderG(); }
+  else if(a==='gmem'){ chS.gf={mode:'info',gid:chS.cur,sel:[],err:'',sure:false}; chRenderG(); }
   else if(a==='gaddopen'){ chS.gf={mode:'add',gid:chS.gf.gid,sel:[],err:''}; chRenderG(); }
   else if(a==='readers'){ chS.gf={mode:'readers',mid:id,sel:[],err:''}; chRenderG(); }
   else if(a==='gclose'){ chS.gf=null; chRenderG(); }
@@ -354,6 +364,7 @@ document.addEventListener('click',async e=>{
   else if(a==='gall'){ const f=chS.gf, ppl=chPeople().map(u=>u.id); f.sel=ppl.every(x=>f.sel.includes(x))?[]:ppl; chRenderG(); }
   else if(a==='gphoto') chById('ch-gfile').click();
   else if(a==='gcreate') chCreateGroup();
+  else if(a==='gdel') chDeleteGroup();
   else if(a==='gadd') chAddMembers();
   else if(a==='kind'){ chS.draft.k=id; chS.draft.err=''; chRenderLog(); }
   else if(a==='dok') chApprove();

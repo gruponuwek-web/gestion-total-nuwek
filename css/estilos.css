@@ -1717,3 +1717,4 @@
 .ch-mrow>span{display:flex;align-items:center;gap:8px}.ch-mrow small{color:#777}
 .ch-sn{font-size:.72rem;color:var(--green)}
 .ch-meta button.ch-read{color:#2c8a5c;font-weight:600}
+.ch-danger{border:1px solid #d33;background:#fff;color:#d33;border-radius:12px;padding:10px;cursor:pointer;font:inherit;font-weight:700}
