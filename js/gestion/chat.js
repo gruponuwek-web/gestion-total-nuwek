@@ -257,6 +257,7 @@ document.addEventListener('input',e=>{ if(e.target.id==='ch-txt') chGrow(); else
 document.addEventListener('keydown',e=>{
   if(!session) return;
   if(e.key==='F7'){ e.preventDefault(); chToggle(); return; }
+  if(e.key==='F9'){ e.preventDefault(); if(typeof toggleNotif==='function') toggleNotif(); return; }
   if(e.key==='Escape'&&chS.open&&!e.defaultPrevented&&!document.querySelector('.modal.active')){ chToggle(false); return; }
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.target.id==='ch-txt'){ e.preventDefault(); chSend(); }
 });
