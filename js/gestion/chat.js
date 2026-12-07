@@ -8,7 +8,7 @@
 const chS={open:false,cur:'arya',view:'chat',msgs:[],items:[],draft:null,err:'',timer:null,started:false,busy:false,sure:false,sig:'',att:[],loaded:false};
 const chMe=()=>currentUser;
 const chNom=id=>id==='arya'?'Arya':(((store.person(id)||{}).name)||'—').split(' ')[0];
-const chFoto=id=>id==='arya'?((store.person('arya')||{}).photo||''):'';
+const chFoto=id=>((store.person(id)||{}).photo)||'';
 const chMids=x=>(x.ref&&x.ref.mids)||(x.mensaje_id?[x.mensaje_id]:[]);
 const chIni=id=>id==='arya'?'A':chNom(id).slice(0,2).toUpperCase();
 const chKinds={msg:'💬 Mensaje',nota:'📝 Nota',palo:'☐ Palomeo',act:'📌 Actividad'};
