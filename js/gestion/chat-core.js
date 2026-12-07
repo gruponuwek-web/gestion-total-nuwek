@@ -37,6 +37,28 @@ function chSuggest(text,clients,projects){
   return {c:c||'',p:pp?pp.id:''};
 }
 
+/* /now: dónde vas en el día. items=[{start,end,name}] en milisegundos; now en milisegundos.
+   Devuelve renglones {k:'prev'|'cur'|'gap'|'next'|'later', text} y empty si no hay nada hoy. */
+function chNow(items,now,minGapMin){
+  const hm=t=>chHora(new Date(t).toISOString()); const gapMin=(minGapMin==null?15:minGapMin)*60000;
+  const l=(items||[]).filter(x=>x&&x.end>x.start).sort((a,b)=>a.start-b.start||a.end-b.end);
+  if(!l.length) return {empty:true,lines:[]};
+  const lines=[]; const cur=l.filter(x=>x.start<=now&&now<x.end);
+  const prev=l.filter(x=>x.end<=now).sort((a,b)=>b.end-a.end)[0];
+  const fut=l.filter(x=>x.start>now);
+  if(prev&&!cur.length) lines.push({k:'prev',text:'Vienes de «'+prev.name+'» (terminó a las '+hm(prev.end)+')'});
+  if(cur.length){ if(prev) lines.push({k:'prev',text:'Vienes de «'+prev.name+'» (terminó a las '+hm(prev.end)+')'}); lines.push({k:'cur',text:'Estás en «'+cur[0].name+'» hasta las '+hm(Math.max(...cur.map(x=>x.end)))}); }
+  else if(fut.length){ const n=fut[0]; const mins=Math.round((n.start-now)/60000); lines.push({k:'gap',text:'Estás en receso: faltan '+mins+' min para «'+n.name+'» ('+hm(n.start)+')'}); }
+  const busyEnd=cur.length?Math.max(...cur.map(x=>x.end)):now; let end=busyEnd;
+  const nxt=fut.filter(x=>x.start>=busyEnd||!cur.length)[0]||fut[0];
+  if(nxt){ lines.push({k:'next',text:'Sigue «'+nxt.name+'» a las '+hm(nxt.start)+(nxt.start>now?' (en '+Math.round((nxt.start-now)/60000)+' min)':'')}); }
+  // recesos y lo que viene después
+  let last=nxt?nxt.end:end; const rest=fut.filter(x=>x!==nxt).slice(0,4);
+  rest.forEach(x=>{ if(x.start-last>=gapMin) lines.push({k:'gap',text:'Receso de '+hm(last)+' a '+hm(x.start)}); lines.push({k:'later',text:hm(x.start)+' «'+x.name+'»'}); last=Math.max(last,x.end); });
+  if(!fut.length&&!cur.length) lines.push({k:'gap',text:'Ya no tienes más actividades con hora hoy'});
+  return {empty:false,lines};
+}
+
 /* Destinatarios de un mensaje: lista (d.tos) o uno solo (d.to), sin repetidos. */
 function chRecipients(d){ const l=Array.isArray(d.tos)?d.tos:(d.to?[d.to]:[]); return [...new Set(l.filter(Boolean))]; }
 
@@ -85,4 +107,4 @@ function chMerge(oldList,newList){
   return [...map.values()].sort((a,b)=>String(a.ts||'').localeCompare(String(b.ts||'')));
 }
 
-if(typeof module!=='undefined') module.exports={chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+if(typeof module!=='undefined') module.exports={chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};

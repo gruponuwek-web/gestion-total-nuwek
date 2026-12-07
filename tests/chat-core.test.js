@@ -83,3 +83,18 @@ test('mensajes de grupo: no leídos y lectura por miembro', () => {
   assert.strictEqual(C.chGroupStatus(msg, ['a', 'b', 'c', 'd']), 'Leído por 2 de 3');
   assert.strictEqual(C.chGroupStatus({ de: 'a', para: 'g_1' }, ['a', 'b']), 'Enviado');
 });
+test('chNow: vienes de, estás en, sigue y recesos', () => {
+  const t = (h, m) => new Date(2026, 11, 7, h, m).getTime();
+  const items = [{ start: t(10, 0), end: t(11, 0), name: 'A' }, { start: t(12, 0), end: t(12, 30), name: 'B' }, { start: t(13, 0), end: t(14, 0), name: 'C' }, { start: t(15, 0), end: t(15, 30), name: 'D' }];
+  const r = C.chNow(items, t(12, 35));
+  const txt = r.lines.map(x => x.k + ':' + x.text).join('|');
+  assert.match(txt, /prev:Vienes de «B»/);
+  assert.match(txt, /gap:Estás en receso: faltan 25 min para «C»/);
+  assert.match(txt, /next:Sigue «C» a las 13:00/);
+  assert.match(txt, /gap:Receso de 14:00 a 15:00/);
+  const dentro = C.chNow(items, t(12, 10)).lines.map(x => x.k + ':' + x.text).join('|');
+  assert.match(dentro, /cur:Estás en «B» hasta las 12:30/);
+  assert.match(dentro, /prev:Vienes de «A»/);
+  assert.strictEqual(C.chNow([], t(9, 0)).empty, true);
+  assert.match(C.chNow(items, t(16, 0)).lines[1].text, /Ya no tienes más/);
+});

@@ -5,7 +5,7 @@
 //  - Conversaciones uno a uno, con «leído» y hora, corregir y eliminar.
 //  - Minuta general: notas y palomeos por cliente / proyecto.
 // ============================================================
-const chS={open:false,cur:'arya',view:'chat',msgs:[],items:[],draft:null,err:'',timer:null,started:false,busy:false,sure:false,sig:'',att:[],loaded:false,groups:[],gf:null};
+const chS={open:false,cur:'arya',view:'chat',msgs:[],items:[],draft:null,err:'',timer:null,started:false,busy:false,sure:false,sig:'',att:[],loaded:false,groups:[],gf:null,replies:[]};
 const chMe=()=>currentUser;
 const chGrp=id=>chS.groups.find(g=>g.id===id);
 const chNom=id=>id==='arya'?'Arya':chIsGroup(id)?((chGrp(id)||{}).nombre||'Grupo'):(((store.person(id)||{}).name)||'—').split(' ')[0];
@@ -27,7 +27,7 @@ const chPeople=()=>store.activeStaff().filter(u=>u.id!==chMe());
 async function chLoad(){
   const me=chMe();
   try{
-    let grp=[]; const g=await sb.from('chat_grupos').select('*').contains('miembros',[me]);
+    let grp=[]; const g=await sb.from('chat_grupos').select('*').contains('miembros',JSON.stringify([me]));
     if(!g.error) grp=g.data||[];
     const gids=grp.map(x=>x.id);
     const [m,i]=await Promise.all([
@@ -101,7 +101,7 @@ function chEnsure(){
   chS.timer=setInterval(async()=>{ if(!session||document.hidden||chS.busy) return; await chLoad(); const sig=chS.msgs.length+'|'+chS.msgs.map(m=>(m.leido_ts?1:0)+Object.keys(m.leidos||{}).length+(m.eliminado?1:0)+(m.editado?1:0)).join('')+'|'+chS.groups.map(g=>g.miembros.length).join(',')+'|'+chS.items.length+'|'+chS.items.filter(x=>x.hecho).length+'|'+chS.err;
     if(sig!==chS.sig){ chS.sig=sig; chRenderDock(); if(chS.open&&!chS.draft) chRenderLog(); } chMarkRead(); },5000);
 }
-function chStop(){ if(!chS.started) return; clearInterval(chS.timer); chS.started=false; Object.assign(chS,{open:false,cur:'arya',view:'chat',msgs:[],items:[],draft:null,att:[],loaded:false,groups:[],gf:null}); const r=chById('ch-root'); if(r) r.remove(); }
+function chStop(){ if(!chS.started) return; clearInterval(chS.timer); chS.started=false; Object.assign(chS,{open:false,cur:'arya',view:'chat',msgs:[],items:[],draft:null,att:[],loaded:false,groups:[],gf:null,replies:[]}); const r=chById('ch-root'); if(r) r.remove(); }
 function chToggle(v){ chS.open=(v===undefined)?!chS.open:v; chRenderAll(); if(chS.open){ setTimeout(()=>{ const t=chById('ch-txt'); if(t) t.focus(); },0); chMarkRead(); } }
 
 /* ---------------- Pantalla ---------------- */
@@ -131,7 +131,7 @@ function chRenderAll(){
   chById('ch-min').textContent=min?'← Chat':'📝 Minuta general';
   chById('ch-ft').hidden=min||chS.cur==='new';
   const nx=chById('ch-next'); nx.hidden=!(chS.cur==='arya'&&pend&&!chS.draft); nx.textContent='✨'; nx.title='Clasificar pendientes ('+pend+')'; nx.setAttribute('aria-label',nx.title);
-  chById('ch-txt').placeholder=chS.cur==='arya'?'Dicta o escribe lo que quieres anotar':'Escribe un mensaje o pega un link';
+  chById('ch-txt').placeholder=chS.cur==='arya'?'Dicta, escribe o usa /now':'Escribe un mensaje o pega un link';
   chRenderAtt(); chRenderLog(true); if(!chS.draft){ chS.pick=false; } chRenderPick(); chRenderG();
 }
 function chRenderAtt(){ const a=chById('ch-att'); if(a) a.innerHTML=chS.att.map((x,i)=>'<span class="ch-chip">'+chEsc(x.n)+' <button data-a="rmatt" data-id="'+i+'" aria-label="Quitar">✕</button></span>').join(''); }
@@ -163,7 +163,7 @@ function chConvLog(){
   return h;
 }
 function chAryaLog(){
-  const me=chMe(); let h=chBub('ch-sys','Hola, soy Arya. Dicta o escribe y yo lo anoto. Después, en la compu, decidimos qué es.','');
+  const me=chMe(); let h=chBub('ch-sys','Hola, soy Arya. Dicta o escribe y yo lo anoto; después decidimos qué es. También entiendo comandos: escribe <b>/now</b> para saber dónde vas en tu día.','');
   chS.items.filter(x=>x.origen==='arya'&&x.user_id===me).sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).forEach(x=>{
     const cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
     const lab={captura:'Por clasificar',nota:'📝 Nota',palomeo:'☐ Palomeo · '+chEsc((cc.name||'')+' › '+(cp.name||'')),actividad:'📌 Actividad creada',mensaje:'💬 Enviado'}[x.tipo]||'';
@@ -171,6 +171,7 @@ function chAryaLog(){
     h+=chBub('me',chLive(x.texto),'<span>'+chHora(x.ts)+'</span><span>'+lab+'</span>'+(x.editado?'<span>editado</span>':'')+(x.tipo==='actividad'?'':'<button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button>')+(x.tipo==='captura'?'<button data-a="clas" data-id="'+x.id+'">✨ Clasificar</button>':''));
     if(open) h+=chCard();
   });
+  chS.replies.forEach(r=>{ h+=chBub('me',chEsc(r.cmd),'<span>'+chHora(r.ts)+'</span>')+'<div class="ch-m ch-sys">'+r.html+'</div>'; });
   return h;
 }
 function chMinuta(){
@@ -221,6 +222,21 @@ function chRenderPick(){
   const top=keep?keep.scrollTop:0;
   o.innerHTML='<div class="ch-ph"><b>¿A quién se lo mandas?</b><button data-a="pdone">Listo</button></div><button class="ch-pall'+(all?' on':'')+'" data-a="pall">'+(all?'✓ ':'')+'Todos</button><div class="ch-pgrid">'+ppl.map(u=>'<button class="ch-pp'+(sel.includes(u.id)?' on':'')+'" data-a="ptog" data-id="'+u.id+'">'+avatar(u,true)+'<span>'+chEsc(u.name.split(' ')[0])+'</span>'+(sel.includes(u.id)?'<i>✓</i>':'')+'</button>').join('')+'</div><div class="ch-hint" style="text-align:center">'+(sel.length?sel.length+' elegida(s)':'Toca para elegir')+'</div>';
   o.hidden=false; const g=o.querySelector('.ch-pgrid'); if(g) g.scrollTop=top;
+}
+/* ---------------- Comandos de Arya: escribe / y el comando ---------------- */
+function chNowItems(){
+  const me=chMe(), td=todayISO(), out=[];
+  store.d.tasks.forEach(t=>{ const p=store.project(t.projectId); (t.subtasks||[]).forEach(s=>{
+    if(s.isSeries||s.date!==td||!s.time) return; if(!(s.personId===me||(s.team||[]).includes(me))) return;
+    const st=new Date(s.date+'T'+s.time+':00').getTime(); if(isNaN(st)) return;
+    out.push({start:st,end:st+(s.durMin||30)*60000,name:s.name+(p?' · '+p.name:'')}); }); });
+  return out;
+}
+function chCommand(txt){
+  const cmd=txt.trim().split(/\s+/)[0].toLowerCase(); const ts=new Date().toISOString(); let body='';
+  if(cmd==='/now'){ const r=chNow(chNowItems(),Date.now()); body=r.empty?'<b>/now</b><br>Hoy no tienes actividades con hora. Día libre para lo importante.':'<b>/now</b> · '+chHora(ts)+'<br>'+r.lines.map(x=>({prev:'⏮ ',cur:'▶️ ',next:'⏭ ',gap:'☕ ',later:'· '}[x.k]||'')+chEsc(x.text)).join('<br>'); }
+  else body='No conozco ese comando. Por ahora tengo: <b>/now</b>.';
+  chS.replies.push({id:'r'+Date.now(),ts,cmd:txt.trim(),html:body});
 }
 /* ---------------- Grupos: crear, miembros, quién lo leyó ---------------- */
 function chPerson(id,cls){ const u=store.person(id)||{}; return '<span class="'+(cls||'')+'">'+avatar(u,true)+'<span>'+chEsc((u.name||'—').split(' ')[0])+'</span></span>'; }
@@ -290,6 +306,7 @@ async function chDeleteDraft(){
 async function chSend(){
   const t=chById('ch-txt'), txt=t.value.trim(); if((!txt&&!chS.att.length)||chS.busy||chS.cur==='new') return;
   chS.busy=true; try{
+    if(chS.cur==='arya'&&txt.startsWith('/')){ chCommand(txt); t.value=''; chGrow(); chS.att=[]; chS.busy=false; chRenderAll(); return; }
     if(chS.cur==='arya'){ if(!txt) return; const row={id:uidf('ci_'),user_id:chMe(),creado_por:chMe(),tipo:'captura',origen:'arya',texto:txt,ts:new Date().toISOString(),hecho:false,editado:false}; if(!await chSaveItem(row)) return; }
     else{ const m=await chSendMsg(chS.cur,txt,chS.att.slice(),null); if(!m) return; }
     t.value=''; chGrow(); chS.att=[];
