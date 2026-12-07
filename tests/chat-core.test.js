@@ -1,0 +1,60 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const C = require('../js/gestion/chat-core.js');
+
+test('chLive escapa el HTML y activa ligas sin el punto final', () => {
+  const h = C.chLive('<b>x</b> https://a.com/x.\nlinea2');
+  assert.ok(!h.includes('<b>'));
+  assert.ok(h.includes('&lt;b&gt;'));
+  assert.ok(h.includes('<a href="https://a.com/x" target="_blank" rel="noopener">https://a.com/x</a>.'));
+  assert.ok(h.includes('<br>'));
+});
+test('chLive no deja pasar comillas dentro de la liga', () => {
+  const h = C.chLive('https://a.com/"onmouseover="x');
+  assert.ok(!/href="[^"]*"onmouseover/.test(h));
+});
+test('chGuess clasifica por palabras', () => {
+  assert.strictEqual(C.chGuess('Dile a Dani que revise esto'), 'msg');
+  assert.strictEqual(C.chGuess('Mandar la propuesta el viernes'), 'act');
+  assert.strictEqual(C.chGuess('Revisar con Eva sus pendientes de la web'), 'palo');
+  assert.strictEqual(C.chGuess('Se me ocurre cambiar el logo'), 'nota');
+});
+test('chValidate pide lo que falta', () => {
+  const ctx = { canAssign: false, hasTasks: true, me: 'u1' };
+  assert.match(C.chValidate({ k: 'palo', t: 'x', c: '', p: '' }, ctx), /cliente y proyecto/);
+  assert.match(C.chValidate({ k: 'act', t: 'x', c: 'c', p: 'p', a: '', d: '2026-12-07', r: 'u1' }, ctx), /tarea/);
+  assert.match(C.chValidate({ k: 'act', t: 'x', c: 'c', p: 'p', a: 't', d: '', r: 'u1' }, ctx), /fecha/);
+  assert.match(C.chValidate({ k: 'palo', t: 'x', c: 'c', p: 'p', r: 'u2' }, ctx), /otras personas/);
+  assert.strictEqual(C.chValidate({ k: 'palo', t: 'x', c: 'c', p: 'p', r: 'u1' }, ctx), '');
+  assert.strictEqual(C.chValidate({ k: 'palo', t: 'x', c: 'c', p: 'p', r: 'u2' }, { ...ctx, canAssign: true }), '');
+  assert.match(C.chValidate({ k: 'nota', t: '   ' }, ctx), /texto/);
+  assert.match(C.chValidate({ k: 'act', t: 'x', c: 'c', p: 'p', a: 't', d: '2026-12-07', r: 'u1' }, { ...ctx, hasTasks: false }), /no tiene tareas/);
+});
+test('chGroupPalos agrupa por cliente y proyecto', () => {
+  const g = C.chGroupPalos([
+    { id: 1, cliente: 'A', proyecto: 'P1' }, { id: 2, cliente: 'A', proyecto: 'P2' },
+    { id: 3, cliente: 'B', proyecto: 'P1' }, { id: 4, cliente: 'A', proyecto: 'P1' }]);
+  assert.strictEqual(g.length, 2);
+  assert.strictEqual(g[0].cliente, 'A');
+  assert.strictEqual(g[0].proyectos[0].items.length, 2);
+});
+test('chStatus muestra enviado o leído con hora', () => {
+  assert.strictEqual(C.chStatus({}), 'Enviado');
+  assert.match(C.chStatus({ leido_ts: '2026-12-07T16:32:00.000Z' }), /^Leído \d{2}:\d{2}$/);
+});
+test('chMarkEdited / chMarkDeleted', () => {
+  assert.deepStrictEqual(C.chMarkEdited({ texto: 'a', leido_ts: 'x' }, 'b'), { texto: 'b', leido_ts: 'x', editado: true });
+  const d = C.chMarkDeleted({ texto: 'a', adjuntos: [1] });
+  assert.strictEqual(d.eliminado, true);
+  assert.strictEqual(d.texto, '');
+  assert.deepStrictEqual(d.adjuntos, []);
+});
+test('chUnread cuenta solo lo recibido sin leer y sin eliminar', () => {
+  const m = [{ para: 'me', de: 'x' }, { para: 'me', de: 'x', leido_ts: 'z' }, { para: 'x', de: 'me' }, { para: 'me', de: 'x', eliminado: true }];
+  assert.strictEqual(C.chUnread(m, 'me'), 1);
+});
+test('chMerge no duplica por id y respeta lo más nuevo', () => {
+  const r = C.chMerge([{ id: 'a', texto: '1' }], [{ id: 'a', texto: '1', leido_ts: 'z' }, { id: 'b', texto: '2' }]);
+  assert.strictEqual(r.length, 2);
+  assert.strictEqual(r.find(x => x.id === 'a').leido_ts, 'z');
+});

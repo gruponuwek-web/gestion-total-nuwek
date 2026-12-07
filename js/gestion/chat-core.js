@@ -1,0 +1,67 @@
+// ============================================================
+//  Chat interno con Arya (F7) — lógica pura (sin pantalla ni base de datos).
+//  Se prueba con:  node --test tests/chat-core.test.js
+// ============================================================
+function chEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* Texto de usuario → HTML seguro: escapa todo, activa ligas (sin el signo final) y respeta los saltos de renglón. */
+function chLive(s){
+  const raw=String(s==null?'':s); const re=/https?:\/\/[^\s<>"']+/g; let out='', last=0, m;
+  while((m=re.exec(raw))){
+    let url=m[0], tail=''; const t=url.match(/[.,;:!?)\]]+$/); if(t){ tail=t[0]; url=url.slice(0,-tail.length); }
+    out+=chEsc(raw.slice(last,m.index))+'<a href="'+chEsc(url)+'" target="_blank" rel="noopener">'+chEsc(url)+'</a>'+chEsc(tail);
+    last=m.index+m[0].length;
+  }
+  return (out+chEsc(raw.slice(last))).replace(/\n/g,'<br>');
+}
+
+/* Primera propuesta de Arya (reglas simples, sin IA): 'msg' | 'act' | 'palo' | 'nota'. */
+function chGuess(t){
+  const s=' '+String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()+' ';
+  if(/\s(dile|digale|comenta|comentale|comentarle|avisa|avisale|avisarle|pregunta|preguntale|preguntarle|manda a|mandale a|mandale)\s/.test(s)) return 'msg';
+  if(/\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo|manana|hoy|entregar|agendar|enviar|mandar)\b|\d{1,2} de /.test(s)) return 'act';
+  if(/\b(pendiente|pendientes|recordar|revisar|falta|hacer|checar|confirmar)\b/.test(s)) return 'palo';
+  return 'nota';
+}
+
+/* ctx = { canAssign, hasTasks, me }. Devuelve el aviso de lo que falta, o '' si todo está bien. */
+function chValidate(d, ctx){
+  ctx=ctx||{};
+  if(!String(d.t||'').trim()) return 'Escribe el texto.';
+  if(d.k==='msg') return d.to?'':'Elige a quién se lo envías.';
+  if(d.k==='palo'||d.k==='act'){
+    if(!(d.c&&d.p)) return 'Falta elegir cliente y proyecto.';
+    if(d.k==='act'){
+      if(ctx.hasTasks===false) return 'Ese proyecto no tiene tareas; crea una primero.';
+      if(!d.a) return 'Falta elegir la tarea.';
+      if(!d.d) return 'Falta la fecha de la actividad.';
+    }
+    if(d.r&&d.r!==ctx.me&&!ctx.canAssign) return 'Solo Project Manager o Dirección pueden asignar a otras personas.';
+  }
+  return '';
+}
+
+/* Palomeos agrupados: cliente (título) → proyecto (subtítulo), en el orden en que aparecen. */
+function chGroupPalos(items){
+  const out=[];
+  (items||[]).forEach(x=>{
+    let c=out.find(y=>y.cliente===x.cliente); if(!c){ c={cliente:x.cliente,proyectos:[]}; out.push(c); }
+    let p=c.proyectos.find(y=>y.proyecto===x.proyecto); if(!p){ p={proyecto:x.proyecto,items:[]}; c.proyectos.push(p); }
+    p.items.push(x);
+  });
+  return out;
+}
+
+function chHora(iso){ const d=new Date(iso); if(isNaN(d)) return ''; const z=n=>String(n).padStart(2,'0'); return z(d.getHours())+':'+z(d.getMinutes()); }
+function chStatus(m){ return m&&m.leido_ts?('Leído '+chHora(m.leido_ts)):'Enviado'; }
+function chMarkEdited(m,t){ return Object.assign({},m,{texto:t,editado:true}); }
+function chMarkDeleted(m){ return Object.assign({},m,{eliminado:true,texto:'',adjuntos:[]}); }
+function chUnread(msgs,me){ return (msgs||[]).filter(m=>m.para===me&&!m.leido_ts&&!m.eliminado).length; }
+
+/* Une la lista que ya tengo con la que acaba de llegar: sin duplicados; lo nuevo gana. Ordenada por hora. */
+function chMerge(oldList,newList){
+  const map=new Map(); (oldList||[]).forEach(x=>map.set(x.id,x)); (newList||[]).forEach(x=>map.set(x.id,Object.assign({},map.get(x.id)||{},x)));
+  return [...map.values()].sort((a,b)=>String(a.ts||'').localeCompare(String(b.ts||'')));
+}
+
+if(typeof module!=='undefined') module.exports={chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
