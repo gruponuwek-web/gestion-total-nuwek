@@ -80,7 +80,7 @@ function chRenderDock(){
   const d=chById('ch-dock'); if(!d) return; const me=chMe(); const un=id=>chS.msgs.filter(m=>m.de===id&&m.para===me&&!m.leido_ts&&!m.eliminado).length;
   const b=(id,cls)=>'<button class="ch-bub '+cls+(chS.open&&chS.view==='chat'&&chS.cur===id?' on':'')+'" data-a="chat" data-id="'+id+'" title="'+chNom(id)+'" aria-label="'+chNom(id)+'"'+(chFoto(id)?' style="background:url(\''+chEsc(chFoto(id))+'\') center/cover"':'')+'>'+(chFoto(id)?'':chIni(id))+(un(id)?'<i>'+un(id)+'</i>':'')+'</button>';
   const tot=chUnread(chS.msgs,me);
-  d.innerHTML=(chS.open?b('arya','ch-arya')+chConvs().map(id=>b(id,'')).join('')+'<button class="ch-bub'+(chS.cur==='new'&&chS.open?' on':'')+'" data-a="new" title="Nueva conversación" aria-label="Nueva conversación">＋</button>':'')+'<button class="ch-bub ch-fab" data-a="toggle" aria-label="Abrir o cerrar el chat (F7)" title="Chat (F7)">F7'+(tot?'<i>'+tot+'</i>':'')+'</button>';
+  d.innerHTML='<button class="ch-bub ch-fab" data-a="toggle" aria-label="Abrir o cerrar el chat (F7)" title="Chat (F7)">F7'+(tot?'<i>'+tot+'</i>':'')+'</button>'+(chS.open?b('arya','ch-arya')+chConvs().map(id=>b(id,'')).join('')+'<button class="ch-bub'+(chS.cur==='new'&&chS.open?' on':'')+'" data-a="new" title="Nueva conversación" aria-label="Nueva conversación">＋</button>':'');
 }
 function chRenderAll(){
   const p=chById('ch-panel'); if(!p) return; p.hidden=!chS.open; chRenderDock(); if(!chS.open) return;
