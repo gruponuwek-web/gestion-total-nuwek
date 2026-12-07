@@ -4,10 +4,12 @@
 //  Por ahora solo la ven las personas de MV_USERS.
 // ============================================================
 const MV_USERS=['u_car'];
-const mv={on:false,out:false,screen:'home',notes:[],live:'',rec:null,want:false,ask:false,sent:false,vErr:'',timer:null,w:null,cmd:false,att:false,sig:'',draft:'',range:null};
+const mv={on:false,out:false,screen:'home',text:'',ask:false,sent:false,w:null,cmd:false,att:false,sig:'',draft:'',range:null};
 const mvEsc=s=>chEsc(s);
 const mvKey=()=>'nuwekMvNotas_'+currentUser;
-const mvSaveNotes=()=>{ try{ localStorage.setItem(mvKey(),JSON.stringify(mv.notes)); }catch(e){} };
+const mvSaveText=()=>{ try{ localStorage.setItem(mvKey(),JSON.stringify(mv.text)); }catch(e){} };
+const mvLoadText=()=>{ try{ const v=JSON.parse(localStorage.getItem(mvKey())||'""'); return Array.isArray(v)?v.join('\n'):String(v||''); }catch(e){ return ''; } };
+const mvNotes=()=>mv.text.split('\n').map(x=>x.trim()).filter(Boolean);   // cada renglón es una nota
 const mvPhone=()=>window.matchMedia('(pointer: coarse)').matches&&Math.min(window.innerWidth,screen.width,screen.height)<=600;   // solo teléfonos, no ventanas angostas de la compu
 const mvFace=()=>(store.person('arya')||{}).photo||'img/arya.jpg';
 const mvCaps=()=>chS.items.filter(x=>x.origen==='arya'&&x.user_id===currentUser).sort((a,b)=>String(a.ts).localeCompare(String(b.ts)));
@@ -17,21 +19,21 @@ function mvRoot(){ let r=document.getElementById('mv'); if(!r){ r=document.creat
 /* ---------------- Encender y apagar ---------------- */
 function mvCheck(){
   const should=!!session&&MV_USERS.includes(currentUser)&&mvPhone();
-  if(should&&!mv.on){ mv.on=true; mv.out=false; mv.screen='home'; try{ mv.notes=JSON.parse(localStorage.getItem(mvKey())||'[]'); }catch(e){ mv.notes=[]; } chEnsure(); mvRender(); }
-  else if(!should&&mv.on){ mv.on=false; mvStop(); const r=document.getElementById('mv'); if(r) r.remove(); document.body.classList.remove('mv-on'); const b=document.getElementById('mv-back'); if(b) b.remove(); return; }
+  if(should&&!mv.on){ mv.on=true; mv.out=false; mv.screen='home'; mv.text=mvLoadText(); chEnsure(); mvRender(); }
+  else if(!should&&mv.on){ mv.on=false; const r=document.getElementById('mv'); if(r) r.remove(); document.body.classList.remove('mv-on'); const b=document.getElementById('mv-back'); if(b) b.remove(); return; }
   if(!mv.on) return;
   if(!mv.out&&mv.screen==='chat'&&!mv.w){ const sig=chS.items.map(x=>x.id+x.tipo).join()+chS.replies.length+chS.err; if(sig!==mv.sig){ mv.sig=sig; mvLog(); } }
   else if(!mv.out&&mv.screen==='home'&&!mv.w){ const sig='h'+mvPend().length; if(sig!==mv.sig){ mv.sig=sig; mvRender(); } }
 }
 /* Salir un momento al portal completo; queda un botón para volver */
 function mvLeave(){
-  mv.out=true; mvStop(); mvRoot().hidden=true; document.body.classList.remove('mv-on');
+  mv.out=true; mvRoot().hidden=true; document.body.classList.remove('mv-on');
   let b=document.getElementById('mv-back'); if(!b){ b=document.createElement('button'); b.id='mv-back'; b.textContent='← Volver a módulos'; b.onclick=()=>{ b.remove(); mv.out=false; mv.screen='home'; mvRender(); }; document.body.appendChild(b); }
 }
 
 /* ---------------- Pantallas ---------------- */
 function mvRender(){
-  if(!mv.on||mv.out) return; const r=mvRoot(); r.hidden=false; document.body.classList.add('mv-on');
+  if(!mv.on||mv.out) return; const r=mvRoot(); r.hidden=false; document.body.classList.add('mv-on'); mvFit();
   if(mv.w){ r.innerHTML=mvWizard(); return; }
   const me=store.person(currentUser)||{}, first=(me.name||'').split(' ')[0];
   const bar='<div class="mv-bar"><span class="mv-logo">N</span><b>Gestión Nuwek</b><small>'+mvEsc(first)+'</small></div>';
@@ -47,7 +49,7 @@ function mvRender(){
   }else if(mv.screen==='list'){
     const n=mvPend().length, last=mvCaps().slice(-1)[0];
     r.innerHTML=bar+'<div class="mv-body">'+back('home','Módulos')+'<h2>Mensajes</h2><button class="mv-row" data-m="go" data-v="chat">'+face+'<span><b>Arya</b><small>'+mvEsc(last?last.texto.slice(0,40):'Tu asistente')+'</small></span>'+(n?'<i>'+n+'</i>':'')+'</button><p class="mv-mut">Los grupos y las personas llegan en la siguiente parte. Mientras, están en «Ver el portal completo».</p></div>';
-  }else if(mv.screen==='voice'){ r.innerHTML=bar+'<div class="mv-body mv-voice">'+back('home','Módulos')+face+'<h3>Arya</h3><p class="mv-mut" id="mv-hint"></p><div class="mv-paras" id="mv-paras"></div><div id="mv-ctl"></div></div>'; mvVoiceDraw(); }
+  }else if(mv.screen==='voice'){ r.innerHTML='<div class="mv-wh"><button data-m="go" data-v="home" aria-label="Regresar">‹</button>'+face+'<span><b>Arya</b><small>habla y yo anoto</small></span></div><div class="mv-voice" id="mv-voice"></div>'; mvVoiceDraw(); }
   else if(mv.screen==='chat'){
     r.innerHTML='<div class="mv-wh"><button data-m="go" data-v="list" aria-label="Regresar">‹</button>'+face+'<span><b>Arya</b><small>solo tú ves esto</small></span></div><div class="mv-log" id="mv-log"></div><div id="mv-cmds"></div><div class="mv-comp"><span class="mv-x"><span id="mv-magic"></span><button class="mv-clip" data-m="att" aria-label="Adjuntar">📎</button></span><textarea id="mv-txt" rows="3" placeholder="Escribe a Arya o usa /">'+mvEsc(mv.draft)+'</textarea><button class="mv-send" data-m="send" aria-label="Enviar">➤</button></div><div id="mv-sheet"></div>';
     mvLog(true); mvCmds();
@@ -96,45 +98,37 @@ async function mvAttach(file){
   catch(e){ shareToast('No se pudo subir el archivo.'); }
 }
 
-/* ---------------- Voz ---------------- */
-const mvSR=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
-function mvListen(){
-  mv.ask=false; mv.sent=false; mv.vErr='';
-  if(!mvSR()){ mv.vErr='nosoporta'; return mvVoiceDraw(); }
-  mv.want=true; mvStartRec(); mvVoiceDraw();
-}
-function mvStartRec(){
-  if(mv.rec) return;
-  const R=mvSR(); const rec=new R(); rec.lang='es-MX'; rec.continuous=true; rec.interimResults=true; mv.rec=rec;
-  rec.onresult=e=>{ if(mv.rec!==rec) return; let t=''; for(let i=0;i<e.results.length;i++) t+=e.results[i][0].transcript+' '; mv.live=t.replace(/\s+/g,' ').trim(); mvVoiceDraw();
-    clearTimeout(mv.timer); mv.timer=setTimeout(()=>{ try{ rec.stop(); }catch(er){} },1800); };   // una pausa = párrafo nuevo
-  rec.onerror=e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed'){ mv.want=false; mv.vErr='permiso'; } else if(e.error==='audio-capture'||e.error==='network'||e.error==='language-not-supported'){ mv.want=false; mv.vErr='fallo'; } };
-  rec.onend=()=>{ if(mv.rec!==rec) return; mv.rec=null; clearTimeout(mv.timer); const end=mvCommit(); if(end) return mvFinish();
-    if(mv.want){ setTimeout(()=>{ if(mv.want&&!mv.rec) mvStartRec(); },250); } mvVoiceDraw(); };
-  try{ rec.start(); }catch(e){ mv.rec=null; mv.want=false; mv.vErr='fallo'; }
-}
-/* Pasa lo que se está dictando a un párrafo. Devuelve true si dijiste «Arya, terminé» */
-function mvCommit(){
-  if(!mv.live) return false; const r=chVoiceEnd(mv.live); mv.live=''; if(r.text){ mv.notes.push(r.text.charAt(0).toUpperCase()+r.text.slice(1)); mvSaveNotes(); } return r.end;
-}
-function mvStop(){ mv.want=false; clearTimeout(mv.timer); const rec=mv.rec; mv.rec=null; if(rec){ try{ rec.abort(); }catch(e){} } if(mv.live) mvCommit(); }
-function mvFinish(){ mvStop(); mv.ask=mv.notes.length>0; mvVoiceDraw(); }
+/* ---------------- Voz ----------------
+   Se usa el micrófono del teclado del teléfono: el dictado desde la página no es estable en iPhone. */
 function mvVoiceDraw(){
-  const P=document.getElementById('mv-paras'), C=document.getElementById('mv-ctl'), H=document.getElementById('mv-hint'); if(!P||!C||!H) return;
-  P.innerHTML=mv.notes.map((n,i)=>'<p><span>'+mvEsc(n)+'</span><button data-m="delnote" data-v="'+i+'" aria-label="Quitar esta nota">✕</button></p>').join('')+(mv.live?'<p class="now"><span>'+mvEsc(mv.live)+'</span></p>':'')||'<p class="vac">'+(mv.sent?'':'Aquí aparece lo que dictas…')+'</p>';
-  P.scrollTop=P.scrollHeight;
-  const err={nosoporta:'Este navegador no deja dictar desde la página.',permiso:'No tengo permiso para usar el micrófono. Revísalo en Ajustes › Safari › Micrófono y Dictado.',fallo:'El dictado falló en este teléfono.'}[mv.vErr];
-  H.textContent=err?err:mv.ask?'Confirma para enviar.':mv.want?'Te escucho… al final di «Arya, terminé».':mv.sent?'Listo.':mv.notes.length?'En pausa.':'Toca el micrófono para hablar.';
-  const n=mv.notes.length;
-  if(mv.ask) C.innerHTML='<div class="mv-ask"><b>'+(n===1?'¿Confirmo el envío de esta nota?':'¿Confirmo el envío de estas '+n+' notas?')+'</b><div><button data-m="yes">Sí, enviar</button><button class="g" data-m="mic">No, sigo dictando</button></div></div>';
-  else if(mv.sent) C.innerHTML='<div class="mv-ask"><b>✓ Enviado a tu chat con Arya</b><div><button data-m="go" data-v="chat">Ver en Mensajes</button><button class="g" data-m="mic">Seguir dictando</button></div></div>';
-  else C.innerHTML=(mv.vErr?'<div class="mv-alt"><textarea id="mv-alt" rows="3" placeholder="Toca aquí y usa el micrófono del teclado"></textarea><button data-m="addalt">Agregar nota</button></div>':'')+'<div class="mv-ctl"><button class="mv-mic'+(mv.want?' rec':'')+'" data-m="mic" aria-label="Dictar o pausar">'+(mv.want?'❚❚':'🎤')+'</button><button class="mv-fin" data-m="fin"'+(n||mv.live?'':' disabled')+'>Terminé</button></div>';
+  const V=document.getElementById('mv-voice'); if(!V) return; const n=mvNotes();
+  if(mv.ask) V.innerHTML='<div class="mv-paras">'+n.map((x,i)=>'<p><span>'+mvEsc(x)+'</span><button data-m="delnote" data-v="'+i+'" aria-label="Quitar esta nota">✕</button></p>').join('')+'</div><div class="mv-ask"><b>'+(n.length===1?'¿Confirmo el envío de esta nota?':'¿Confirmo el envío de estas '+n.length+' notas?')+'</b><div><button data-m="yes">Sí, enviar</button><button class="g" data-m="more">No, sigo dictando</button></div></div>';
+  else if(mv.sent) V.innerHTML='<div class="mv-paras"></div><div class="mv-ask"><b>✓ Enviado a tu chat con Arya</b><div><button data-m="go" data-v="chat">Ver en Mensajes</button><button class="g" data-m="more">Seguir dictando</button></div></div>';
+  else V.innerHTML='<p class="mv-mut">Toca el <b>🎤 del teclado</b> y habla. Para separar notas toca «Otra nota».</p><textarea id="mv-dict" placeholder="Aquí aparece lo que dictas…">'+mvEsc(mv.text)+'</textarea><div class="mv-ctl"><button class="mv-other" data-m="other">＋ Otra nota</button><button class="mv-fin" data-m="fin"'+(n.length?'':' disabled')+'>Terminé</button></div>';
+}
+function mvDictate(){
+  mv.ask=false; mv.sent=false; mvVoiceDraw();
+  const t=document.getElementById('mv-dict'); if(t){ t.focus(); t.setSelectionRange(t.value.length,t.value.length); }
+}
+function mvFinish(){
+  const t=document.getElementById('mv-dict'); if(t){ mv.text=t.value; t.blur(); mvSaveText(); }
+  mv.ask=mvNotes().length>0; mvVoiceDraw();
+}
+function mvOther(){
+  const t=document.getElementById('mv-dict'); if(!t) return; t.blur();   // corta el dictado en curso antes de bajar de renglón
+  mv.text=t.value.trim()?t.value.replace(/\s+$/,'')+'\n':''; t.value=mv.text; mvSaveText(); t.focus(); t.setSelectionRange(t.value.length,t.value.length); t.scrollTop=t.scrollHeight;
 }
 async function mvSendNotes(){
-  if(mv.sending) return; mv.sending=true;
-  while(mv.notes.length){ if(!await mvCapture(mv.notes[0])) break; mv.notes.shift(); mvSaveNotes(); }
-  mv.sending=false; mv.ask=false; mv.sent=!mv.notes.length; mvVoiceDraw();
+  if(mv.sending) return; mv.sending=true; const left=mvNotes();
+  while(left.length){ if(!await mvCapture(left[0])) break; left.shift(); mv.text=left.join('\n'); mvSaveText(); }
+  mv.sending=false; mv.ask=false; mv.sent=!left.length; mvVoiceDraw();
 }
+/* El teclado del iPhone tapa la parte de abajo: la app se ajusta a lo que queda visible */
+function mvFit(){
+  const r=document.getElementById('mv'), v=window.visualViewport; if(!r||!v) return;
+  r.style.height=v.height+'px'; r.style.top=v.offsetTop+'px'; r.style.bottom='auto';
+}
+if(window.visualViewport){ window.visualViewport.addEventListener('resize',mvFit); window.visualViewport.addEventListener('scroll',mvFit); }
 
 /* ---------------- Paso a paso ---------------- */
 function mvClassify(id){
@@ -195,14 +189,14 @@ async function mvDone(){
 /* ---------------- Toques ---------------- */
 document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('#mv [data-m]'); if(!b||b.disabled) return; const a=b.dataset.m, v=b.dataset.v, w=mv.w;
-  if(a==='go'){ mvStop(); mv.screen=v; mv.ask=false; mv.sent=false; mvRender(); }
-  else if(a==='voice'){ mv.screen='voice'; mv.ask=false; mv.sent=false; mvRender(); mvListen(); }
+  if(a==='go'){ mv.screen=v; mv.ask=false; mv.sent=false; mvRender(); }
+  else if(a==='voice'){ mv.screen='voice'; mv.ask=false; mv.sent=false; mvRender(); mvDictate(); }
   else if(a==='leave') mvLeave();
-  else if(a==='mic'){ if(mv.want){ mvStop(); mvVoiceDraw(); } else mvListen(); }
+  else if(a==='more') mvDictate();
+  else if(a==='other') mvOther();
   else if(a==='fin') mvFinish();
   else if(a==='yes') mvSendNotes();
-  else if(a==='delnote'){ mv.notes.splice(+v,1); mvSaveNotes(); if(!mv.notes.length) mv.ask=false; mvVoiceDraw(); }
-  else if(a==='addalt'){ const t=document.getElementById('mv-alt'); const x=(t.value||'').trim(); if(x){ mv.notes.push(x); mvSaveNotes(); mvVoiceDraw(); } }
+  else if(a==='delnote'){ const n=mvNotes(); n.splice(+v,1); mv.text=n.join('\n'); mvSaveText(); if(!n.length) mv.ask=false; mvVoiceDraw(); }
   else if(a==='send') mvSend();
   else if(a==='cmd') mvCommand(v);
   else if(a==='att'){ document.getElementById('mv-sheet').innerHTML='<div class="mv-shade" data-m="attno"><div class="mv-sheet"><label>📷 Tomar foto<input type="file" accept="image/*" capture="environment"></label><label>🖼 Foto de la galería<input type="file" accept="image/*"></label><label>📄 Documento o PDF<input type="file"></label><button data-m="attno">Cancelar</button></div></div>'; }
@@ -230,9 +224,12 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const t=e.target; if(!t.closest||!t.closest('#mv')) return;
   if(t.id==='mv-txt'){ mv.draft=t.value; mvCmds(); }
+  else if(t.id==='mv-dict'){ const r=chVoiceEnd(t.value); mv.text=r.text; mvSaveText();
+    if(r.end){ t.value=r.text; mvFinish(); } else { const f=document.querySelector('#mv [data-m="fin"]'); if(f) f.disabled=!mvNotes().length; } }
   else if(t.dataset.w&&mv.w&&mv.w.d){ mv.w.d[t.dataset.w]=t.value; if(t.dataset.w==='d'){ const n=document.querySelector('#mv [data-m="next"]'); if(n) n.disabled=!t.value; } }
   else if(t.dataset.p&&mv.w){ mv.w[t.dataset.p]=t.value; mv.w.err=''; }
 });
 document.addEventListener('change',e=>{ const t=e.target; if(t.type==='file'&&t.closest&&t.closest('#mv')) mvAttach(t.files[0]); });
-document.addEventListener('visibilitychange',()=>{ if(document.hidden&&mv.want){ mvStop(); mvVoiceDraw(); } });
+/* Que tocar los botones no esconda el teclado antes de que el toque cuente */
+document.addEventListener('mousedown',e=>{ if(e.target.closest&&e.target.closest('#mv [data-m="fin"],#mv [data-m="send"],#mv [data-m="cmd"]')) e.preventDefault(); });
 setInterval(()=>{ try{ mvCheck(); }catch(e){ console.error('móvil',e); } },700);
