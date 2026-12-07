@@ -9,6 +9,7 @@ const chS={open:false,cur:'arya',view:'chat',msgs:[],items:[],draft:null,err:'',
 const chMe=()=>currentUser;
 const chNom=id=>id==='arya'?'Arya':(((store.person(id)||{}).name)||'—').split(' ')[0];
 const chFoto=id=>id==='arya'?((store.person('arya')||{}).photo||''):'';
+const chMids=x=>(x.ref&&x.ref.mids)||(x.mensaje_id?[x.mensaje_id]:[]);
 const chIni=id=>id==='arya'?'A':chNom(id).slice(0,2).toUpperCase();
 const chKinds={msg:'💬 Mensaje',nota:'📝 Nota',palo:'☐ Palomeo',act:'📌 Actividad'};
 const chCanAssign=()=>isDireccion()||['pm','gerente','gerencia'].includes(role);
@@ -80,7 +81,8 @@ function chRenderDock(){
   const d=chById('ch-dock'); if(!d) return; const me=chMe(); const un=id=>chS.msgs.filter(m=>m.de===id&&m.para===me&&!m.leido_ts&&!m.eliminado).length;
   const b=(id,cls)=>'<button class="ch-bub '+cls+(chS.open&&chS.view==='chat'&&chS.cur===id?' on':'')+'" data-a="chat" data-id="'+id+'" title="'+chNom(id)+'" aria-label="'+chNom(id)+'"'+(chFoto(id)?' style="background:url(\''+chEsc(chFoto(id))+'\') center/cover"':'')+'>'+(chFoto(id)?'':chIni(id))+(un(id)?'<i>'+un(id)+'</i>':'')+'</button>';
   const tot=chUnread(chS.msgs,me);
-  d.innerHTML='<button class="ch-bub ch-fab" data-a="toggle" aria-label="Abrir o cerrar el chat (F7)" title="Chat (F7)">F7'+(tot?'<i>'+tot+'</i>':'')+'</button>'+(chS.open?b('arya','ch-arya')+chConvs().map(id=>b(id,'')).join('')+'<button class="ch-bub'+(chS.cur==='new'&&chS.open?' on':'')+'" data-a="new" title="Nueva conversación" aria-label="Nueva conversación">＋</button>':'');
+  const fp=chFoto('arya');
+  d.innerHTML='<button class="ch-bub ch-fab'+(chS.open&&chS.cur==='arya'&&chS.view==='chat'?' on':'')+'" data-a="toggle" aria-label="Arya, abrir o cerrar el chat (F7)" title="Arya (F7)"'+(fp?' style="background:url(\''+chEsc(fp)+'\') center/cover"':'')+'>'+(fp?'':'F7')+'<em>F7</em>'+(tot?'<i>'+tot+'</i>':'')+'</button>'+(chS.open?chConvs().map(id=>b(id,'')).join('')+'<button class="ch-bub'+(chS.cur==='new'&&chS.open?' on':'')+'" data-a="new" title="Nueva conversación" aria-label="Nueva conversación">＋</button>':'');
 }
 function chRenderAll(){
   const p=chById('ch-panel'); if(!p) return; p.hidden=!chS.open; chRenderDock(); if(!chS.open) return;
@@ -139,8 +141,8 @@ function chMinuta(){
   h+=g.map(c=>'<div class="ch-m ch-wide"><p class="ch-cli">'+chEsc(c.cliente)+'</p>'+c.proyectos.map(p=>'<p class="ch-pro">'+chEsc(p.proyecto)+'</p>'+p.items.map(x=>'<div class="ch-row ch-between"><label class="ch-chk"><input type="checkbox" data-a="tick" data-id="'+x.id+'"'+(x.hecho?' checked':'')+'><span>'+chLive(x.texto)+' <small class="ch-hint">· '+chEsc(chNom(x.responsable||x.user_id))+'</small></span></label><button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button></div>').join('')).join('')+'</div>').join('');
   const notas=chS.items.filter(x=>(x.tipo==='nota'||x.tipo==='mensaje')&&x.user_id===me).sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
   h+='<div class="ch-sec">Notas</div>'+(notas.length?'':'<div class="ch-hint">Aún no hay notas.</div>');
-  h+=notas.map(x=>{ const m=chS.msgs.find(y=>y.id===x.mensaje_id);
-    return '<div class="ch-m ch-wide">'+(x.tipo==='mensaje'?'<span class="ch-tag">💬 Enviada a '+chEsc(chNom(m?m.para:''))+'</span><br>':'')+chLive(x.texto)+'<div class="ch-meta"><span>'+chHora(x.ts)+'</span>'+(x.editado?'<span>editado</span>':'')+'<button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button></div></div>'; }).join('');
+  h+=notas.map(x=>{ const para=chMids(x).map(id=>chS.msgs.find(y=>y.id===id)).filter(Boolean).map(m=>chNom(m.para)).join(', ');
+    return '<div class="ch-m ch-wide">'+(x.tipo==='mensaje'?'<span class="ch-tag">💬 Enviada a '+chEsc(para)+'</span><br>':'')+chLive(x.texto)+'<div class="ch-meta"><span>'+chHora(x.ts)+'</span>'+(x.editado?'<span>editado</span>':'')+'<button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button></div></div>'; }).join('');
   return h;
 }
 
@@ -151,7 +153,8 @@ function chCard(){
   const foot=(d.err?'<div class="ch-warn">'+chEsc(d.err)+'</div>':'')+'<div class="ch-row ch-end">'+(d.edit?'<button data-a="del" style="margin-right:auto">'+(chS.sure?'Sí, eliminar':'Eliminar')+'</button>':'')+'<button data-a="dno">'+(d.edit?'Cancelar':'Descartar')+'</button><button class="ch-go" data-a="dok">'+(d.edit?'Guardar cambios':'Aprobar')+'</button></div></div>';
   if(d.plain) return head+foot;
   let h=head+'<div class="ch-chips">'+Object.entries(chKinds).filter(([k])=>k!=='msg'||!d.msg).map(([k,v])=>'<button data-a="kind" data-id="'+k+'" class="'+(d.k===k?'on':'')+'">'+v+'</button>').join('')+'</div>';
-  if(d.k==='msg') h+=chSel('to','Para',chPeople().map(u=>[u.id,u.name]),d.to)+'<div class="ch-hint">Queda como nota en tu Minuta general y la persona la recibe como mensaje.</div>';
+  if(d.k==='msg'){ const ppl=chPeople(), sel=chRecipients(d), all=ppl.length&&ppl.every(u=>sel.includes(u.id));
+    h+='<div class="ch-to"><span>Para</span>'+(d.lockTos?'<b>'+chEsc(sel.map(chNom).join(', '))+'</b><div class="ch-hint">Los destinatarios no se cambian al corregir.</div>':'<label class="ch-chk"><input type="checkbox" data-all="1"'+(all?' checked':'')+'><b>Todos</b></label>'+ppl.map(u=>'<label class="ch-chk"><input type="checkbox" data-to="'+u.id+'"'+(sel.includes(u.id)?' checked':'')+'><span>'+chEsc(u.name)+'</span></label>').join(''))+'</div><div class="ch-hint">Queda como nota en tu Minuta general y cada persona la recibe como mensaje suyo, solo para ella.</div>'; }
   if(d.k==='nota') h+='<div class="ch-hint">Texto en tu <b>Minuta general</b>.</div>';
   if(d.k==='palo'||d.k==='act'){
     const ps=store.d.projects.filter(p=>p.clientId===d.c), ts=store.d.tasks.filter(t=>t.projectId===d.p), tk=store.task(d.a), subs=tk?(tk.subtasks||[]).filter(x=>!x.parentId):[];
@@ -162,7 +165,7 @@ function chCard(){
   }
   return h+foot;
 }
-function chDraft(base){ return Object.assign({k:'nota',to:'',c:'',p:'',a:'',s:'',d:'',r:chMe(),err:'',edit:false,plain:false,item:null,msg:null},base); }
+function chDraft(base){ return Object.assign({k:'nota',tos:[],lockTos:false,c:'',p:'',a:'',s:'',d:'',r:chMe(),err:'',edit:false,plain:false,item:null,msg:null},base); }
 function chCtx(d){ return {canAssign:chCanAssign(),me:chMe(),hasTasks:d.k==='act'?store.d.tasks.some(t=>t.projectId===d.p):true}; }
 
 /* ---------------- Aprobar, corregir, eliminar ---------------- */
@@ -174,14 +177,14 @@ async function chApprove(){
   try{
     const me=chMe(), old=d.item; const row=old?Object.assign({},old):{id:uidf('ci_'),user_id:me,creado_por:me,origen:d.msg?'mensaje':'arya',mensaje_id:d.msg?d.msg.id:null,ts:new Date().toISOString(),hecho:false,tipo:'captura'};
     if(old&&old.tipo==='actividad'){ d.err='Esa actividad ya vive en su tarea; edítala allá.'; return chRenderLog(); }
-    // mensaje anterior (si lo clasificado era un mensaje enviado)
-    const oldMsg=old&&old.tipo==='mensaje'?chS.msgs.find(m=>m.id===old.mensaje_id):null;
+    // mensajes anteriores (si lo clasificado era un mensaje enviado)
+    const olds=old&&old.tipo==='mensaje'?chMids(old).map(id=>chS.msgs.find(m=>m.id===id)).filter(Boolean):[];
     if(d.k==='msg'){
-      if(oldMsg&&oldMsg.para===d.to){ if(oldMsg.texto!==d.t&&!await chPatchMsg(oldMsg.id,{texto:d.t,editado:true})) return; row.mensaje_id=oldMsg.id; }
-      else{ const m=await chSendMsg(d.to,d.t,[],'arya'); if(!m) return; if(oldMsg) await chPatchMsg(oldMsg.id,chMarkDeleted(oldMsg)&&{eliminado:true,texto:'',adjuntos:[]}); row.mensaje_id=m.id; }
+      if(olds.length){ for(const om of olds){ if(om.texto!==d.t&&!await chPatchMsg(om.id,{texto:d.t,editado:true})) return; } row.mensaje_id=olds[0].id; row.ref={mids:olds.map(m=>m.id)}; }
+      else{ const mids=[]; for(const to of chRecipients(d)){ const m=await chSendMsg(to,d.t,[],'arya'); if(!m){ d.err='No se pudo enviar a '+chNom(to)+(mids.length?'. Ya se envió a '+mids.length+' persona(s); quita esas y reintenta.':'.'); d.tos=chRecipients(d).filter(x=>!chS.msgs.some(y=>mids.includes(y.id)&&y.para===x)); return chRenderLog(); } mids.push(m.id); } row.mensaje_id=mids[0]; row.ref={mids}; }
       row.tipo='mensaje'; row.cliente_id=null; row.proyecto_id=null; row.responsable=null;
     }else{
-      if(oldMsg&&!await chPatchMsg(oldMsg.id,{eliminado:true,texto:'',adjuntos:[]})) return;
+      for(const om of olds){ if(!await chPatchMsg(om.id,{eliminado:true,texto:'',adjuntos:[]})) return; } if(olds.length) row.ref=null;
       if(d.k==='nota'){ row.tipo='nota'; row.cliente_id=null; row.proyecto_id=null; row.responsable=null; }
       else if(d.k==='palo'){ row.tipo='palomeo'; row.cliente_id=d.c; row.proyecto_id=d.p; row.responsable=d.r||me; }
       else{
@@ -199,7 +202,7 @@ async function chApprove(){
 async function chDeleteDraft(){
   const d=chS.draft; if(!d||!d.item) return; if(!chS.sure){ chS.sure=true; return chRenderLog(); }
   chS.busy=true; try{
-    const old=d.item; if(old.tipo==='mensaje'){ const m=chS.msgs.find(x=>x.id===old.mensaje_id); if(m&&!await chPatchMsg(m.id,{eliminado:true,texto:'',adjuntos:[]})) return; }
+    const old=d.item; if(old.tipo==='mensaje'){ for(const id of chMids(old)){ const m=chS.msgs.find(x=>x.id===id); if(m&&!await chPatchMsg(m.id,{eliminado:true,texto:'',adjuntos:[]})) return; } }
     if(!await chDelItem(old.id)) return; chS.draft=null; chS.sure=false;
   } finally { chS.busy=false; }
   chRenderAll();
@@ -223,7 +226,7 @@ async function chAttach(file){
 /* ---------------- Eventos ---------------- */
 document.addEventListener('click',async e=>{
   const b=e.target.closest&&e.target.closest('#ch-root [data-a]'); if(!b) return; const a=b.dataset.a, id=b.dataset.id;
-  if(a==='toggle') chToggle();
+  if(a==='toggle'){ if(chS.open&&(chS.cur!=='arya'||chS.view!=='chat')){ chS.cur='arya'; chS.view='chat'; chS.draft=null; chRenderAll(); } else chToggle(); }
   else if(a==='close') chToggle(false);
   else if(a==='chat'){ chS.cur=id; chS.view='chat'; chS.draft=null; chS.sure=false; chRenderAll(); chMarkRead(); }
   else if(a==='new'){ chS.cur='new'; chS.view='chat'; chS.draft=null; chRenderAll(); }
@@ -236,7 +239,7 @@ document.addEventListener('click',async e=>{
   else if(a==='clas'){ const x=chS.items.find(i=>i.id===id); if(x){ chS.draft=chDraft({item:x,t:x.texto,k:chGuess(x.texto)}); chRenderLog(); } }
   else if(a==='emsg'){ const m=chS.msgs.find(x=>x.id===id); if(m){ chS.draft=chDraft({plain:true,msg:m,t:m.texto,edit:true,item:null,k:'nota'}); chS.draft.plainMsg=true; chRenderLog(); } }
   else if(a==='eitem'){ const x=chS.items.find(i=>i.id===id); if(!x) return; const m=x.tipo==='mensaje'?chS.msgs.find(y=>y.id===x.mensaje_id):null;
-    chS.draft=x.tipo==='captura'?chDraft({plain:true,item:x,t:x.texto,edit:true}):chDraft({item:x,t:x.texto,edit:true,k:x.tipo==='palomeo'?'palo':x.tipo==='mensaje'?'msg':'nota',c:x.cliente_id||'',p:x.proyecto_id||'',r:x.responsable||chMe(),to:m?m.para:'',msg:x.origen==='mensaje'?chS.msgs.find(y=>y.id===x.mensaje_id)||{id:x.mensaje_id}:null});
+    chS.draft=x.tipo==='captura'?chDraft({plain:true,item:x,t:x.texto,edit:true}):chDraft({item:x,t:x.texto,edit:true,k:x.tipo==='palomeo'?'palo':x.tipo==='mensaje'?'msg':'nota',c:x.cliente_id||'',p:x.proyecto_id||'',r:x.responsable||chMe(),tos:x.tipo==='mensaje'?chMids(x).map(id=>(chS.msgs.find(y=>y.id===id)||{}).para).filter(Boolean):[],lockTos:x.tipo==='mensaje',msg:x.origen==='mensaje'?chS.msgs.find(y=>y.id===x.mensaje_id)||{id:x.mensaje_id}:null});
     chS.sure=false; chRenderLog(); }
   else if(a==='conv'){ const m=chS.msgs.find(x=>x.id===id); if(!m) return; const it=chS.items.find(x=>x.mensaje_id===id&&x.origen==='mensaje');
     chS.draft=it?chDraft({item:it,msg:m,t:it.texto,edit:true,k:it.tipo==='palomeo'?'palo':'nota',c:it.cliente_id||'',p:it.proyecto_id||'',r:it.responsable||chMe()}):chDraft({msg:m,t:m.texto,k:chGuess(m.texto)==='msg'?'nota':chGuess(m.texto)}); chRenderLog(); }
@@ -247,6 +250,9 @@ document.addEventListener('click',async e=>{
   else if(a==='tick'){ const x=chS.items.find(i=>i.id===id); if(x){ const v=b.checked; if(!await chSaveItem(Object.assign({},x,{hecho:v}))){ b.checked=!v; } } }
 });
 document.addEventListener('change',e=>{
+  const t=e.target; if(chS.draft&&t.closest&&t.closest('#ch-root')&&(t.dataset.all||t.dataset.to)){ const d=chS.draft;
+    if(t.dataset.all) d.tos=t.checked?chPeople().map(u=>u.id):[]; else { const l=new Set(chRecipients(d)); t.checked?l.add(t.dataset.to):l.delete(t.dataset.to); d.tos=[...l]; }
+    d.err=''; chRenderLog(); return; }
   if(e.target.id==='ch-file'){ chAttach(e.target.files[0]); e.target.value=''; return; }
   const k=e.target.dataset&&e.target.dataset.f; if(!k||!chS.draft||!e.target.closest('#ch-root')||k==='t') return;
   const d=chS.draft; d[k]=e.target.value; d.err='';

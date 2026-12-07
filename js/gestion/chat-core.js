@@ -24,11 +24,14 @@ function chGuess(t){
   return 'nota';
 }
 
+/* Destinatarios de un mensaje: lista (d.tos) o uno solo (d.to), sin repetidos. */
+function chRecipients(d){ const l=Array.isArray(d.tos)?d.tos:(d.to?[d.to]:[]); return [...new Set(l.filter(Boolean))]; }
+
 /* ctx = { canAssign, hasTasks, me }. Devuelve el aviso de lo que falta, o '' si todo está bien. */
 function chValidate(d, ctx){
   ctx=ctx||{};
   if(!String(d.t||'').trim()) return 'Escribe el texto.';
-  if(d.k==='msg') return d.to?'':'Elige a quién se lo envías.';
+  if(d.k==='msg') return chRecipients(d).length?'':'Elige a quién se lo envías.';
   if(d.k==='palo'||d.k==='act'){
     if(!(d.c&&d.p)) return 'Falta elegir cliente y proyecto.';
     if(d.k==='act'){
@@ -64,4 +67,4 @@ function chMerge(oldList,newList){
   return [...map.values()].sort((a,b)=>String(a.ts||'').localeCompare(String(b.ts||'')));
 }
 
-if(typeof module!=='undefined') module.exports={chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+if(typeof module!=='undefined') module.exports={chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};

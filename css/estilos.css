@@ -1684,3 +1684,8 @@
   .next-btn{width:38px;height:38px}
   .sess-out{min-height:36px}
 }
+
+.ch-bub.ch-fab em{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);background:var(--green-deep);color:#fff;border:2px solid #fff;border-radius:9px;padding:0 6px;font:700 .62rem/14px 'Inter',sans-serif;font-style:normal}
+.ch-bub.ch-fab{background-color:var(--green-deep)}
+.ch-to{display:flex;flex-direction:column;gap:4px;max-height:150px;overflow-y:auto;border:1px solid #e5e5e0;border-radius:8px;padding:6px}
+.ch-to>span{font-size:.74rem;color:#555}

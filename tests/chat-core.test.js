@@ -58,3 +58,9 @@ test('chMerge no duplica por id y respeta lo más nuevo', () => {
   assert.strictEqual(r.length, 2);
   assert.strictEqual(r.find(x => x.id === 'a').leido_ts, 'z');
 });
+test('chRecipients y mensaje a varias personas', () => {
+  assert.deepStrictEqual(C.chRecipients({ tos: ['a', 'b', 'a'] }), ['a', 'b']);
+  assert.deepStrictEqual(C.chRecipients({ to: 'x' }), ['x']);
+  assert.match(C.chValidate({ k: 'msg', t: 'hola', tos: [] }, {}), /a quién/);
+  assert.strictEqual(C.chValidate({ k: 'msg', t: 'hola', tos: ['a', 'b'] }, {}), '');
+});
