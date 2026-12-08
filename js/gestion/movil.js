@@ -4,7 +4,7 @@
 //  Por ahora solo la ven las personas de MV_USERS.
 // ============================================================
 const MV_USERS=['u_car'];
-const mv={on:false,out:false,screen:'home',text:'',ask:false,sent:false,w:null,cmd:false,att:false,sig:'',draft:'',range:null,cur:'',drafts:{},files:{},reading:false,sending:false,at:''};
+const mv={on:false,out:false,screen:'home',text:'',ask:false,sent:false,resume:false,wipe:false,w:null,cmd:false,att:false,sig:'',draft:'',range:null,cur:'',drafts:{},files:{},reading:false,sending:false,at:''};
 const mvEsc=s=>chEsc(s);
 const mvKey=()=>'nuwekMvNotas_'+currentUser;
 const mvSaveText=()=>{ try{ localStorage.setItem(mvKey(),JSON.stringify(mv.text)); }catch(e){} };
@@ -110,12 +110,20 @@ async function mvAttach(file){
    Se usa el micrófono del teclado del teléfono: el dictado desde la página no es estable en iPhone. */
 function mvVoiceDraw(){
   const V=document.getElementById('mv-voice'); if(!V) return; const n=mvNotes();
-  if(mv.ask) V.innerHTML='<div class="mv-paras">'+n.map((x,i)=>'<p><span>'+mvEsc(x)+'</span><button data-m="delnote" data-v="'+i+'" aria-label="Quitar esta nota">✕</button></p>').join('')+'</div><div class="mv-ask"><b>'+(n.length===1?'¿Confirmo el envío de esta nota?':'¿Confirmo el envío de estas '+n.length+' notas?')+'</b><div><button data-m="yes">Sí, enviar</button><button class="g" data-m="more">No, sigo dictando</button></div></div>';
+  if(mv.resume) V.innerHTML='<div class="mv-paras">'+n.map(x=>'<p><span>'+mvEsc(x)+'</span></p>').join('')+'</div><div class="mv-ask"><b>Tienes '+(n.length===1?'una nota':n.length+' notas')+' sin enviar</b><div><button data-m="more">Continuar</button><button class="g" data-m="fresh">Empezar de cero</button></div></div>';
+  else if(mv.ask) V.innerHTML='<div class="mv-paras">'+n.map((x,i)=>'<p><span>'+mvEsc(x)+'</span><button data-m="delnote" data-v="'+i+'" aria-label="Quitar esta nota">✕</button></p>').join('')+'</div><div class="mv-ask"><b>'+(n.length===1?'¿Confirmo el envío de esta nota?':'¿Confirmo el envío de estas '+n.length+' notas?')+'</b><div><button data-m="yes">Sí, enviar</button><button class="g" data-m="more">No, sigo dictando</button></div></div>';
   else if(mv.sent) V.innerHTML='<div class="mv-paras"></div><div class="mv-ask"><b>✓ Enviado a tu chat con Arya</b><div><button data-m="go" data-v="chat">Ver en Mensajes</button><button class="g" data-m="more">Seguir dictando</button></div></div>';
-  else V.innerHTML='<p class="mv-mut">Toca el <b>🎤 del teclado</b> y habla. Para separar notas toca «Otra nota».</p><textarea id="mv-dict" placeholder="Aquí aparece lo que dictas…">'+mvEsc(mv.text)+'</textarea><div class="mv-ctl"><button class="mv-other" data-m="other">＋ Otra nota</button><button class="mv-fin" data-m="fin"'+(n.length?'':' disabled')+'>Terminé</button></div>';
+  else V.innerHTML='<p class="mv-mut">Toca el <b>🎤 del teclado</b> y habla. Para separar notas toca «Otra nota».</p><textarea id="mv-dict" placeholder="Aquí aparece lo que dictas…">'+mvEsc(mv.text)+'</textarea><div class="mv-ctl"><button class="mv-other" data-m="other">＋ Otra nota</button><button class="mv-fin" data-m="fin"'+(n.length?'':' disabled')+'>Terminé</button></div><button class="mv-wipe" data-m="wipe">'+(mv.wipe?'¿Borrar todo? Toca otra vez':'🗑 Borrar y empezar de cero')+'</button>';
+}
+/* Borrar lo dictado: desde la pregunta es directo; mientras se dicta pide un segundo toque */
+function mvFresh(){ mv.text=''; mv.wipe=false; mvSaveText(); mvDictate(); }
+function mvWipe(){
+  const b=document.querySelector('#mv [data-m="wipe"]');
+  if(!mv.text.trim()||mv.wipe) return mvFresh();
+  mv.wipe=true; if(b) b.textContent='¿Borrar todo? Toca otra vez';
 }
 function mvDictate(){
-  mv.ask=false; mv.sent=false; mvVoiceDraw();
+  mv.ask=false; mv.sent=false; mv.resume=false; mv.wipe=false; mvVoiceDraw();
   const t=document.getElementById('mv-dict'); if(t){ t.focus(); t.setSelectionRange(t.value.length,t.value.length); }
 }
 function mvFinish(){
@@ -128,8 +136,9 @@ function mvOther(){
 }
 async function mvSendNotes(){
   if(mv.sending) return; mv.sending=true; const left=mvNotes();
-  while(left.length){ if(!await mvCapture(left[0])) break; left.shift(); mv.text=left.join('\n'); mvSaveText(); }
-  mv.sending=false; mv.ask=false; mv.sent=!left.length; mvVoiceDraw();
+  try{ while(left.length){ if(!await mvCapture(left[0])) break; left.shift(); mv.text=left.join('\n'); mvSaveText(); } }
+  catch(e){ shareToast('No se pudo enviar. Tus notas se conservan.'); }
+  finally{ mv.sending=false; } mv.ask=false; mv.sent=!left.length; mvVoiceDraw();
 }
 /* El teclado del iPhone tapa la parte de abajo: la app se ajusta a lo que queda visible */
 function mvFit(){
@@ -198,7 +207,9 @@ async function mvDone(){
 document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('#mv [data-m]'); if(!b||b.disabled) return; const a=b.dataset.m, v=b.dataset.v, w=mv.w;
   if(a==='go'){ mv.screen=v; mv.ask=false; mv.sent=false; mvRender(); }
-  else if(a==='voice'){ mv.screen='voice'; mv.ask=false; mv.sent=false; mvRender(); mvDictate(); }
+  else if(a==='voice'){ mv.screen='voice'; mv.ask=false; mv.sent=false; mv.wipe=false; mv.resume=!!mvNotes().length; mvRender(); if(!mv.resume) mvDictate(); }
+  else if(a==='fresh') mvFresh();
+  else if(a==='wipe') mvWipe();
   else if(a==='leave') mvLeave();
   else if(a==='more') mvDictate();
   else if(a==='other') mvOther();
@@ -235,13 +246,13 @@ document.addEventListener('input',e=>{
   if(t.id==='mv-txt'){ mv.draft=t.value; mvCmds(); }
   else if(t.id==='mv-msg') mv.drafts[mv.cur]=t.value;
   else if(t.id==='mv-gname'&&chS.gf) chS.gf.nombre=t.value;
-  else if(t.id==='mv-dict'){ const r=chVoiceEnd(t.value); mv.text=r.text; mvSaveText();
+  else if(t.id==='mv-dict'){ if(mv.wipe){ mv.wipe=false; const w=document.querySelector('#mv [data-m="wipe"]'); if(w) w.textContent='🗑 Borrar y empezar de cero'; } const r=chVoiceEnd(t.value); mv.text=r.text; mvSaveText();
     if(r.end){ t.value=r.text; mvFinish(); } else { const f=document.querySelector('#mv [data-m="fin"]'); if(f) f.disabled=!mvNotes().length; } }
   else if(t.dataset.w&&mv.w&&mv.w.d){ mv.w.d[t.dataset.w]=t.value; if(t.dataset.w==='d'){ const n=document.querySelector('#mv [data-m="next"]'); if(n) n.disabled=!t.value; } }
   else if(t.dataset.p&&mv.w){ mv.w[t.dataset.p]=t.value; mv.w.err=''; }
 });
 document.addEventListener('change',e=>{ const t=e.target; if(t.type!=='file'||!t.closest||!t.closest('#mv')) return; const f=t.files[0]; if(t.dataset.g) mvGroupPhoto(f); else if(mv.screen==='conv') mvMsgFile(f); else mvAttach(f); });
 /* Que tocar los botones no esconda el teclado antes de que el toque cuente */
-document.addEventListener('mousedown',e=>{ if(e.target.closest&&e.target.closest('#mv [data-m="fin"],#mv [data-m="send"],#mv [data-m="msend"],#mv [data-m="cmd"]')) e.preventDefault(); });
+document.addEventListener('mousedown',e=>{ if(e.target.closest&&e.target.closest('#mv [data-m="fin"],#mv [data-m="send"],#mv [data-m="msend"],#mv [data-m="cmd"],#mv [data-m="wipe"],#mv [data-m="other"]')) e.preventDefault(); });
 const mvTick=()=>{ try{ mvCheck(); }catch(e){ console.error('móvil',e); } };
 mvTick(); setInterval(mvTick,700);   // la primera vez de inmediato, para que el portal no alcance a verse
