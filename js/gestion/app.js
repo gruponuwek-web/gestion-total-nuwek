@@ -594,6 +594,7 @@ function renderBase(){
     return;
   }
   if(publicSes){ app.innerHTML=viewPublicSession(); document.getElementById('modal-root').innerHTML=sesPubModal()+(mnSum?mnSumModal():'')+(mnAuth?mnAuthModal():''); return; }
+  if(typeof mvCovers==='function'&&mvCovers()){ app.innerHTML=''; document.getElementById('modal-root').innerHTML=''; return; }   // versión de celular: el portal no se dibuja detrás
   let body='';
   if(isColab()){
     if(view==='proyecto') body=viewProyecto();

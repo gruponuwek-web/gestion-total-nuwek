@@ -17,10 +17,12 @@ const mvPend=()=>mvCaps().filter(x=>x.tipo==='captura');
 function mvRoot(){ let r=document.getElementById('mv'); if(!r){ r=document.createElement('div'); r.id='mv'; document.body.appendChild(r); } return r; }
 
 /* ---------------- Encender y apagar ---------------- */
+/* Mientras la versión de celular está a la vista, render() de app.js no dibuja el portal */
+const mvCovers=()=>!!session&&!mv.out&&MV_USERS.includes(currentUser)&&mvPhone();
 function mvCheck(){
   const should=!!session&&MV_USERS.includes(currentUser)&&mvPhone();
-  if(should&&!mv.on){ mv.on=true; mv.out=false; mv.screen='home'; mv.text=mvLoadText(); const av=document.getElementById('notion-aviso'); if(av) av.remove(); chEnsure(); mvRender(); }
-  else if(!should&&mv.on){ mv.on=false; const r=document.getElementById('mv'); if(r) r.remove(); document.body.classList.remove('mv-on'); const b=document.getElementById('mv-back'); if(b) b.remove(); return; }
+  if(should&&!mv.on){ mv.on=true; mv.out=false; mv.screen='home'; mv.text=mvLoadText(); const av=document.getElementById('notion-aviso'); if(av) av.remove(); chEnsure(); mvRender(); render(); }
+  else if(!should&&mv.on){ mv.on=false; const r=document.getElementById('mv'); if(r) r.remove(); document.body.classList.remove('mv-on'); const b=document.getElementById('mv-back'); if(b) b.remove(); if(session) render(); return; }
   if(!mv.on) return;
   if(!mv.out&&mv.screen==='chat'&&!mv.w){ const sig=chS.items.map(x=>x.id+x.tipo).join()+chS.replies.length+chS.err; if(sig!==mv.sig){ mv.sig=sig; mvLog(); } }
   else if(!mv.out&&(mv.screen==='home'||mv.screen==='list')&&!mv.w){ const sig=mvListSig(), s=document.getElementById('mv-sheet'); if(sig!==mv.sig&&!(s&&s.innerHTML)){ mv.sig=sig; mvRender(); } }
@@ -28,8 +30,8 @@ function mvCheck(){
 }
 /* Salir un momento al portal completo; queda un botón para volver */
 function mvLeave(){
-  mv.out=true; mvRoot().hidden=true; document.body.classList.remove('mv-on');
-  let b=document.getElementById('mv-back'); if(!b){ b=document.createElement('button'); b.id='mv-back'; b.textContent='← Volver a módulos'; b.onclick=()=>{ b.remove(); mv.out=false; mv.screen='home'; mvRender(); }; document.body.appendChild(b); }
+  mv.out=true; mvRoot().hidden=true; document.body.classList.remove('mv-on'); render();
+  let b=document.getElementById('mv-back'); if(!b){ b=document.createElement('button'); b.id='mv-back'; b.textContent='← Volver a módulos'; b.onclick=()=>{ b.remove(); mv.out=false; mv.screen='home'; mvRender(); render(); }; document.body.appendChild(b); }
 }
 
 /* ---------------- Pantallas ---------------- */
@@ -241,4 +243,5 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{ const t=e.target; if(t.type!=='file'||!t.closest||!t.closest('#mv')) return; const f=t.files[0]; if(t.dataset.g) mvGroupPhoto(f); else if(mv.screen==='conv') mvMsgFile(f); else mvAttach(f); });
 /* Que tocar los botones no esconda el teclado antes de que el toque cuente */
 document.addEventListener('mousedown',e=>{ if(e.target.closest&&e.target.closest('#mv [data-m="fin"],#mv [data-m="send"],#mv [data-m="msend"],#mv [data-m="cmd"]')) e.preventDefault(); });
-setInterval(()=>{ try{ mvCheck(); }catch(e){ console.error('móvil',e); } },700);
+const mvTick=()=>{ try{ mvCheck(); }catch(e){ console.error('móvil',e); } };
+mvTick(); setInterval(mvTick,700);   // la primera vez de inmediato, para que el portal no alcance a verse
