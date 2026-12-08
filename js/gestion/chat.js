@@ -139,7 +139,7 @@ function chEnsure(){
   if(chS.started) return;
   chS.started=true; chS.me=chMe();
   let r=chById('ch-root'); if(!r){ r=document.createElement('div'); r.id='ch-root'; document.body.appendChild(r); }
-  r.innerHTML='<section class="ch-panel" id="ch-panel" hidden aria-label="Chat"><div class="ch-hd"><div><b id="ch-who"></b><small id="ch-sub"></small></div><button data-a="backup" id="ch-bk" hidden aria-label="Respaldar esta conversación" title="Respaldar">⬇</button><button data-a="gmem" id="ch-gm" hidden aria-label="Miembros del grupo">👥</button><button data-a="min" id="ch-min"></button><button data-a="close" aria-label="Cerrar">✕</button></div><div class="ch-log" id="ch-log"></div><div class="ch-pick" id="ch-pick" hidden></div><div class="ch-pick" id="ch-gov" hidden></div><div class="ch-ft" id="ch-ft"><div class="ch-attl" id="ch-att"></div><div class="ch-row ch-compose"><button data-a="clip" aria-label="Adjuntar archivo">📎</button><input type="file" id="ch-file" hidden><input type="file" id="ch-gfile" accept="image/*" hidden><textarea id="ch-txt" rows="1" aria-label="Mensaje" placeholder="Escribe un mensaje o pega un link"></textarea></div><div class="ch-row ch-end"><button class="ch-mini" id="ch-next" data-a="next" hidden></button><button data-a="cancel">Cancelar</button><button class="ch-go" data-a="send">Enviar</button></div></div></section><nav class="ch-dock" id="ch-dock" aria-label="Conversaciones"></nav>';
+  r.innerHTML='<section class="ch-panel" id="ch-panel" hidden aria-label="Chat"><div class="ch-hd"><div><b id="ch-who"></b><small id="ch-sub"></small></div><button data-a="backup" id="ch-bk" hidden aria-label="Respaldar esta conversación" title="Respaldar">⬇</button><button data-a="gmem" id="ch-gm" hidden aria-label="Miembros del grupo">👥</button><button data-a="min" id="ch-min"></button><button data-a="close" aria-label="Cerrar">✕</button></div><div class="ch-log" id="ch-log"></div><div class="ch-pick" id="ch-pick" hidden></div><div class="ch-pick" id="ch-gov" hidden></div><div class="ch-ft" id="ch-ft"><div class="ch-cmds" id="ch-cmds" role="listbox" aria-label="Comandos de Arya" hidden></div><div class="ch-attl" id="ch-att"></div><div class="ch-row ch-compose"><button data-a="clip" aria-label="Adjuntar archivo">📎</button><input type="file" id="ch-file" hidden><input type="file" id="ch-gfile" accept="image/*" hidden><textarea id="ch-txt" rows="1" aria-label="Mensaje" placeholder="Escribe un mensaje o pega un link"></textarea></div><div class="ch-row ch-end"><button class="ch-mini" id="ch-next" data-a="next" hidden></button><button data-a="cancel">Cancelar</button><button class="ch-go" data-a="send">Enviar</button></div></div></section><nav class="ch-dock" id="ch-dock" aria-label="Conversaciones"></nav>';
   chRenderAll();
   chLoad().then(()=>{ chRenderAll(); });
   chS.timer=setInterval(async()=>{ if(!session||document.hidden||chS.busy) return; await chLoad(); const sig=chS.msgs.length+'|'+chS.msgs.map(m=>(m.leido_ts?1:0)+Object.keys(m.leidos||{}).length+(m.eliminado?1:0)+(m.editado?1:0)).join('')+'|'+chS.groups.map(g=>g.miembros.length+(g.cierra_ts?'c':'')).join(',')+'|'+chS.items.length+'|'+chS.items.filter(x=>x.hecho).length+'|'+chS.err;
@@ -177,7 +177,7 @@ function chRenderAll(){
   chById('ch-ft').hidden=min||chS.cur==='new';
   const nx=chById('ch-next'); nx.hidden=!(chS.cur==='arya'&&pend&&!chS.draft); nx.textContent='✨'; nx.title='Clasificar pendientes ('+pend+')'; nx.setAttribute('aria-label',nx.title);
   chById('ch-txt').placeholder=chS.cur==='arya'?'Dicta, escribe o usa /daily, /bt, /now o /pendientes':'Escribe un mensaje o pega un link';
-  chRenderAtt(); chRenderLog(true); if(!chS.draft){ chS.pick=false; } chRenderPick(); chRenderG();
+  chRenderAtt(); chCmdMenu(); chRenderLog(true); if(!chS.draft){ chS.pick=false; } chRenderPick(); chRenderG();
 }
 function chRenderAtt(){ const a=chById('ch-att'); if(a) a.innerHTML=chS.att.map((x,i)=>'<span class="ch-chip">'+chEsc(x.n)+' <button data-a="rmatt" data-id="'+i+'" aria-label="Quitar">✕</button></span>').join(''); }
 function chRenderLog(bottom){
@@ -278,6 +278,20 @@ function chRenderPick(){
   o.hidden=false; const g=o.querySelector('.ch-pgrid'); if(g) g.scrollTop=top;
 }
 /* ---------------- Comandos de Arya: escribe / y el comando ---------------- */
+let chCmdList=[], chCmdSel=0;
+function chCmdMenu(keep){
+  const o=chById('ch-cmds'), t=chById('ch-txt'); if(!o||!t) return;
+  chCmdList=chS.cur==='arya'&&chS.view==='chat'?chCmdSuggest(t.value,chCanAssign()?chPeople():[]):[];
+  if(!keep) chCmdSel=0; o.hidden=!chCmdList.length;
+  o.innerHTML=chCmdList.map((c,i)=>'<button type="button" role="option" aria-selected="'+(i===chCmdSel)+'" class="'+(i===chCmdSel?'on':'')+'" data-a="slash" data-id="'+i+'"><b>'+chEsc(c.label)+'</b><small>'+chEsc(c.desc)+'</small></button>').join('');
+  const on=o.querySelector('.on'); if(on) on.scrollIntoView({block:'nearest'});
+}
+/* Elegir del menú: /pendientes solo completa y muestra a las personas; lo demás se manda */
+function chCmdPick(i){
+  const c=chCmdList[i], t=chById('ch-txt'); if(!c||!t) return;
+  t.value=c.text; chGrow(); t.focus();
+  if(c.run){ chCmdList=[]; chById('ch-cmds').hidden=true; chSend(); } else chCmdMenu();
+}
 function chNowItems(){
   const me=chMe(), td=todayISO(), out=[];
   store.d.tasks.forEach(t=>{ const p=store.project(t.projectId); (t.subtasks||[]).forEach(s=>{
@@ -479,6 +493,7 @@ document.addEventListener('click',async e=>{
   else if(a==='clip') chById('ch-file').click();
   else if(a==='rmatt'){ chS.att.splice(+id,1); chRenderAtt(); }
   else if(a==='send') chSend();
+  else if(a==='slash') chCmdPick(+id);
   else if(a==='cancel'){ chById('ch-txt').value=''; chGrow(); chS.att=[]; chS.draft=null; chS.sure=false; chRenderAll(); }
   else if(a==='next'){ const x=chS.items.filter(i=>i.tipo==='captura'&&i.origen==='arya').sort((p,q)=>String(p.ts).localeCompare(String(q.ts)))[0]; if(x){ chS.draft=chDraft(chAuto(x.texto,{item:x})); chRenderAll(); } }
   else if(a==='clas'){ const x=chS.items.find(i=>i.id===id); if(x){ chS.draft=chDraft(chAuto(x.texto,{item:x})); chRenderLog(); } }
@@ -528,12 +543,17 @@ document.addEventListener('change',e=>{
   if(k==='c'){ d.p=''; d.a=''; d.s=''; } if(k==='p'){ d.a=''; d.s=''; } if(k==='a') d.s='';
   chRenderLog();
 });
-document.addEventListener('input',e=>{ if(e.target.dataset&&e.target.dataset.r){ const [rid,k]=e.target.dataset.r.split('|'); const r=chS.replies.find(x=>x.id===rid); if(r){ r[k]=e.target.value; r.err=''; } return; } if(e.target.dataset&&['sn','tn'].includes(e.target.dataset.f)&&chS.draft){ chS.draft[e.target.dataset.f]=e.target.value; return; } if(e.target.dataset&&e.target.dataset.f==='gn'&&chS.gf){ chS.gf.nombre=e.target.value; return; } if(e.target.id==='ch-txt') chGrow(); else if(e.target.dataset&&e.target.dataset.f==='t'&&chS.draft&&e.target.closest('#ch-root')) chS.draft.t=e.target.value; });
+document.addEventListener('input',e=>{ if(e.target.dataset&&e.target.dataset.r){ const [rid,k]=e.target.dataset.r.split('|'); const r=chS.replies.find(x=>x.id===rid); if(r){ r[k]=e.target.value; r.err=''; } return; } if(e.target.dataset&&['sn','tn'].includes(e.target.dataset.f)&&chS.draft){ chS.draft[e.target.dataset.f]=e.target.value; return; } if(e.target.dataset&&e.target.dataset.f==='gn'&&chS.gf){ chS.gf.nombre=e.target.value; return; } if(e.target.id==='ch-txt'){ chGrow(); chCmdMenu(); } else if(e.target.dataset&&e.target.dataset.f==='t'&&chS.draft&&e.target.closest('#ch-root')) chS.draft.t=e.target.value; });
 document.addEventListener('keydown',e=>{
   if(!session) return;
   if(e.key==='F7'){ e.preventDefault(); chToggle(); return; }
   if(e.key==='F9'){ e.preventDefault(); if(typeof toggleNotif==='function') toggleNotif(); return; }
   if(e.key==='Escape'&&chS.gf){ chS.gf=null; chRenderG(); return; }
-  if(e.key==='Escape'&&chS.open&&!e.defaultPrevented&&!document.querySelector('.modal.active')){ chToggle(false); return; }
+  if(e.key==='Escape'&&chS.open&&!e.defaultPrevented&&!(e.target.id==='ch-txt'&&chCmdList.length)&&!document.querySelector('.modal.active')){ chToggle(false); return; }
+  if(e.target.id==='ch-txt'&&chCmdList.length&&!e.isComposing){
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); chCmdSel=(chCmdSel+(e.key==='ArrowDown'?1:chCmdList.length-1))%chCmdList.length; chCmdMenu(true); return; }
+    if((e.key==='Enter'&&!e.shiftKey)||e.key==='Tab'){ e.preventDefault(); chCmdPick(chCmdSel); return; }
+    if(e.key==='Escape'){ e.preventDefault(); chCmdList=[]; chById('ch-cmds').hidden=true; return; }
+  }
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.target.id==='ch-txt'){ e.preventDefault(); chSend(); }
 });

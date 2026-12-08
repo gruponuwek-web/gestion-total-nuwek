@@ -121,6 +121,16 @@ function chMarkDeleted(m){ return Object.assign({},m,{eliminado:true,texto:'',ad
 function chIsGroup(id){ return /^g_/.test(String(id||'')); }
 /* No leídos: directos (para=yo sin leido_ts) y de grupo (de otro, sin mi marca en leidos). */
 function chUnread(msgs,me){ return (msgs||[]).filter(m=>{ if(m.eliminado) return false; if(chIsGroup(m.para)) return m.de!==me&&!(m.leidos&&m.leidos[me]); return m.para===me&&!m.leido_ts; }).length; }
+/* Menú del «/»: los comandos y, después de /pendientes, las personas. run=false solo completa el texto. */
+const chCmds=[['/daily','Mi día de hoy'],['/bt','Antes de mañana: qué me falta'],['/now','¿Dónde voy en mi día?'],['/pendientes','Lo que tiene alguien']];
+function chCmdSuggest(value,people){
+  const v=String(value||''); if(v[0]!=='/'||v.includes('\n')) return [];
+  const m=v.match(/^\/pendientes\s+(.*)$/i);
+  if(m){ const q=m[1].trim(); const own=q?[]:[{text:'/pendientes',label:'Mis pendientes',desc:'',run:true}];
+    return own.concat((q?chMatchPeople(q,people||[]):(people||[])).map(u=>({text:'/pendientes '+u.name,label:u.name,desc:'ver sus pendientes',run:true}))); }
+  const low=v.trim().toLowerCase();
+  return chCmds.filter(c=>c[0].startsWith(low)).map(c=>c[0]==='/pendientes'?{text:'/pendientes ',label:c[0],desc:c[1],run:false}:{text:c[0],label:c[0],desc:c[1],run:true});
+}
 /* Siguiente día hábil (de viernes o sábado salta al lunes). */
 function chNextWorkday(iso){ const d=new Date(iso+'T12:00:00Z'); do{ d.setUTCDate(d.getUTCDate()+1); }while(d.getUTCDay()===0||d.getUTCDay()===6); return d.toISOString().slice(0,10); }
 /* Datos de /daily y /bt: lo de hoy, lo atrasado y lo que viene hasta el siguiente día hábil. */
@@ -169,4 +179,4 @@ function chVoiceEnd(t){
 function chSteps(k,newTask){
   return {msg:['to','ok'],nota:['ok'],palo:['c','p','r','ok'],act:['c','p','a',newTask?'nt':'s','r','d','ok']}[k]||[];
 }
-if(typeof module!=='undefined') module.exports={chNextWorkday,chBrief,chInbox,chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+if(typeof module!=='undefined') module.exports={chCmdSuggest,chNextWorkday,chBrief,chInbox,chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
