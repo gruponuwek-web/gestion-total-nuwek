@@ -648,11 +648,14 @@ function sessionBar(){
 }
 /* ===== LOGIN ===== */
 function getLoginBg(){ return (store.d.settings && store.d.settings.loginBg) || LOGIN_BG; }
+/* Arya en la portada: es la asistente, no una cuenta; al tocarla saluda y no pide código */
+function aryaPill(){ const a=store.person('arya')||{}; return `<button class="login-pill" onclick="aryaHola()" title="Arya, tu asistente" aria-label="Arya, tu asistente"><span class="login-av"><img src="${a.photo||'img/arya.jpg'}" alt=""></span></button>`; }
+function aryaHola(){ shareToast('¡Hola! Soy Arya. Entra con tu foto y platicamos en el chat.'); }
 function loginScreen(){
   const LOGIN_ORDER=['carlos','estrella','gerardo','jaime']; const rank=u=>{ const i=LOGIN_ORDER.indexOf((u.name||'').trim().toLowerCase()); return i<0?99:i; };
-  const pills=store.activeStaff().map((u,i)=>({u,i})).sort((a,b)=>rank(a.u)-rank(b.u)||a.i-b.i).map(x=>x.u).map(u=>`<button class="login-pill" onclick="openPin('${u.id}')" title="${u.name}"><span class="login-av">${u.photo?`<img src="${u.photo}" alt="">`:esc((u.name||'?')[0])}</span></button>`).join('');
+  const pills=store.activeStaff().filter(u=>u.id!=='arya').map((u,i)=>({u,i})).sort((a,b)=>rank(a.u)-rank(b.u)||a.i-b.i).map(x=>x.u).map(u=>`<button class="login-pill" onclick="openPin('${u.id}')" title="${u.name}"><span class="login-av">${u.photo?`<img src="${u.photo}" alt="">`:esc((u.name||'?')[0])}</span></button>`).join('');
   return `<div class="login-wrap" style="background-image:linear-gradient(rgba(10,20,15,.35),rgba(10,20,15,.55)),url('${getLoginBg()}')">
-    <div class="login-grid">${pills}</div>
+    <div class="login-grid">${pills}${aryaPill()}</div>
     <button class="login-client-link" onclick="location.href='clientes/'">Acceso para clientes →</button>
   </div>`;
 }
