@@ -68,12 +68,12 @@ function mvLog(bottom){
   let h=(chS.err?'<div class="mv-warn">'+mvEsc(chS.err)+'</div>':'')+(chS.loaded?'':'<div class="mv-mut" style="text-align:center">Cargando…</div>')+'<div class="mv-b">Hola, soy Arya. Escribe y yo lo anoto; después decidimos qué es.</div>';
   const items=mvCaps().map(x=>({ts:x.ts,x})), reps=chS.replies.map(r=>({ts:r.ts,r}));
   items.concat(reps).sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).forEach(o=>{
-    if(o.r){ h+='<div class="mv-b me">'+mvEsc(o.r.cmd)+'<time>'+chHora(o.r.ts)+'</time></div><div class="mv-b">'+mvClean(o.r.html||'')+'</div>'; return; }
+    if(o.r){ h+='<div class="mv-b me">'+mvEsc(o.r.cmd)+'<time>'+chHora(o.r.ts)+'</time></div><div class="mv-b" data-rid="'+o.r.id+'">'+mvClean(chReplyBody(o.r,o.r===chS.replies[chS.replies.length-1]))+'</div>'; return; }
     const x=o.x, cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
     const lab={nota:'📝 Nota',palomeo:'☐ Palomeo · '+mvEsc((cc.name||'')+' › '+(cp.name||'')),actividad:'📌 Actividad creada',mensaje:'💬 Enviado'}[x.tipo];
     h+='<div class="mv-b me">'+chLive(x.texto)+'<time>'+chHora(x.ts)+'</time>'+(x.tipo==='captura'?'<button class="mv-mg" data-m="clas" data-v="'+x.id+'">✨ Clasificar</button>':'<span class="mv-res">'+lab+'</span>'+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button class="mv-mg" data-m="task" data-v="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':''))+'</div>';
   });
-  L.innerHTML=h; if(near) L.scrollTop=L.scrollHeight;
+  L.innerHTML=h; chApplyFold(L); if(near) L.scrollTop=L.scrollHeight;
   const m=document.getElementById('mv-magic'); if(m){ const n=mvPend().length; m.innerHTML=n?'<button class="mv-magic" data-m="magic" aria-label="Clasificar pendientes">✨<i>'+n+'</i></button>':''; }
 }
 /* Las respuestas de /pendientes traen botones de la versión de escritorio: aquí se quitan */

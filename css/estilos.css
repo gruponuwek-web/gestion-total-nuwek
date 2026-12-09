@@ -1790,3 +1790,10 @@ body.mv-on #notion-aviso{display:none!important}
 .ch-cmds button{display:flex;gap:10px;align-items:baseline;flex:none;border:0;border-bottom:1px solid #eee;background:none;color:inherit;font:inherit;text-align:left;padding:8px 12px;cursor:pointer}
 .ch-cmds button small{color:#777;font-size:.72rem}
 .ch-cmds button.on,.ch-cmds button:hover{background:#e9f2ec}
+/* Respuestas de Arya plegables */
+.ch-rd>summary,.ch-fold>summary{cursor:pointer;font-weight:700;list-style:none;padding:4px 0}
+.ch-rd>summary::-webkit-details-marker,.ch-fold>summary::-webkit-details-marker{display:none}
+.ch-rd>summary::before,.ch-fold>summary::before{content:'▸ ';color:#888}
+.ch-rd[open]>summary::before,.ch-fold[open]>summary::before{content:'▾ '}
+.ch-fold{margin-top:6px;border-top:1px solid rgba(0,0,0,.08);padding-top:2px}
+.ch-fold>summary{font-size:.82rem;color:#223c36}

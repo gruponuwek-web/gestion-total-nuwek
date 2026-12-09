@@ -194,7 +194,7 @@ function chRenderLog(bottom){
   else if(chS.cur==='new') h+=(chS.groups.length||chCanGroup()?'<div class="ch-sec">Grupos</div><div class="ch-people">'+chS.groups.map(g=>'<button data-a="chat" data-id="'+g.id+'"><span class="avatar sm" style="background:'+(g.foto?'url(\''+chEsc(g.foto)+'\') center/cover':'#5b2d91')+'">'+(g.foto?'':'👥')+'</span> '+chEsc(g.nombre)+'</button>').join('')+(chCanGroup()?'<button data-a="gnew" class="ch-gnew">＋ Nuevo grupo</button>':'')+'</div><div class="ch-sec">Personas</div>':'')+'<div class="ch-people">'+chPeople().map(u=>'<button data-a="chat" data-id="'+u.id+'">'+avatar(u,true)+' '+chEsc(u.name)+'</button>').join('')+'</div>';
   else if(chS.cur==='arya') h+=chAryaLog();
   else h+=chConvLog();
-  L.innerHTML=h; L.scrollTop=bottom?L.scrollHeight:top;
+  L.innerHTML=h; chApplyFold(L); L.scrollTop=bottom?L.scrollHeight:top;
 }
 function chBub(cls,body,meta){ return '<div class="ch-m'+(cls?' '+cls:'')+'">'+body+'<div class="ch-meta">'+meta+'</div></div>'; }
 function chAdj(m){ return (m.adjuntos||[]).map(a=>'<div><a href="'+chEsc(a.u)+'" target="_blank" rel="noopener">📎 '+chEsc(a.n||'archivo')+'</a></div>').join(''); }
@@ -225,7 +225,7 @@ function chAryaLog(){
     h+=chBub('me',chLive(x.texto),'<span>'+chHora(x.ts)+'</span><span>'+lab+'</span>'+(x.editado?'<span>editado</span>':'')+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button data-a="opensub" data-id="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':'')+(x.tipo==='actividad'?'':'<button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button>')+(x.tipo==='captura'?'<button data-a="clas" data-id="'+x.id+'">✨ Clasificar</button>':''));
     if(open) h+=chCard();
   });
-  chS.replies.forEach(r=>{ h+=chBub('me',chEsc(r.cmd),'<span>'+chHora(r.ts)+'</span>')+'<div class="ch-m ch-sys">'+(r.pick?chRangeForm(r):r.html)+'</div>'; });
+  chS.replies.forEach((r,i)=>{ h+=chBub('me',chEsc(r.cmd),'<span>'+chHora(r.ts)+'</span>')+'<div class="ch-m ch-sys" data-rid="'+r.id+'">'+(r.pick?chRangeForm(r):chReplyBody(r,i===chS.replies.length-1))+'</div>'; });
   return h;
 }
 function chMinuta(){
@@ -277,11 +277,18 @@ function chRenderPick(){
   o.innerHTML='<div class="ch-ph"><b>¿A quién se lo mandas?</b><button data-a="pdone">Listo</button></div><button class="ch-pall'+(all?' on':'')+'" data-a="pall">'+(all?'✓ ':'')+'Todos</button><div class="ch-pgrid">'+ppl.map(u=>'<button class="ch-pp'+(sel.includes(u.id)?' on':'')+'" data-a="ptog" data-id="'+u.id+'">'+avatar(u,true)+'<span>'+chEsc(u.name.split(' ')[0])+'</span>'+(sel.includes(u.id)?'<i>✓</i>':'')+'</button>').join('')+'</div><div class="ch-hint" style="text-align:center">'+(sel.length?sel.length+' elegida(s)':'Toca para elegir')+'</div>';
   o.hidden=false; const g=o.querySelector('.ch-pgrid'); if(g) g.scrollTop=top;
 }
+/* Respuesta de un comando: se pliega entera; la última llega abierta. Lo que abras o cierres se recuerda. */
+function chReplyBody(r,last){ return '<details class="ch-rd" data-sk="_all"'+(last?' open':'')+'><summary>'+chEsc(r.cmd)+'</summary>'+r.html+'</details>'; }
+function chApplyFold(root){
+  (root||document).querySelectorAll('[data-rid]').forEach(el=>{ const r=chS.replies.find(x=>x.id===el.dataset.rid); if(!r||!r.st) return;
+    el.querySelectorAll('details[data-sk]').forEach(d=>{ const v=r.st[d.dataset.sk]; if(v!==undefined&&d.open!==v) d.open=v; }); });
+}
+document.addEventListener('toggle',e=>{ const d=e.target; if(!d.dataset||!d.dataset.sk) return; const el=d.closest('[data-rid]'); const r=el&&chS.replies.find(x=>x.id===el.dataset.rid); if(r){ r.st=r.st||{}; r.st[d.dataset.sk]=d.open; } },true);
 /* ---------------- Comandos de Arya: escribe / y el comando ---------------- */
 let chCmdList=[], chCmdSel=0;
 function chCmdMenu(keep){
   const o=chById('ch-cmds'), t=chById('ch-txt'); if(!o||!t) return;
-  chCmdList=chS.cur==='arya'&&chS.view==='chat'?chCmdSuggest(t.value,chCanAssign()?chPeople():[]):[];
+  chCmdList=chS.cur==='arya'&&chS.view==='chat'?chCmdSuggest(t.value,chCanAssign()?store.activeStaff():[],chMe()):[];
   if(!keep) chCmdSel=0; o.hidden=!chCmdList.length;
   o.innerHTML=chCmdList.map((c,i)=>'<button type="button" role="option" aria-selected="'+(i===chCmdSel)+'" class="'+(i===chCmdSel?'on':'')+'" data-a="slash" data-id="'+i+'"><b>'+chEsc(c.label)+'</b><small>'+chEsc(c.desc)+'</small></button>').join('');
   const on=o.querySelector('.on'); if(on) on.scrollIntoView({block:'nearest'});
@@ -313,7 +320,7 @@ function chBriefCmd(cmd){
   const day=d=>chEsc(dLabel(d));
   const row=(x,withDay,flag)=>'<div class="ch-pi">'+(withDay?'<b>'+day(x.date)+'</b> ':'')+(x.time?'<b>'+x.time+'</b> ':'')+(x.cita?(x.cita==='cliente'?'🤝 ':'👥 '):'')+chEsc(x.name)+(x.proj?' <small>'+chEsc(x.proj)+'</small>':'')+(flag&&x.cita&&!x.minuta&&(!x.time||x.time<nowT)?' <small>· sin minuta</small>':'')+' <button data-a="opensub" data-id="'+x.tid+'|'+x.sid+'" aria-label="Ver en la tarea">🔗</button></div>';
   const min=(x,withDay)=>'<div class="ch-pi">☐ '+(withDay&&x.date?'<b>'+day(x.date)+'</b> ':'')+chEsc(x.txt)+(x.proj?' <small>'+chEsc(x.proj)+'</small>':'')+'</div>';
-  const sec=(title,list,f)=>list.length?'<div class="ch-ps">'+title+' ('+list.length+')</div>'+list.slice(0,20).map(f).join('')+(list.length>20?'<div class="ch-pi">… y '+(list.length-20)+' más</div>':''):'';
+  const sec=(title,list,f,open)=>chFold(title,list,f,open!==false);
   let h;
   if(bt){
     const hoy=sec('🔴 Citas de hoy sin cerrar',r.citas,x=>row(x,false,true))+sec('🔴 Actividades de hoy sin palomear',r.acts,x=>row(x))+sec('🔴 De minuta para hoy',r.mins,x=>min(x));
@@ -321,10 +328,10 @@ function chBriefCmd(cmd){
     h='<b>/bt · antes de mañana</b><br><small>Hoy cerraste '+r.done+' actividad(es).</small>'+(hoy||'<div class="ch-pi">Nada de hoy quedó abierto. 👏</div>')
       +(hoy?'<div class="ch-pi"><small>Decide: ¿se hizo (palomea) o se reagenda? Toca 🔗.</small></div>':'')
       +'<div class="ch-ps">➡️ Lo que viene: '+day(r.next)+'</div>'+(man||'<div class="ch-pi">Sin nada agendado.</div>')
-      +sec('⚠️ Atrasado de días anteriores',r.late,x=>row(x,true))+sec('⚠️ De minuta atrasado',r.minLate,x=>min(x,true));
+      +sec('⚠️ Atrasado de días anteriores',r.late,x=>row(x,true),false)+sec('⚠️ De minuta atrasado',r.minLate,x=>min(x,true),false);
   }else{
     const hoy=sec('🤝 Citas de hoy',r.citas,x=>row(x))+sec('📅 Actividades de hoy',r.acts,x=>row(x))+sec('☐ De minuta para hoy',r.mins,x=>min(x));
-    h='<b>/daily · '+day(td)+'</b>'+(hoy||'<div class="ch-pi">Hoy no tienes nada agendado.</div>')+sec('⚠️ Atrasado',r.late,x=>row(x,true))+sec('⚠️ De minuta atrasado',r.minLate,x=>min(x,true));
+    h='<b>/daily · '+day(td)+'</b>'+(hoy||'<div class="ch-pi">Hoy no tienes nada agendado.</div>')+sec('⚠️ Atrasado',r.late,x=>row(x,true),false)+sec('⚠️ De minuta atrasado',r.minLate,x=>min(x,true),false);
   }
   return h+(r.minNoDate?'<div class="ch-pi"><small>Además tienes '+r.minNoDate+' pendiente(s) de minuta sin fecha.</small></div>':'');
 }
@@ -362,7 +369,7 @@ function chPendRes(uid,mode,desde,hasta){
   const lim=(l,f)=>l.slice(0,15).map(f).join('')+(l.length>15?'<div class="ch-pi">… y '+(l.length-15)+' más</div>':'');
   const act=x=>'<div class="ch-pi">'+(x.date?'<b>'+chEsc(dLabel(x.date))+(x.time?' '+x.time:'')+'</b> · ':'')+chEsc(x.name)+(x.proj?' <small>'+chEsc(x.proj)+'</small>':'')+' <button data-a="opensub" data-id="'+x.tid+'|'+x.sid+'" aria-label="Ver en la tarea">🔗</button></div>';
   const min=x=>'<div class="ch-pi">☐ '+chEsc(x.txt)+(x.proj?' <small>'+chEsc(x.proj)+'</small>':'')+'</div>';
-  const sec=(t,l,f)=>l.length?'<div class="ch-ps">'+t+' ('+l.length+')</div>'+lim(l,f):'';
+  const sec=(t,l,f)=>chFold(t,l,f,!/Vencido|Sin fecha/.test(t),15);
   const titulo={hoy:'hoy',todo:'atrasados y hoy',semana:'hoy al '+dLabel(to),fechas:'del '+dLabel(from)+' al '+dLabel(to)}[mode];
   const todo=mode==='todo', conAtraso=todo||mode==='semana';
   const ms=todo?mins:mins.filter(x=>x.date&&x.date>=from&&x.date<=to), otros=mins.length-ms.length;

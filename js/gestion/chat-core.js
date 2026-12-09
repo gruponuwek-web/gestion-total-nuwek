@@ -123,13 +123,18 @@ function chIsGroup(id){ return /^g_/.test(String(id||'')); }
 function chUnread(msgs,me){ return (msgs||[]).filter(m=>{ if(m.eliminado) return false; if(chIsGroup(m.para)) return m.de!==me&&!(m.leidos&&m.leidos[me]); return m.para===me&&!m.leido_ts; }).length; }
 /* Menú del «/»: los comandos y, después de /pendientes, las personas. run=false solo completa el texto. */
 const chCmds=[['/daily','Mi día de hoy'],['/bt','Antes de mañana: qué me falta'],['/now','¿Dónde voy en mi día?'],['/pendientes','Lo que tiene alguien']];
-function chCmdSuggest(value,people){
+function chCmdSuggest(value,people,me){
   const v=String(value||''); if(v[0]!=='/'||v.includes('\n')) return [];
   const m=v.match(/^\/pendientes\s+(.*)$/i);
-  if(m){ const q=m[1].trim(); const own=q?[]:[{text:'/pendientes',label:'Mis pendientes',desc:'',run:true}];
-    return own.concat((q?chMatchPeople(q,people||[]):(people||[])).map(u=>({text:'/pendientes '+u.name,label:u.name,desc:'ver sus pendientes',run:true}))); }
+  if(m){ const q=m[1].trim(); const own=q?[]:[{text:'/pendientes',label:'Yo',desc:'mis pendientes',run:true}];
+    return own.concat((q?chMatchPeople(q,people||[]):(people||[]).filter(u=>u.id!==me)).map(u=>({text:'/pendientes '+u.name,label:u.name,desc:'ver sus pendientes',run:true}))); }
   const low=v.trim().toLowerCase();
   return chCmds.filter(c=>c[0].startsWith(low)).map(c=>c[0]==='/pendientes'?{text:'/pendientes ',label:c[0],desc:c[1],run:false}:{text:c[0],label:c[0],desc:c[1],run:true});
+}
+/* Sección plegable de una respuesta de Arya: se abre o cierra tocando el título */
+function chFold(title,list,f,open,max){
+  if(!list.length) return ''; const n=max||20;
+  return '<details class="ch-fold" data-sk="'+chEsc(title)+'"'+(open?' open':'')+'><summary>'+title+' ('+list.length+')</summary>'+list.slice(0,n).map(f).join('')+(list.length>n?'<div class="ch-pi">… y '+(list.length-n)+' más</div>':'')+'</details>';
 }
 /* Siguiente día hábil (de viernes o sábado salta al lunes). */
 function chNextWorkday(iso){ const d=new Date(iso+'T12:00:00Z'); do{ d.setUTCDate(d.getUTCDate()+1); }while(d.getUTCDay()===0||d.getUTCDay()===6); return d.toISOString().slice(0,10); }
@@ -179,4 +184,4 @@ function chVoiceEnd(t){
 function chSteps(k,newTask){
   return {msg:['to','ok'],nota:['ok'],palo:['c','p','r','ok'],act:['c','p','a',newTask?'nt':'s','r','d','ok']}[k]||[];
 }
-if(typeof module!=='undefined') module.exports={chCmdSuggest,chNextWorkday,chBrief,chInbox,chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+if(typeof module!=='undefined') module.exports={chFold,chCmdSuggest,chNextWorkday,chBrief,chInbox,chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};

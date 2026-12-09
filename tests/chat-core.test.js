@@ -184,3 +184,18 @@ test('chCmdSuggest: comandos al escribir / y personas después de /pendientes', 
   assert.deepStrictEqual(t('/zzz'), []);
   assert.strictEqual(C.chCmdSuggest('/p', p)[0].run, false);
 });
+test('chCmdSuggest: yo salgo primero y me encuentran por mi nombre', () => {
+  const p = [{ id: 'me', name: 'Carlos' }, { id: 'a', name: 'Jaime' }];
+  const r = C.chCmdSuggest('/pendientes ', p, 'me');
+  assert.deepStrictEqual(r.map(x => x.text), ['/pendientes', '/pendientes Jaime']);
+  assert.match(r[0].label, /Yo/);
+  assert.deepStrictEqual(C.chCmdSuggest('/pendientes car', p, 'me').map(x => x.text), ['/pendientes Carlos']);
+});
+test('chFold: sección plegable con su cuenta', () => {
+  const h = C.chFold('Atrasado', [1, 2, 3], x => '<i>' + x + '</i>', false, 2);
+  assert.match(h, /<details class="ch-fold" data-sk="Atrasado">/);
+  assert.match(h, /<summary>Atrasado \(3\)<\/summary>/);
+  assert.match(h, /… y 1 más/);
+  assert.match(C.chFold('Hoy', [1], String, true), /<details class="ch-fold" data-sk="Hoy" open>/);
+  assert.strictEqual(C.chFold('Nada', [], String, true), '');
+});
