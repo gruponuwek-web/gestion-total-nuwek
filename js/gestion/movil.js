@@ -67,7 +67,7 @@ function mvLog(bottom){
   const L=document.getElementById('mv-log'); if(!L) return; const near=bottom||L.scrollHeight-L.scrollTop-L.clientHeight<80;
   let h=(chS.err?'<div class="mv-warn">'+mvEsc(chS.err)+'</div>':'')+(chS.loaded?'':'<div class="mv-mut" style="text-align:center">Cargando…</div>')+'<div class="mv-b">Hola, soy Arya. Escribe y yo lo anoto; después decidimos qué es.</div>';
   const items=mvCaps().map(x=>({ts:x.ts,x})), reps=chS.replies.map(r=>({ts:r.ts,r}));
-  items.concat(reps).sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).forEach(o=>{
+  items.concat(reps).sort((a,b)=>(Date.parse(a.ts)||0)-(Date.parse(b.ts)||0)).forEach(o=>{
     if(o.r){ h+='<div class="mv-b me">'+mvEsc(o.r.cmd)+'<time>'+chHora(o.r.ts)+'</time></div><div class="mv-b" data-rid="'+o.r.id+'">'+mvClean(chReplyBody(o.r,o.r===chS.replies[chS.replies.length-1]))+'</div>'; return; }
     const x=o.x, cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
     const lab={nota:'📝 Nota',palomeo:'☐ Palomeo · '+mvEsc((cc.name||'')+' › '+(cp.name||'')),actividad:'📌 Actividad creada',mensaje:'💬 Enviado'}[x.tipo];

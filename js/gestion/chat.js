@@ -218,14 +218,18 @@ function chConvLog(){
 }
 function chAryaLog(){
   const me=chMe(); let h=chBub('ch-sys','Hola, soy Arya. Dicta o escribe y yo lo anoto; después decidimos qué es. También entiendo comandos: <b>/daily</b> para tu día, <b>/bt</b> para cerrar el día, <b>/now</b> para saber dónde vas en tu día, o <b>/pendientes Jaime</b> para ver el plan de alguien.','');
-  chS.items.filter(x=>x.origen==='arya'&&x.user_id===me).sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).forEach(x=>{
+  /* notas y respuestas de comandos van juntas, en orden de hora: la daily es un mensaje más */
+  const tms=t=>{ const n=Date.parse(t); return isNaN(n)?0:n; };
+  const lastR=chS.replies[chS.replies.length-1];
+  chS.items.filter(x=>x.origen==='arya'&&x.user_id===me).map(x=>({ts:x.ts,x})).concat(chS.replies.map(r=>({ts:r.ts,r}))).sort((a,b)=>tms(a.ts)-tms(b.ts)).forEach(o=>{
+    if(o.r){ const r=o.r; h+=chBub('me',chEsc(r.cmd),'<span>'+chHora(r.ts)+'</span>')+'<div class="ch-m ch-sys" data-rid="'+r.id+'">'+(r.pick?chRangeForm(r):chReplyBody(r,r===lastR))+'</div>'; return; }
+    const x=o.x;
     const cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
     const lab={captura:'Por clasificar',nota:'📝 Nota',palomeo:'☐ Palomeo · '+chEsc((cc.name||'')+' › '+(cp.name||'')),actividad:'📌 Actividad creada',mensaje:'💬 Enviado'}[x.tipo]||'';
     const open=chS.draft&&chS.draft.item&&chS.draft.item.id===x.id;
     h+=chBub('me',chLive(x.texto),'<span>'+chHora(x.ts)+'</span><span>'+lab+'</span>'+(x.editado?'<span>editado</span>':'')+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button data-a="opensub" data-id="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':'')+(x.tipo==='actividad'?'':'<button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button>')+(x.tipo==='captura'?'<button data-a="clas" data-id="'+x.id+'">✨ Clasificar</button>':''));
     if(open) h+=chCard();
   });
-  chS.replies.forEach((r,i)=>{ h+=chBub('me',chEsc(r.cmd),'<span>'+chHora(r.ts)+'</span>')+'<div class="ch-m ch-sys" data-rid="'+r.id+'">'+(r.pick?chRangeForm(r):chReplyBody(r,i===chS.replies.length-1))+'</div>'; });
   return h;
 }
 function chMinuta(){
