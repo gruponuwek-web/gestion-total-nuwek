@@ -238,3 +238,8 @@ test('chEncargo: mensaje que la otra persona convierte y cierra', () => {
   r = C.chEncargo({ tipo: 'mensaje', user_id: 'c', mensaje_id: 'm1' }, { me: 'c', msgs, follow: [], sub });
   assert.strictEqual(r.state, 'enviado');
 });
+test('chPorClasificar: una nota «sin clasificar» ya no cuenta como pendiente', () => {
+  assert.strictEqual(C.chPorClasificar({ tipo: 'captura' }), true);
+  assert.strictEqual(C.chPorClasificar({ tipo: 'captura', ref: { libre: true } }), false);
+  assert.strictEqual(C.chPorClasificar({ tipo: 'nota' }), false);
+});

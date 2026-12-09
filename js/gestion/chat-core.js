@@ -131,6 +131,8 @@ function chCmdSuggest(value,people,me){
   const low=v.trim().toLowerCase();
   return chCmds.filter(c=>c[0].startsWith(low)).map(c=>c[0]==='/pendientes'?{text:'/pendientes ',label:c[0],desc:c[1],run:false}:{text:c[0],label:c[0],desc:c[1],run:true});
 }
+/* Nota de Arya que espera clasificarse (las «sin clasificar» se quedan como mensaje y ya no cuentan) */
+function chPorClasificar(x){ return !!x&&x.tipo==='captura'&&!(x.ref&&x.ref.libre); }
 /* Encargo: lo que mandaste desde Arya a otra persona (palomeo, actividad o mensaje) y en qué va.
    state: enviado → visto → tiene (lo convirtió en palomeo/actividad) → hecho; borrado si la actividad ya no existe. */
 function chEncargo(x,ctx){
@@ -215,4 +217,4 @@ function chVoiceEnd(t){
 function chSteps(k,newTask){
   return {msg:['to','ok'],nota:['ok'],palo:['c','p','r','ok'],act:['c','p','a',newTask?'nt':'s','r','d','ok']}[k]||[];
 }
-if(typeof module!=='undefined') module.exports={chEncargo,chCitaMins,chGroupMins,chFold,chCmdSuggest,chNextWorkday,chBrief,chInbox,chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+if(typeof module!=='undefined') module.exports={chPorClasificar,chEncargo,chCitaMins,chGroupMins,chFold,chCmdSuggest,chNextWorkday,chBrief,chInbox,chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};

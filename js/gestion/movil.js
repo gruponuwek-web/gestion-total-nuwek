@@ -13,7 +13,7 @@ const mvNotes=()=>mv.text.split('\n').map(x=>x.trim()).filter(Boolean);   // cad
 const mvPhone=()=>window.matchMedia('(pointer: coarse)').matches&&Math.min(window.innerWidth,screen.width,screen.height)<=600;   // solo teléfonos, no ventanas angostas de la compu
 const mvFace=()=>(store.person('arya')||{}).photo||'img/arya.jpg';
 const mvCaps=()=>chS.items.filter(x=>x.origen==='arya'&&x.user_id===currentUser).sort((a,b)=>String(a.ts).localeCompare(String(b.ts)));
-const mvPend=()=>mvCaps().filter(x=>x.tipo==='captura');
+const mvPend=()=>mvCaps().filter(chPorClasificar);
 function mvRoot(){ let r=document.getElementById('mv'); if(!r){ r=document.createElement('div'); r.id='mv'; document.body.appendChild(r); } return r; }
 
 /* ---------------- Encender y apagar ---------------- */
@@ -72,7 +72,7 @@ function mvLog(bottom){
     const x=o.x, cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
     const enc=chEncLabel(chEncargo(x,ec));
     const lab={nota:'📝 Nota',palomeo:'☐ Palomeo · '+mvEsc((cc.name||'')+' › '+(cp.name||'')),actividad:'📌 Actividad creada',mensaje:'💬 Enviado'}[x.tipo];
-    h+='<div class="mv-b me">'+chLive(x.texto)+'<time>'+chHora(x.ts)+'</time>'+(x.tipo==='captura'?'<button class="mv-mg" data-m="clas" data-v="'+x.id+'">✨ Clasificar</button>':'<span class="mv-res">'+lab+'</span>'+(enc?'<span class="mv-res'+(enc[0]==='✅'?' ok':'')+'">'+enc+'</span>':'')+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button class="mv-mg" data-m="task" data-v="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':''))+'</div>';
+    h+='<div class="mv-b me">'+chLive(x.texto)+'<time>'+chHora(x.ts)+'</time>'+(x.tipo==='captura'?'<button class="mv-mg" data-m="clas" data-v="'+x.id+'">'+(chPorClasificar(x)?'✨ Clasificar':'✨')+'</button>':'<span class="mv-res">'+lab+'</span>'+(enc?'<span class="mv-res'+(enc[0]==='✅'?' ok':'')+'">'+enc+'</span>':'')+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button class="mv-mg" data-m="task" data-v="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':''))+'</div>';
   });
   L.innerHTML=h; chApplyFold(L); if(near) L.scrollTop=L.scrollHeight;
   const m=document.getElementById('mv-magic'); if(m){ const n=mvPend().length; m.innerHTML=n?'<button class="mv-magic" data-m="magic" aria-label="Clasificar pendientes">✨<i>'+n+'</i></button>':''; }
@@ -164,7 +164,7 @@ function mvShell(title,steps,quote,q,body,foot){
 function mvWizard(){
   const w=mv.w; if(w.pend) return mvPendWizard();
   const d=w.d;
-  if(!w.k) return mvShell('✨ Clasificar','<div class="mv-steps"><div class="mv-dots"><i class="now">1</i><i></i><i></i></div><b>Paso 1</b> · al elegir verás cuántos faltan</div>',d.t,'¿Qué es esto?',Object.entries(chKinds).filter(([k])=>k!=='msg'||!d.msg).map(([k,v])=>'<button class="mv-op" data-m="kind" data-v="'+k+'">'+v+'</button>').join(''));
+  if(!w.k) return mvShell('✨ Clasificar','<div class="mv-steps"><div class="mv-dots"><i class="now">1</i><i></i><i></i></div><b>Paso 1</b> · al elegir verás cuántos faltan</div>',d.t,'¿Qué es esto?',Object.entries(chKinds).filter(([k])=>k!=='msg'||!d.msg).map(([k,v])=>'<button class="mv-op" data-m="kind" data-v="'+k+'">'+v+'</button>').join('')+(chLibreOk(d)?'<button class="mv-op" data-m="libre">💭 Sin clasificar<small> · se queda como mensaje</small></button>':''));
   const steps=chSteps(w.k,d.a==='__newt'), step=steps[w.i]; let q='', h='', foot='';
   const err=d.err?'<div class="mv-warn">'+mvEsc(d.err)+'</div>':'';
   const next=(ok,l)=>'<button data-m="next"'+(ok?'':' disabled')+'>'+(l||'Siguiente')+'</button>';
@@ -232,6 +232,7 @@ document.addEventListener('click',e=>{
   else if(a==='cuando'){ w.mode=v; if(v==='fechas') mvRender(); else mvPendShow(); }
   else if(a==='ver'){ if(!w.from||!w.to||w.from>w.to){ w.err='Pon las dos fechas, la primera antes que la segunda.'; mvRender(); } else mvPendShow(); }
   else if(a==='kind'){ w.k=v; w.d.k=v; w.i=0; if(!w.d.r) w.d.r=currentUser; mvRender(); }
+  else if(a==='libre'){ chLibre(w.d).then(ok=>{ if(ok){ mv.w=null; mvRender(); } }); }
   else if(a==='done') mvDone();
   else if(a==='next'){ const d=w.d, step=chSteps(w.k,d.a==='__newt')[w.i];
     if(step==='nt'&&(!(d.tn||'').trim()||!d.fr||!d.et)){ d.err='Pon el nombre, el frente y la etapa.'; return mvRender(); }

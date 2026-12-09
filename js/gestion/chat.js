@@ -170,7 +170,7 @@ function chRenderDock(){
 }
 function chRenderAll(){
   const p=chById('ch-panel'); if(!p) return; p.hidden=!chS.open; chRenderDock(); if(!chS.open) return;
-  const min=chS.view==='min'; const pend=chS.items.filter(x=>x.tipo==='captura'&&x.origen==='arya').length;
+  const min=chS.view==='min'; const pend=chS.items.filter(x=>chPorClasificar(x)&&x.origen==='arya').length;
   const grp=chIsGroup(chS.cur)?chGrp(chS.cur):null;
   chById('ch-who').textContent=min?'Minuta general':chS.cur==='new'?'Nueva conversación':chNom(chS.cur);
   chById('ch-gm').hidden=!grp||min;
@@ -228,10 +228,10 @@ function chAryaLog(){
     if(o.r){ const r=o.r; h+=chBub('me',chEsc(r.cmd),'<span>'+chHora(r.ts)+'</span>')+'<div class="ch-m ch-sys" data-rid="'+r.id+'">'+(r.pick?chRangeForm(r):chReplyBody(r,r===lastR))+'</div>'; return; }
     const x=o.x;
     const cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
-    const lab={captura:'Por clasificar',nota:'📝 Nota',palomeo:'☐ Palomeo · '+chEsc((cc.name||'')+' › '+(cp.name||'')),actividad:'📌 Actividad creada',mensaje:'💬 Enviado'}[x.tipo]||'';
+    const lab={captura:chPorClasificar(x)?'Por clasificar':'',nota:'📝 Nota',palomeo:'☐ Palomeo · '+chEsc((cc.name||'')+' › '+(cp.name||'')),actividad:'📌 Actividad creada',mensaje:'💬 Enviado'}[x.tipo]||'';
     const open=chS.draft&&chS.draft.item&&chS.draft.item.id===x.id;
     const enc=chEncLabel(chEncargo(x,ec));
-    h+=chBub('me',chLive(x.texto),'<span>'+chHora(x.ts)+'</span><span>'+lab+'</span>'+(enc?'<span class="ch-enc'+(enc[0]==='✅'?' ok':'')+'">'+enc+'</span>':'')+(x.editado?'<span>editado</span>':'')+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button data-a="opensub" data-id="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':'')+(x.tipo==='actividad'?'':'<button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button>')+(x.tipo==='captura'?'<button data-a="clas" data-id="'+x.id+'">✨ Clasificar</button>':''));
+    h+=chBub('me',chLive(x.texto),'<span>'+chHora(x.ts)+'</span><span>'+lab+'</span>'+(enc?'<span class="ch-enc'+(enc[0]==='✅'?' ok':'')+'">'+enc+'</span>':'')+(x.editado?'<span>editado</span>':'')+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button data-a="opensub" data-id="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':'')+(x.tipo==='actividad'?'':'<button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button>')+(x.tipo==='captura'?'<button data-a="clas" data-id="'+x.id+'"'+(chPorClasificar(x)?'>✨ Clasificar':' title="Clasificar" aria-label="Clasificar">✨')+'</button>':''));
     if(open) h+=chCard();
   });
   return h;
@@ -255,7 +255,7 @@ function chCard(){
   const d=chS.draft; const head='<div class="ch-card"><b>'+(d.edit?'✏️ Corregir':'✨ ¿Qué es esto?')+'</b><label>Texto<textarea data-f="t" rows="2">'+chEsc(d.t)+'</textarea></label>';
   const foot=(d.err?'<div class="ch-warn">'+chEsc(d.err)+'</div>':'')+'<div class="ch-row ch-end">'+(d.edit?'<button data-a="del" style="margin-right:auto">'+(chS.sure?'Sí, eliminar':'Eliminar')+'</button>':'')+'<button data-a="dno">'+(d.edit?'Cancelar':'Descartar')+'</button><button class="ch-go" data-a="dok">'+(d.edit?'Guardar cambios':'Aprobar')+'</button></div></div>';
   if(d.plain) return head+foot;
-  let h=head+'<div class="ch-chips">'+Object.entries(chKinds).filter(([k])=>k!=='msg'||!d.msg).map(([k,v])=>'<button data-a="kind" data-id="'+k+'" class="'+(d.k===k?'on':'')+'">'+v+'</button>').join('')+'</div>';
+  let h=head+'<div class="ch-chips">'+Object.entries(chKinds).filter(([k])=>k!=='msg'||!d.msg).map(([k,v])=>'<button data-a="kind" data-id="'+k+'" class="'+(d.k===k?'on':'')+'">'+v+'</button>').join('')+(chLibreOk(d)?'<button data-a="libre" title="Se queda como mensaje, sin pedir clasificarlo">💭 Sin clasificar</button>':'')+'</div>';
   if(d.k==='msg'){ const ppl=chPeople(), sel=chRecipients(d), all=ppl.length&&ppl.every(u=>sel.includes(u.id));
     const lab=!sel.length?'Elegir personas…':all?'Todos ('+sel.length+')':sel.length<=2?sel.map(chNom).join(', '):sel.length+' personas';
     h+='<div class="ch-to"><span>Para</span>'+(d.lockTos?'<b>'+chEsc(sel.map(chNom).join(', '))+'</b><div class="ch-hint">Los destinatarios no se cambian al corregir.</div>':'<button type="button" class="ch-pickbtn" data-a="pick">👥 '+chEsc(lab)+'</button>')+'</div><div class="ch-hint">Queda como nota en tu Minuta general y cada persona la recibe como mensaje suyo, solo para ella.</div>'; }
@@ -506,6 +506,12 @@ async function chApprove(){
   } finally { chS.busy=false; }
   chRenderAll();
 }
+/* «Sin clasificar»: la nota se queda como mensaje y deja de pedir clasificación */
+const chLibreOk=d=>!!(d&&d.item&&d.item.tipo==='captura'&&!d.msg);
+async function chLibre(d){
+  if(!chLibreOk(d)||chS.busy) return false; const t=(d.t||'').trim()||d.item.texto;
+  chS.busy=true; try{ return await chSaveItem(Object.assign({},d.item,{texto:t,ref:Object.assign({},d.item.ref||{},{libre:true})})); } finally{ chS.busy=false; }
+}
 async function chDeleteDraft(){
   const d=chS.draft; if(!d||(!d.item&&!d.msg)) return; if(!chS.sure){ chS.sure=true; return chRenderLog(); }
   if(!d.item){ chS.busy=true; try{ if(!await chPatchMsg(d.msg.id,{eliminado:true,texto:'',adjuntos:[]})) return; chS.draft=null; chS.sure=false; } finally{ chS.busy=false; } return chRenderAll(); }
@@ -546,7 +552,7 @@ document.addEventListener('click',async e=>{
   else if(a==='send') chSend();
   else if(a==='slash') chCmdPick(+id);
   else if(a==='cancel'){ chById('ch-txt').value=''; chGrow(); chS.att=[]; chS.draft=null; chS.sure=false; chRenderAll(); }
-  else if(a==='next'){ const x=chS.items.filter(i=>i.tipo==='captura'&&i.origen==='arya').sort((p,q)=>String(p.ts).localeCompare(String(q.ts)))[0]; if(x){ chS.draft=chDraft(chAuto(x.texto,{item:x})); chRenderAll(); } }
+  else if(a==='next'){ const x=chS.items.filter(i=>chPorClasificar(i)&&i.origen==='arya').sort((p,q)=>String(p.ts).localeCompare(String(q.ts)))[0]; if(x){ chS.draft=chDraft(chAuto(x.texto,{item:x})); chRenderAll(); } }
   else if(a==='clas'){ const x=chS.items.find(i=>i.id===id); if(x){ chS.draft=chDraft(chAuto(x.texto,{item:x})); chRenderLog(); } }
   else if(a==='emsg'){ const m=chS.msgs.find(x=>x.id===id); if(m){ chS.draft=chDraft({plain:true,msg:m,t:m.texto,edit:true,item:null,k:'nota'}); chS.draft.plainMsg=true; chRenderLog(); } }
   else if(a==='eitem'){ const x=chS.items.find(i=>i.id===id); if(!x) return; const m=x.tipo==='mensaje'?chS.msgs.find(y=>y.id===x.mensaje_id):null;
@@ -578,6 +584,7 @@ document.addEventListener('click',async e=>{
   else if(a==='gundo') chUndoClose();
   else if(a==='gadd') chAddMembers();
   else if(a==='kind'){ chS.draft.k=id; chS.draft.err=''; chRenderLog(); }
+  else if(a==='libre'){ if(await chLibre(chS.draft)){ chS.draft=null; chS.sure=false; chRenderAll(); } }
   else if(a==='dok') chApprove();
   else if(a==='dno'){ chS.draft=null; chS.sure=false; chRenderAll(); }
   else if(a==='del') chDeleteDraft();
