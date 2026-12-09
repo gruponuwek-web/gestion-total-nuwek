@@ -131,6 +131,18 @@ function chCmdSuggest(value,people,me){
   const low=v.trim().toLowerCase();
   return chCmds.filter(c=>c[0].startsWith(low)).map(c=>c[0]==='/pendientes'?{text:'/pendientes ',label:c[0],desc:c[1],run:false}:{text:c[0],label:c[0],desc:c[1],run:true});
 }
+/* La minuta de cada empresa se pega a la primera cita del día con ella; lo de empresas sin cita queda aparte. */
+function chCitaMins(citas,mins){
+  const used={}, have=new Set((citas||[]).map(c=>c.cid));
+  return {citas:(citas||[]).map(c=>{ const first=!used[c.cid]; used[c.cid]=1; return Object.assign({},c,{mins:first?(mins||[]).filter(m=>m.cid===c.cid):[]}); }),
+    rest:(mins||[]).filter(m=>!have.has(m.cid))};
+}
+/* Minuta agrupada por empresa con su próxima cita (desde hoy). Primero las que tienen cita, por fecha. */
+function chGroupMins(mins,citas,today){
+  const g={}; (mins||[]).forEach(m=>{ (g[m.cid]=g[m.cid]||{cid:m.cid,cname:m.cname,items:[],next:null}).items.push(m); });
+  (citas||[]).forEach(c=>{ const x=g[c.cid]; if(!x||!c.date||c.date<today) return; const k=c.date+(c.time||'99'); if(!x.next||k<x.next.date+(x.next.time||'99')) x.next=c; });
+  return Object.values(g).sort((a,b)=>a.next&&b.next?String(a.next.date+(a.next.time||'99')).localeCompare(b.next.date+(b.next.time||'99')):a.next?-1:b.next?1:String(a.cname).localeCompare(String(b.cname)));
+}
 /* Sección plegable de una respuesta de Arya: se abre o cierra tocando el título */
 function chFold(title,list,f,open,max){
   if(!list.length) return ''; const n=max||20;
@@ -184,4 +196,4 @@ function chVoiceEnd(t){
 function chSteps(k,newTask){
   return {msg:['to','ok'],nota:['ok'],palo:['c','p','r','ok'],act:['c','p','a',newTask?'nt':'s','r','d','ok']}[k]||[];
 }
-if(typeof module!=='undefined') module.exports={chFold,chCmdSuggest,chNextWorkday,chBrief,chInbox,chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+if(typeof module!=='undefined') module.exports={chCitaMins,chGroupMins,chFold,chCmdSuggest,chNextWorkday,chBrief,chInbox,chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};

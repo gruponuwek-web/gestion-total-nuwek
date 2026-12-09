@@ -199,3 +199,17 @@ test('chFold: sección plegable con su cuenta', () => {
   assert.match(C.chFold('Hoy', [1], String, true), /<details class="ch-fold" data-sk="Hoy" open>/);
   assert.strictEqual(C.chFold('Nada', [], String, true), '');
 });
+test('chCitaMins: la minuta de cada empresa va con su cita; el resto aparte', () => {
+  const citas = [{ cid: 'x', time: '10:00', name: 'A' }, { cid: 'x', time: '16:00', name: 'B' }, { cid: 'z', time: '12:00', name: 'C' }];
+  const mins = [{ cid: 'x', txt: 'x1' }, { cid: 'y', txt: 'y1' }, { cid: 'x', txt: 'x2' }];
+  const r = C.chCitaMins(citas, mins);
+  assert.deepStrictEqual(r.citas.map(c => c.mins.map(m => m.txt)), [['x1', 'x2'], [], []]);
+  assert.deepStrictEqual(r.rest.map(m => m.txt), ['y1']);
+});
+test('chGroupMins: minuta por empresa con su próxima cita, primero las que tienen cita', () => {
+  const g = C.chGroupMins([{ cid: 'y', cname: 'Y', txt: 'y1' }, { cid: 'x', cname: 'X', txt: 'x1' }, { cid: 'w', cname: 'W', txt: 'w1' }],
+    [{ cid: 'x', date: '2026-12-12', time: '10:00' }, { cid: 'x', date: '2026-12-10', time: '' }, { cid: 'w', date: '2026-12-11', time: '09:00' }, { cid: 'y', date: '2026-12-01', time: '' }], '2026-12-09');
+  assert.deepStrictEqual(g.map(x => x.cid), ['x', 'w', 'y']);
+  assert.strictEqual(g[0].next.date, '2026-12-10');
+  assert.strictEqual(g[2].next, null);
+});

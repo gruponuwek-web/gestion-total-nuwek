@@ -313,27 +313,35 @@ function chBriefCmd(cmd){
   store.d.tasks.forEach(t=>{ const p=store.project(t.projectId); if(!p) return; const subs=t.subtasks||[];
     subs.forEach(s=>{ if(s.isSeries||s.unida||!s.date||!(s.personId===me||(s.team||[]).includes(me))||projVoid(t.projectId,s.date)) return;
       const cita=citaKind(s)||(subHasCita(s)&&s.time?'cliente':null); if(!cita&&subs.some(x=>x.parentId===s.id)) return;
-      acts.push({date:s.date,time:s.time||'',name:s.name,proj:p.name,done:!!s.done,cita,minuta:!!(s.minutas||[]).length,tid:t.id,sid:s.id}); }); });
+      acts.push({date:s.date,time:s.time||'',name:s.name,proj:p.name,cid:p.clientId,done:!!s.done,cita,minuta:!!(s.minutas||[]).length,tid:t.id,sid:s.id}); }); });
   mnAllPuntos().forEach(g=>{ const lk=g.head&&g.head.link; const t=(lk&&store.task(lk.tid))||g.t; const p=store.project(t.projectId);
-    g.items.forEach(l=>{ if(!l.done&&l.resp===me&&!projVoid(t.projectId,l.date)) mins.push({txt:l.txt,date:l.date||'',proj:(p&&p.name)||''}); }); });
+    g.items.forEach(l=>{ if(!l.done&&l.resp===me&&!projVoid(t.projectId,l.date)) mins.push({txt:l.txt,date:l.date||'',proj:(p&&p.name)||'',cid:p&&p.clientId,cname:((p&&store.client(p.clientId))||{}).name||''}); }); });
   const r=chBrief(acts,mins,td), nowT=chHora(new Date().toISOString());
   const day=d=>chEsc(dLabel(d));
   const row=(x,withDay,flag)=>'<div class="ch-pi">'+(withDay?'<b>'+day(x.date)+'</b> ':'')+(x.time?'<b>'+x.time+'</b> ':'')+(x.cita?(x.cita==='cliente'?'🤝 ':'👥 '):'')+chEsc(x.name)+(x.proj?' <small>'+chEsc(x.proj)+'</small>':'')+(flag&&x.cita&&!x.minuta&&(!x.time||x.time<nowT)?' <small>· sin minuta</small>':'')+' <button data-a="opensub" data-id="'+x.tid+'|'+x.sid+'" aria-label="Ver en la tarea">🔗</button></div>';
   const min=(x,withDay)=>'<div class="ch-pi">☐ '+(withDay&&x.date?'<b>'+day(x.date)+'</b> ':'')+chEsc(x.txt)+(x.proj?' <small>'+chEsc(x.proj)+'</small>':'')+'</div>';
   const sec=(title,list,f,open)=>chFold(title,list,f,open!==false);
-  let h;
+  /* cada cita trae, debajo, los pendientes de minuta de esa empresa */
+  const citaRow=(x,withDay,flag)=>row(x,withDay,flag)+(x.mins&&x.mins.length?'<div class="ch-cm">'+x.mins.slice(0,10).map(m=>min(m,true)).join('')+(x.mins.length>10?'<div class="ch-pi">… y '+(x.mins.length-10)+' más</div>':'')+'</div>':'');
+  const allMins=mins, hoyC=chCitaMins(r.citas,allMins);
+  let h, rest;
   if(bt){
-    const hoy=sec('🔴 Citas de hoy sin cerrar',r.citas,x=>row(x,false,true))+sec('🔴 Actividades de hoy sin palomear',r.acts,x=>row(x))+sec('🔴 De minuta para hoy',r.mins,x=>min(x));
-    const man=sec('📅 Citas y actividades',r.later,x=>row(x,x.date!==r.next))+sec('☐ De minuta',r.minNext,x=>min(x,x.date!==r.next));
+    const nextCitas=r.later.filter(x=>x.cita&&x.date===r.next), nc=chCitaMins(nextCitas,allMins);
+    rest=nc.rest;
+    const hoy=sec('🔴 Citas de hoy sin cerrar',r.citas,x=>row(x,false,true))+sec('🔴 Actividades de hoy sin palomear',r.acts,x=>row(x));
+    const man=sec('🤝 Citas · prepárate',nc.citas,x=>citaRow(x))+sec('📅 Actividades',r.later.filter(x=>!(x.cita&&x.date===r.next)),x=>row(x,x.date!==r.next));
     h='<b>/bt · antes de mañana</b><br><small>Hoy cerraste '+r.done+' actividad(es).</small>'+(hoy||'<div class="ch-pi">Nada de hoy quedó abierto. 👏</div>')
       +(hoy?'<div class="ch-pi"><small>Decide: ¿se hizo (palomea) o se reagenda? Toca 🔗.</small></div>':'')
       +'<div class="ch-ps">➡️ Lo que viene: '+day(r.next)+'</div>'+(man||'<div class="ch-pi">Sin nada agendado.</div>')
-      +sec('⚠️ Atrasado de días anteriores',r.late,x=>row(x,true),false)+sec('⚠️ De minuta atrasado',r.minLate,x=>min(x,true),false);
+      +sec('⚠️ Atrasado de días anteriores',r.late,x=>row(x,true),false);
   }else{
-    const hoy=sec('🤝 Citas de hoy',r.citas,x=>row(x))+sec('📅 Actividades de hoy',r.acts,x=>row(x))+sec('☐ De minuta para hoy',r.mins,x=>min(x));
-    h='<b>/daily · '+day(td)+'</b>'+(hoy||'<div class="ch-pi">Hoy no tienes nada agendado.</div>')+sec('⚠️ Atrasado',r.late,x=>row(x,true),false)+sec('⚠️ De minuta atrasado',r.minLate,x=>min(x,true),false);
+    rest=hoyC.rest;
+    const hoy=sec('🤝 Citas de hoy',hoyC.citas,x=>citaRow(x))+sec('📅 Actividades de hoy',r.acts,x=>row(x));
+    h='<b>/daily · '+day(td)+'</b>'+(hoy||'<div class="ch-pi">Hoy no tienes nada agendado.</div>')+sec('⚠️ Atrasado',r.late,x=>row(x,true),false);
   }
-  return h+(r.minNoDate?'<div class="ch-pi"><small>Además tienes '+r.minNoDate+' pendiente(s) de minuta sin fecha.</small></div>':'');
+  const emp=new Set(rest.map(m=>m.cid)).size;
+  if(rest.length) h+='<div class="ch-pi"><small>Tienes '+rest.length+' pendiente(s) de minuta de '+emp+' empresa(s) sin cita '+(bt?'el '+day(r.next):'hoy')+'. Míralos con <b>/pendientes</b>.</small></div>';
+  return h;
 }
 /* /pendientes nombre: minuta y actividades de una persona. Dirección ve a todos; un PM, solo en sus proyectos. */
 function chPendientes(arg){
@@ -362,9 +370,11 @@ function chPendRes(uid,mode,desde,hasta){
       acts.push({date:s.date||'',time:s.time||'',name:s.name,proj:(p&&p.name)||'',tid:t.id,sid:s.id}); }); });
   const mins=[];
   mnAllPuntos().forEach(g=>{ const lk=g.head&&g.head.link; const t=(lk&&store.task(lk.tid))||g.t; if(!ve(t.projectId)) return; const p=store.project(t.projectId);
-    g.items.forEach(l=>{ if(!l.done&&l.resp===u.id&&!projVoid(t.projectId,l.date)) mins.push({txt:l.txt,date:l.date||'',proj:(p&&p.name)||''}); }); });
+    g.items.forEach(l=>{ if(!l.done&&l.resp===u.id&&!projVoid(t.projectId,l.date)) mins.push({txt:l.txt,date:l.date||'',proj:(p&&p.name)||'',cid:p&&p.clientId,cname:((p&&store.client(p.clientId))||{}).name||'Sin empresa'}); }); });
+  const citas=[]; store.d.tasks.forEach(t=>{ const p=store.project(t.projectId); if(!p) return; (t.subtasks||[]).forEach(s=>{ if(s.done||s.isSeries||!s.date) return; if(!(s.personId===u.id||(s.team||[]).includes(u.id))) return; if(citaKind(s)||(subHasCita(s)&&s.time)) citas.push({cid:p.clientId,date:s.date,time:s.time||'',name:s.name}); }); });
   const td=todayISO();
   const from=mode==='fechas'?desde:td, to=mode==='semana'?addDaysISO(mondayOf(td),6):mode==='fechas'?hasta:td;
+  acts.sort((x,y)=>String(x.date+(x.time||'99')).localeCompare(String(y.date+(y.time||'99'))));
   const b=chWeekBuckets(acts,from,to);
   const lim=(l,f)=>l.slice(0,15).map(f).join('')+(l.length>15?'<div class="ch-pi">… y '+(l.length-15)+' más</div>':'');
   const act=x=>'<div class="ch-pi">'+(x.date?'<b>'+chEsc(dLabel(x.date))+(x.time?' '+x.time:'')+'</b> · ':'')+chEsc(x.name)+(x.proj?' <small>'+chEsc(x.proj)+'</small>':'')+' <button data-a="opensub" data-id="'+x.tid+'|'+x.sid+'" aria-label="Ver en la tarea">🔗</button></div>';
@@ -374,11 +384,17 @@ function chPendRes(uid,mode,desde,hasta){
   const todo=mode==='todo', conAtraso=todo||mode==='semana';
   const ms=todo?mins:mins.filter(x=>x.date&&x.date>=from&&x.date<=to), otros=mins.length-ms.length;
   let h='<b>Pendientes de '+chEsc(other?u.name:'ti')+'</b> · '+chEsc(titulo)+(other&&!dir?'<br><small>Solo en proyectos donde eres PM.</small>':'');
-  const cuerpo=sec(mode==='hoy'||todo?'📅 Hoy':'📅 Programado',b.week,act)+(conAtraso?sec('⚠️ Vencido',b.late,act):'')+sec('☐ De minuta',ms,min)+(todo?sec('Sin fecha',b.nodate,act):'');
+  const cuerpo=sec(mode==='hoy'||todo?'📅 Hoy':'📅 Programado',b.week,act)+(conAtraso?sec('⚠️ Vencido',b.late,act):'')+chMinFold(ms,citas,td)+(todo?sec('Sin fecha',b.nodate,act):'');
   h+=cuerpo||'<br>No tiene nada pendiente en ese periodo. 🎉';
   const extra=[]; if(!conAtraso&&mode==='hoy'&&b.late.length) extra.push(b.late.length+' vencida(s)'); if(otros) extra.push(otros+' pendiente(s) de minuta sin fecha en ese periodo');
   if(extra.length) h+='<div class="ch-pi"><small>Además: '+extra.join(' y ')+'. Toca «Atrasados + hoy» para verlos.</small></div>';
   return h+'<div class="ch-chips">'+Object.entries(chRangos).map(([k,v])=>'<button data-a="prange" data-id="'+uid+'|'+k+'"'+(k===mode?' class="on"':'')+'>'+v+'</button>').join('')+'</div>';
+}
+/* Minuta agrupada por empresa: con su próxima cita, o el aviso de que no hay cita agendada */
+function chMinFold(ms,citas,td){
+  if(!ms.length) return '';
+  const body=chGroupMins(ms,citas,td).map(g=>'<div class="ch-pg"><b>'+chEsc(g.cname||'Sin empresa')+'</b> <small>'+(g.next?'· próxima cita '+chEsc(dLabel(g.next.date))+(g.next.time?' '+g.next.time:''):'· ⚠️ sin cita agendada')+'</small></div>'+g.items.slice(0,10).map(x=>'<div class="ch-pi">☐ '+chEsc(x.txt)+(x.date?' <small>'+chEsc(dLabel(x.date))+'</small>':'')+'</div>').join('')+(g.items.length>10?'<div class="ch-pi">… y '+(g.items.length-10)+' más</div>':'')).join('');
+  return '<details class="ch-fold" data-sk="☐ De minuta" open><summary>☐ De minuta ('+ms.length+')</summary>'+body+'</details>';
 }
 /* «Elegir fechas»: el formulario guarda lo escrito para que no se borre al refrescar */
 function chRangeForm(r){ return '<b>¿De qué día a qué día?</b><div class="ch-range"><label>Desde<input type="date" data-r="'+r.id+'|from" value="'+chEsc(r.from)+'"></label><label>Hasta<input type="date" data-r="'+r.id+'|to" value="'+chEsc(r.to)+'"></label></div><div class="ch-chips"><button data-a="pver" data-id="'+r.id+'" class="on">Ver</button></div>'+(r.err?'<div class="ch-warn">'+chEsc(r.err)+'</div>':''); }
