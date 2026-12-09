@@ -5,7 +5,7 @@
 //  - Conversaciones uno a uno, con «leído» y hora, corregir y eliminar.
 //  - Minuta general: notas y palomeos por cliente / proyecto.
 // ============================================================
-const chS={open:false,cur:'arya',view:'chat',msgs:[],items:[],draft:null,err:'',timer:null,started:false,busy:false,sure:false,sig:'',att:[],loaded:false,groups:[],gf:null,replies:[]};
+const chS={open:false,cur:'arya',view:'chat',msgs:[],items:[],draft:null,err:'',timer:null,started:false,busy:false,sure:false,sig:'',att:[],loaded:false,groups:[],gf:null,replies:[],follow:[]};
 const chMe=()=>currentUser;
 const chGrp=id=>chS.groups.find(g=>g.id===id);
 const chNom=id=>id==='arya'?'Arya':chIsGroup(id)?((chGrp(id)||{}).nombre||'Grupo'):(((store.person(id)||{}).name)||'—').split(' ')[0];
@@ -39,7 +39,10 @@ async function chLoad(){
       sb.from('chat_items').select('*').or('user_id.eq.'+me+',responsable.eq.'+me).order('ts',{ascending:false}).limit(600)]);
     if(m.error||i.error) throw (m.error||i.error);
     if(me!==chMe()) return;
-    chS.err=''; chS.groups=grp; chS.msgs=chMerge([],m.data); chS.items=chMerge([],i.data); chS.loaded=true;
+    let fol=[]; const mids=[].concat(...(i.data||[]).filter(x=>x.user_id===me&&x.tipo==='mensaje').map(chMids)).slice(-300);
+    if(mids.length){ const f=await sb.from('chat_items').select('*').in('mensaje_id',mids).neq('user_id',me); if(!f.error) fol=f.data||[]; }
+    if(me!==chMe()) return;
+    chS.err=''; chS.groups=grp; chS.msgs=chMerge([],m.data); chS.items=chMerge([],i.data); chS.follow=fol; chS.loaded=true;
   }catch(e){ chS.err=/relation|does not exist|schema cache|permission/i.test(e.message||'')?'El chat aún no está activado en la base de datos (faltan sus tablas).':'No se pudo conectar el chat. Se reintenta solo.'; }
 }
 async function chSendMsg(para,texto,adj,origen){
@@ -142,7 +145,7 @@ function chEnsure(){
   r.innerHTML='<section class="ch-panel" id="ch-panel" hidden aria-label="Chat"><div class="ch-hd"><div><b id="ch-who"></b><small id="ch-sub"></small></div><button data-a="backup" id="ch-bk" hidden aria-label="Respaldar esta conversación" title="Respaldar">⬇</button><button data-a="gmem" id="ch-gm" hidden aria-label="Miembros del grupo">👥</button><button data-a="min" id="ch-min"></button><button data-a="close" aria-label="Cerrar">✕</button></div><div class="ch-log" id="ch-log"></div><div class="ch-pick" id="ch-pick" hidden></div><div class="ch-pick" id="ch-gov" hidden></div><div class="ch-ft" id="ch-ft"><div class="ch-cmds" id="ch-cmds" role="listbox" aria-label="Comandos de Arya" hidden></div><div class="ch-attl" id="ch-att"></div><div class="ch-row ch-compose"><button data-a="clip" aria-label="Adjuntar archivo">📎</button><input type="file" id="ch-file" hidden><input type="file" id="ch-gfile" accept="image/*" hidden><textarea id="ch-txt" rows="1" aria-label="Mensaje" placeholder="Escribe un mensaje o pega un link"></textarea></div><div class="ch-row ch-end"><button class="ch-mini" id="ch-next" data-a="next" hidden></button><button data-a="cancel">Cancelar</button><button class="ch-go" data-a="send">Enviar</button></div></div></section><nav class="ch-dock" id="ch-dock" aria-label="Conversaciones"></nav>';
   chRenderAll();
   chLoad().then(()=>{ chRenderAll(); });
-  chS.timer=setInterval(async()=>{ if(!session||document.hidden||chS.busy) return; await chLoad(); const sig=chS.msgs.length+'|'+chS.msgs.map(m=>(m.leido_ts?1:0)+Object.keys(m.leidos||{}).length+(m.eliminado?1:0)+(m.editado?1:0)).join('')+'|'+chS.groups.map(g=>g.miembros.length+(g.cierra_ts?'c':'')).join(',')+'|'+chS.items.length+'|'+chS.items.filter(x=>x.hecho).length+'|'+chS.err;
+  chS.timer=setInterval(async()=>{ if(!session||document.hidden||chS.busy) return; await chLoad(); const sig=chS.msgs.length+'|'+chS.msgs.map(m=>(m.leido_ts?1:0)+Object.keys(m.leidos||{}).length+(m.eliminado?1:0)+(m.editado?1:0)).join('')+'|'+chS.groups.map(g=>g.miembros.length+(g.cierra_ts?'c':'')).join(',')+'|'+chS.items.length+'|'+chS.items.filter(x=>x.hecho).length+'|'+chEncSig()+'|'+chS.err;
     if(sig!==chS.sig){ chS.sig=sig; chRenderDock(); if(chS.open&&!chS.draft) chRenderLog(); } chMarkRead(); },5000);
 }
 function chStop(){ if(!chS.started) return; clearInterval(chS.timer); chS.started=false; Object.assign(chS,{open:false,cur:'arya',view:'chat',msgs:[],items:[],draft:null,att:[],loaded:false,groups:[],gf:null,replies:[]}); const r=chById('ch-root'); if(r) r.remove(); }
@@ -176,7 +179,7 @@ function chRenderAll(){
   chById('ch-min').textContent=min?'← Chat':'📝 Minuta general';
   chById('ch-ft').hidden=min||chS.cur==='new';
   const nx=chById('ch-next'); nx.hidden=!(chS.cur==='arya'&&pend&&!chS.draft); nx.textContent='✨'; nx.title='Clasificar pendientes ('+pend+')'; nx.setAttribute('aria-label',nx.title);
-  chById('ch-txt').placeholder=chS.cur==='arya'?'Dicta, escribe o usa /daily, /bt, /now o /pendientes':'Escribe un mensaje o pega un link';
+  chById('ch-txt').placeholder=chS.cur==='arya'?'Dicta, escribe o escribe / para ver los comandos':'Escribe un mensaje o pega un link';
   chRenderAtt(); chCmdMenu(); chRenderLog(true); if(!chS.draft){ chS.pick=false; } chRenderPick(); chRenderG();
 }
 function chRenderAtt(){ const a=chById('ch-att'); if(a) a.innerHTML=chS.att.map((x,i)=>'<span class="ch-chip">'+chEsc(x.n)+' <button data-a="rmatt" data-id="'+i+'" aria-label="Quitar">✕</button></span>').join(''); }
@@ -217,17 +220,18 @@ function chConvLog(){
   return h;
 }
 function chAryaLog(){
-  const me=chMe(); let h=chBub('ch-sys','Hola, soy Arya. Dicta o escribe y yo lo anoto; después decidimos qué es. También entiendo comandos: <b>/daily</b> para tu día, <b>/bt</b> para cerrar el día, <b>/now</b> para saber dónde vas en tu día, o <b>/pendientes Jaime</b> para ver el plan de alguien.','');
+  const me=chMe(); let h=chBub('ch-sys','Hola, soy Arya. Dicta o escribe y yo lo anoto; después decidimos qué es. También entiendo comandos: <b>/daily</b> para tu día, <b>/bt</b> para cerrar el día, <b>/now</b> para saber dónde vas en tu día, <b>/pendientes Jaime</b> para ver el plan de alguien, o <b>/encargos</b> para ver en qué va lo que encargaste.','');
   /* notas y respuestas de comandos van juntas, en orden de hora: la daily es un mensaje más */
   const tms=t=>{ const n=Date.parse(t); return isNaN(n)?0:n; };
-  const lastR=chS.replies[chS.replies.length-1];
+  const lastR=chS.replies[chS.replies.length-1], ec=chEncCtx();
   chS.items.filter(x=>x.origen==='arya'&&x.user_id===me).map(x=>({ts:x.ts,x})).concat(chS.replies.map(r=>({ts:r.ts,r}))).sort((a,b)=>tms(a.ts)-tms(b.ts)).forEach(o=>{
     if(o.r){ const r=o.r; h+=chBub('me',chEsc(r.cmd),'<span>'+chHora(r.ts)+'</span>')+'<div class="ch-m ch-sys" data-rid="'+r.id+'">'+(r.pick?chRangeForm(r):chReplyBody(r,r===lastR))+'</div>'; return; }
     const x=o.x;
     const cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
     const lab={captura:'Por clasificar',nota:'📝 Nota',palomeo:'☐ Palomeo · '+chEsc((cc.name||'')+' › '+(cp.name||'')),actividad:'📌 Actividad creada',mensaje:'💬 Enviado'}[x.tipo]||'';
     const open=chS.draft&&chS.draft.item&&chS.draft.item.id===x.id;
-    h+=chBub('me',chLive(x.texto),'<span>'+chHora(x.ts)+'</span><span>'+lab+'</span>'+(x.editado?'<span>editado</span>':'')+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button data-a="opensub" data-id="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':'')+(x.tipo==='actividad'?'':'<button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button>')+(x.tipo==='captura'?'<button data-a="clas" data-id="'+x.id+'">✨ Clasificar</button>':''));
+    const enc=chEncLabel(chEncargo(x,ec));
+    h+=chBub('me',chLive(x.texto),'<span>'+chHora(x.ts)+'</span><span>'+lab+'</span>'+(enc?'<span class="ch-enc'+(enc[0]==='✅'?' ok':'')+'">'+enc+'</span>':'')+(x.editado?'<span>editado</span>':'')+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button data-a="opensub" data-id="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':'')+(x.tipo==='actividad'?'':'<button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button>')+(x.tipo==='captura'?'<button data-a="clas" data-id="'+x.id+'">✨ Clasificar</button>':''));
     if(open) h+=chCard();
   });
   return h;
@@ -280,6 +284,25 @@ function chRenderPick(){
   const top=keep?keep.scrollTop:0;
   o.innerHTML='<div class="ch-ph"><b>¿A quién se lo mandas?</b><button data-a="pdone">Listo</button></div><button class="ch-pall'+(all?' on':'')+'" data-a="pall">'+(all?'✓ ':'')+'Todos</button><div class="ch-pgrid">'+ppl.map(u=>'<button class="ch-pp'+(sel.includes(u.id)?' on':'')+'" data-a="ptog" data-id="'+u.id+'">'+avatar(u,true)+'<span>'+chEsc(u.name.split(' ')[0])+'</span>'+(sel.includes(u.id)?'<i>✓</i>':'')+'</button>').join('')+'</div><div class="ch-hint" style="text-align:center">'+(sel.length?sel.length+' elegida(s)':'Toca para elegir')+'</div>';
   o.hidden=false; const g=o.querySelector('.ch-pgrid'); if(g) g.scrollTop=top;
+}
+/* ---------------- Encargos: lo que mandaste a otros y en qué va ---------------- */
+function chEncCtx(){ return {me:chMe(),msgs:chS.msgs,follow:chS.follow||[],sub:(tid,sid)=>{ const t=store.task(tid); const x=t&&(t.subtasks||[]).find(y=>y.id===sid); return x?{done:!!x.done,date:x.date||''}:null; }}; }
+function chEncLabel(e){
+  if(!e) return '';
+  const n=e.who.map(chNom).map(x=>String(x).split(' ')[0]).join(', '), part=e.total>1?' · '+e.done+'/'+e.total:'';
+  return {enviado:'📨 Enviado',visto:'👀 Visto',tiene:'⏳ Lo tiene '+n+part,hecho:'✅ Hecho',borrado:'⚠️ La actividad ya no existe'}[e.state]||'';
+}
+function chEncSig(){ const c=chEncCtx(); return chS.items.map(x=>{ const e=chEncargo(x,c); return e?e.state[0]+e.done:''; }).join(''); }
+function chEncargosCmd(){
+  const c=chEncCtx(), list=chS.items.filter(x=>x.origen==='arya').map(x=>({x,e:chEncargo(x,c)})).filter(o=>o.e).sort((a,b)=>String(a.x.ts).localeCompare(String(b.x.ts)));
+  const open=list.filter(o=>o.e.state!=='hecho'), done=list.filter(o=>o.e.state==='hecho').reverse();
+  const dias=ts=>{ const d=Math.floor((Date.now()-Date.parse(ts))/864e5); return d<=0?'hoy':d===1?'ayer':'hace '+d+' días'; };
+  const row=o=>'<div class="ch-pi">'+chLive(o.x.texto)+' <small>· '+dias(o.x.ts)+' · '+chEncLabel(o.e)+(o.e.date?' · '+chEsc(dLabel(o.e.date)):'')+'</small>'+(o.x.ref&&o.x.ref.tid?' <button data-a="opensub" data-id="'+o.x.ref.tid+'|'+(o.x.ref.sid||'')+'" aria-label="Ver en la tarea">🔗</button>':'')+'</div>';
+  const by={}; open.forEach(o=>(o.e.who.length?o.e.who:['?']).forEach(w=>(by[w]=by[w]||[]).push(o)));
+  let h='<b>/encargos</b>';
+  if(!list.length) return h+'<br>Aún no has encargado nada desde Arya. Clasifica una nota como palomeo, actividad o mensaje para otra persona.';
+  h+=Object.keys(by).length?Object.entries(by).sort((a,b)=>b[1].length-a[1].length).map(([w,l])=>chFold('👤 '+chEsc(chNom(w)),l,row,true,15)).join(''):'<div class="ch-pi">Todo lo que encargaste ya está hecho. 👏</div>';
+  return h+chFold('✅ Hechos',done,row,false,15);
 }
 /* Respuesta de un comando: se pliega entera; la última llega abierta. Lo que abras o cierres se recuerda. */
 function chReplyBody(r,last){ return '<details class="ch-rd" data-sk="_all"'+(last?' open':'')+'><summary>'+chEsc(r.cmd)+'</summary>'+r.html+'</details>'; }
@@ -417,8 +440,9 @@ function chCommand(txt){
   const cmd=txt.trim().split(/\s+/)[0].toLowerCase(); const ts=new Date().toISOString(); let body='';
   if(cmd==='/now'){ const r=chNow(chNowItems(),Date.now()); body=r.empty?'<b>/now</b><br>Hoy no tienes actividades con hora. Día libre para lo importante.':'<b>/now</b> · '+chHora(ts)+'<br>'+r.lines.map(x=>({prev:'⏮ ',cur:'▶️ ',next:'⏭ ',gap:'☕ ',later:'· '}[x.k]||'')+chEsc(x.text)).join('<br>'); }
   else if(cmd==='/daily'||cmd==='/bt') body=chBriefCmd(cmd);
+  else if(cmd==='/encargos') body=chEncargosCmd();
   else if(cmd==='/pendientes') body=chPendientes(txt.trim().slice(cmd.length).trim());
-  else body='No conozco ese comando. Tengo: <b>/daily</b>, <b>/bt</b>, <b>/now</b> y <b>/pendientes nombre</b>.';
+  else body='No conozco ese comando. Tengo: <b>/daily</b>, <b>/bt</b>, <b>/now</b>, <b>/pendientes nombre</b> y <b>/encargos</b>.';
   chS.replies.push({id:'r'+Date.now(),ts,cmd:txt.trim(),html:body});
 }
 /* ---------------- Grupos: crear, miembros, quién lo leyó ---------------- */

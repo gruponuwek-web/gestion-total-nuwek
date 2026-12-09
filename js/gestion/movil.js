@@ -24,7 +24,7 @@ function mvCheck(){
   if(should&&!mv.on){ mv.on=true; mv.out=false; mv.screen='home'; mv.text=mvLoadText(); const av=document.getElementById('notion-aviso'); if(av) av.remove(); chEnsure(); mvRender(); render(); }
   else if(!should&&mv.on){ mv.on=false; const r=document.getElementById('mv'); if(r) r.remove(); document.body.classList.remove('mv-on'); const b=document.getElementById('mv-back'); if(b) b.remove(); if(session) render(); return; }
   if(!mv.on) return;
-  if(!mv.out&&mv.screen==='chat'&&!mv.w){ const sig=chS.items.map(x=>x.id+x.tipo).join()+chS.replies.length+chS.err; if(sig!==mv.sig){ mv.sig=sig; mvLog(); } }
+  if(!mv.out&&mv.screen==='chat'&&!mv.w){ const sig=chS.items.map(x=>x.id+x.tipo).join()+chS.replies.length+chEncSig()+chS.err; if(sig!==mv.sig){ mv.sig=sig; mvLog(); } }
   else if(!mv.out&&(mv.screen==='home'||mv.screen==='list')&&!mv.w){ const sig=mvListSig(), s=document.getElementById('mv-sheet'); if(sig!==mv.sig&&!(s&&s.innerHTML)){ mv.sig=sig; mvRender(); } }
   else if(!mv.out&&mv.screen==='conv'&&!mv.w){ const sig=mvConvSig(); if(sig!==mv.sig){ mv.sig=sig; mvConvLog(); } mvRead(); }
 }
@@ -66,12 +66,13 @@ function mvScreen(r){
 function mvLog(bottom){
   const L=document.getElementById('mv-log'); if(!L) return; const near=bottom||L.scrollHeight-L.scrollTop-L.clientHeight<80;
   let h=(chS.err?'<div class="mv-warn">'+mvEsc(chS.err)+'</div>':'')+(chS.loaded?'':'<div class="mv-mut" style="text-align:center">Cargando…</div>')+'<div class="mv-b">Hola, soy Arya. Escribe y yo lo anoto; después decidimos qué es.</div>';
-  const items=mvCaps().map(x=>({ts:x.ts,x})), reps=chS.replies.map(r=>({ts:r.ts,r}));
+  const ec=chEncCtx(), items=mvCaps().map(x=>({ts:x.ts,x})), reps=chS.replies.map(r=>({ts:r.ts,r}));
   items.concat(reps).sort((a,b)=>(Date.parse(a.ts)||0)-(Date.parse(b.ts)||0)).forEach(o=>{
     if(o.r){ h+='<div class="mv-b me">'+mvEsc(o.r.cmd)+'<time>'+chHora(o.r.ts)+'</time></div><div class="mv-b" data-rid="'+o.r.id+'">'+mvClean(chReplyBody(o.r,o.r===chS.replies[chS.replies.length-1]))+'</div>'; return; }
     const x=o.x, cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
+    const enc=chEncLabel(chEncargo(x,ec));
     const lab={nota:'📝 Nota',palomeo:'☐ Palomeo · '+mvEsc((cc.name||'')+' › '+(cp.name||'')),actividad:'📌 Actividad creada',mensaje:'💬 Enviado'}[x.tipo];
-    h+='<div class="mv-b me">'+chLive(x.texto)+'<time>'+chHora(x.ts)+'</time>'+(x.tipo==='captura'?'<button class="mv-mg" data-m="clas" data-v="'+x.id+'">✨ Clasificar</button>':'<span class="mv-res">'+lab+'</span>'+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button class="mv-mg" data-m="task" data-v="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':''))+'</div>';
+    h+='<div class="mv-b me">'+chLive(x.texto)+'<time>'+chHora(x.ts)+'</time>'+(x.tipo==='captura'?'<button class="mv-mg" data-m="clas" data-v="'+x.id+'">✨ Clasificar</button>':'<span class="mv-res">'+lab+'</span>'+(enc?'<span class="mv-res'+(enc[0]==='✅'?' ok':'')+'">'+enc+'</span>':'')+(x.tipo==='actividad'&&x.ref&&x.ref.tid?'<button class="mv-mg" data-m="task" data-v="'+x.ref.tid+'|'+(x.ref.sid||'')+'">🔗 Ver en la tarea</button>':''))+'</div>';
   });
   L.innerHTML=h; chApplyFold(L); if(near) L.scrollTop=L.scrollHeight;
   const m=document.getElementById('mv-magic'); if(m){ const n=mvPend().length; m.innerHTML=n?'<button class="mv-magic" data-m="magic" aria-label="Clasificar pendientes">✨<i>'+n+'</i></button>':''; }
@@ -80,7 +81,7 @@ function mvLog(bottom){
 const mvClean=h=>h.replace(/<div class="ch-chips">.*?<\/div>/g,'').replace(/<button data-a="opensub" data-id="([^"]*)"[^>]*>/g,'<button class="mv-ln" data-m="task" data-v="$1" aria-label="Ver en la tarea">');
 function mvCmds(){
   const o=document.getElementById('mv-cmds'); if(!o) return; const v=mv.draft.trim().toLowerCase();
-  const list=[['/daily','Mi día de hoy'],['/bt','Antes de mañana: qué me falta'],['/now','¿Dónde voy en mi día?'],['/pendientes','Lo que tiene alguien']].filter(c=>v.startsWith('/')&&c[0].startsWith(v));
+  const list=[['/daily','Mi día de hoy'],['/bt','Antes de mañana: qué me falta'],['/now','¿Dónde voy en mi día?'],['/pendientes','Lo que tiene alguien'],['/encargos','Lo que encargué y en qué va']].filter(c=>v.startsWith('/')&&c[0].startsWith(v));
   o.innerHTML=list.length?'<div class="mv-cmds">'+list.map(c=>'<button data-m="cmd" data-v="'+c[0]+'"><b>'+c[0]+'</b><small>'+c[1]+'</small></button>').join('')+'</div>':'';
 }
 async function mvCapture(texto){

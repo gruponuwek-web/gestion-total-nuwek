@@ -1798,3 +1798,5 @@ body.mv-on #notion-aviso{display:none!important}
 .ch-fold{margin-top:6px;border-top:1px solid rgba(0,0,0,.08);padding-top:2px}
 .ch-fold>summary{font-size:.82rem;color:#223c36}
 .ch-cm{margin:0 0 6px 18px;padding-left:8px;border-left:2px solid #F3DA5D}.ch-pg{margin-top:6px}
+/* Encargos: estado en la nota original */
+.ch-enc{color:#7a6a1f}.ch-enc.ok,.mv-res.ok{color:#1f7a4d;font-weight:700}

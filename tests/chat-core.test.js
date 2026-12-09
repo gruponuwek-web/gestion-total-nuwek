@@ -174,7 +174,7 @@ test('chBrief separa citas, actividades, atrasado, sábado y siguiente día háb
 test('chCmdSuggest: comandos al escribir / y personas después de /pendientes', () => {
   const p = [{ id: 'a', name: 'Jaime' }, { id: 'b', name: 'Daniel' }];
   const t = v => C.chCmdSuggest(v, p).map(x => x.text);
-  assert.deepStrictEqual(t('/'), ['/daily', '/bt', '/now', '/pendientes ']);
+  assert.deepStrictEqual(t('/'), ['/daily', '/bt', '/now', '/pendientes ', '/encargos']);
   assert.deepStrictEqual(t('/p'), ['/pendientes ']);
   assert.deepStrictEqual(t('/BT'), ['/bt']);
   assert.deepStrictEqual(t('/pendientes '), ['/pendientes', '/pendientes Jaime', '/pendientes Daniel']);
@@ -212,4 +212,29 @@ test('chGroupMins: minuta por empresa con su próxima cita, primero las que tien
   assert.deepStrictEqual(g.map(x => x.cid), ['x', 'w', 'y']);
   assert.strictEqual(g[0].next.date, '2026-12-10');
   assert.strictEqual(g[2].next, null);
+});
+test('chEncargo: palomeo o actividad para otra persona', () => {
+  const subs = { 't|s1': { done: false, date: '2026-12-10' }, 't|s2': { done: true } };
+  const ctx = { me: 'c', msgs: [], follow: [], sub: (t, s) => subs[t + '|' + s] || null };
+  assert.strictEqual(C.chEncargo({ tipo: 'palomeo', user_id: 'c', responsable: 'c' }, ctx), null);
+  assert.strictEqual(C.chEncargo({ tipo: 'nota', user_id: 'c' }, ctx), null);
+  assert.deepStrictEqual(C.chEncargo({ tipo: 'palomeo', user_id: 'c', responsable: 'e', hecho: false }, ctx), { who: ['e'], state: 'tiene', done: 0, total: 1, date: '' });
+  assert.strictEqual(C.chEncargo({ tipo: 'palomeo', user_id: 'c', responsable: 'e', hecho: true }, ctx).state, 'hecho');
+  const a = C.chEncargo({ tipo: 'actividad', user_id: 'c', responsable: 'e', ref: { tid: 't', sid: 's1' } }, ctx);
+  assert.strictEqual(a.state, 'tiene'); assert.strictEqual(a.date, '2026-12-10');
+  assert.strictEqual(C.chEncargo({ tipo: 'actividad', user_id: 'c', responsable: 'e', ref: { tid: 't', sid: 's2' } }, ctx).state, 'hecho');
+  assert.strictEqual(C.chEncargo({ tipo: 'actividad', user_id: 'c', responsable: 'e', ref: { tid: 't', sid: 'x' } }, ctx).state, 'borrado');
+});
+test('chEncargo: mensaje que la otra persona convierte y cierra', () => {
+  const msgs = [{ id: 'm1', para: 'e', leido_ts: null }, { id: 'm2', para: 'j', leido_ts: '2026-12-09' }];
+  const x = { tipo: 'mensaje', user_id: 'c', ref: { mids: ['m1', 'm2'] } };
+  const sub = () => ({ done: true });
+  let r = C.chEncargo(x, { me: 'c', msgs, follow: [], sub });
+  assert.deepStrictEqual([r.state, r.done, r.total, r.who], ['visto', 0, 2, ['e', 'j']]);
+  r = C.chEncargo(x, { me: 'c', msgs, follow: [{ mensaje_id: 'm1', tipo: 'palomeo', hecho: false }], sub });
+  assert.strictEqual(r.state, 'tiene');
+  r = C.chEncargo(x, { me: 'c', msgs, follow: [{ mensaje_id: 'm1', tipo: 'palomeo', hecho: true }, { mensaje_id: 'm2', tipo: 'actividad', ref: { tid: 't', sid: 's' } }], sub });
+  assert.deepStrictEqual([r.state, r.done], ['hecho', 2]);
+  r = C.chEncargo({ tipo: 'mensaje', user_id: 'c', mensaje_id: 'm1' }, { me: 'c', msgs, follow: [], sub });
+  assert.strictEqual(r.state, 'enviado');
 });

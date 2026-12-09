@@ -122,7 +122,7 @@ function chIsGroup(id){ return /^g_/.test(String(id||'')); }
 /* No leídos: directos (para=yo sin leido_ts) y de grupo (de otro, sin mi marca en leidos). */
 function chUnread(msgs,me){ return (msgs||[]).filter(m=>{ if(m.eliminado) return false; if(chIsGroup(m.para)) return m.de!==me&&!(m.leidos&&m.leidos[me]); return m.para===me&&!m.leido_ts; }).length; }
 /* Menú del «/»: los comandos y, después de /pendientes, las personas. run=false solo completa el texto. */
-const chCmds=[['/daily','Mi día de hoy'],['/bt','Antes de mañana: qué me falta'],['/now','¿Dónde voy en mi día?'],['/pendientes','Lo que tiene alguien']];
+const chCmds=[['/daily','Mi día de hoy'],['/bt','Antes de mañana: qué me falta'],['/now','¿Dónde voy en mi día?'],['/pendientes','Lo que tiene alguien'],['/encargos','Lo que encargué y en qué va']];
 function chCmdSuggest(value,people,me){
   const v=String(value||''); if(v[0]!=='/'||v.includes('\n')) return [];
   const m=v.match(/^\/pendientes\s+(.*)$/i);
@@ -130,6 +130,25 @@ function chCmdSuggest(value,people,me){
     return own.concat((q?chMatchPeople(q,people||[]):(people||[]).filter(u=>u.id!==me)).map(u=>({text:'/pendientes '+u.name,label:u.name,desc:'ver sus pendientes',run:true}))); }
   const low=v.trim().toLowerCase();
   return chCmds.filter(c=>c[0].startsWith(low)).map(c=>c[0]==='/pendientes'?{text:'/pendientes ',label:c[0],desc:c[1],run:false}:{text:c[0],label:c[0],desc:c[1],run:true});
+}
+/* Encargo: lo que mandaste desde Arya a otra persona (palomeo, actividad o mensaje) y en qué va.
+   state: enviado → visto → tiene (lo convirtió en palomeo/actividad) → hecho; borrado si la actividad ya no existe. */
+function chEncargo(x,ctx){
+  if(!x||x.user_id!==ctx.me) return null;
+  const subDone=f=>{ const r=f.ref&&f.ref.tid?ctx.sub(f.ref.tid,f.ref.sid):null; return r?!!r.done:!!f.hecho; };
+  if((x.tipo==='palomeo'||x.tipo==='actividad')&&x.responsable&&x.responsable!==ctx.me){
+    if(x.tipo==='palomeo') return {who:[x.responsable],state:x.hecho?'hecho':'tiene',done:x.hecho?1:0,total:1,date:''};
+    const r=x.ref&&x.ref.tid?ctx.sub(x.ref.tid,x.ref.sid):null;
+    if(!r) return {who:[x.responsable],state:'borrado',done:0,total:1,date:''};
+    return {who:[x.responsable],state:r.done?'hecho':'tiene',done:r.done?1:0,total:1,date:r.date||''};
+  }
+  if(x.tipo!=='mensaje') return null;
+  const mids=(x.ref&&x.ref.mids)||(x.mensaje_id?[x.mensaje_id]:[]); if(!mids.length) return null;
+  const st=mids.map(id=>{ const m=(ctx.msgs||[]).find(y=>y.id===id)||{}; const fs=(ctx.follow||[]).filter(f=>f.mensaje_id===id);
+    const work=fs.filter(f=>f.tipo==='palomeo'||f.tipo==='actividad');
+    return {who:m.para,s:work.length&&work.every(subDone)?'hecho':fs.length?'tiene':(m.leido_ts||Object.keys(m.leidos||{}).length)?'visto':'enviado'}; });
+  const done=st.filter(z=>z.s==='hecho').length, has=k=>st.some(z=>z.s===k);
+  return {who:st.map(z=>z.who).filter(Boolean),state:done===st.length?'hecho':has('tiene')||done?'tiene':has('visto')?'visto':'enviado',done,total:st.length,date:''};
 }
 /* La minuta de cada empresa se pega a la primera cita del día con ella; lo de empresas sin cita queda aparte. */
 function chCitaMins(citas,mins){
@@ -196,4 +215,4 @@ function chVoiceEnd(t){
 function chSteps(k,newTask){
   return {msg:['to','ok'],nota:['ok'],palo:['c','p','r','ok'],act:['c','p','a',newTask?'nt':'s','r','d','ok']}[k]||[];
 }
-if(typeof module!=='undefined') module.exports={chCitaMins,chGroupMins,chFold,chCmdSuggest,chNextWorkday,chBrief,chInbox,chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+if(typeof module!=='undefined') module.exports={chEncargo,chCitaMins,chGroupMins,chFold,chCmdSuggest,chNextWorkday,chBrief,chInbox,chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
