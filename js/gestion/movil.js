@@ -1,9 +1,10 @@
 // ============================================================
 //  Versión de celular: módulos, Arya por voz y chat con Arya. Personas y grupos: movil-chat.js.
 //  Reutiliza los datos y la lógica de chat.js: aquí solo está la pantalla.
-//  Por ahora solo la ven las personas de MV_USERS.
+//  La ve todo el equipo en el celular (MV_USERS=null). Para limitarla: MV_USERS=['u_car',...].
 // ============================================================
-const MV_USERS=['u_car'];
+const MV_USERS=null;
+const mvAllowed=()=>!MV_USERS||MV_USERS.includes(currentUser);
 const mv={on:false,out:false,screen:'home',text:'',ask:false,sent:false,resume:false,wipe:false,w:null,cmd:false,att:false,sig:'',draft:'',range:null,cur:'',drafts:{},files:{},reading:false,sending:false,at:''};
 const mvEsc=s=>chEsc(s);
 const mvKey=()=>'nuwekMvNotas_'+currentUser;
@@ -18,9 +19,9 @@ function mvRoot(){ let r=document.getElementById('mv'); if(!r){ r=document.creat
 
 /* ---------------- Encender y apagar ---------------- */
 /* Mientras la versión de celular está a la vista, render() de app.js no dibuja el portal */
-const mvCovers=()=>!!session&&!mv.out&&MV_USERS.includes(currentUser)&&mvPhone();
+const mvCovers=()=>!!session&&!mv.out&&mvAllowed()&&mvPhone();
 function mvCheck(){
-  const should=!!session&&MV_USERS.includes(currentUser)&&mvPhone();
+  const should=!!session&&mvAllowed()&&mvPhone();
   if(should&&!mv.on){ mv.on=true; mv.out=false; mv.screen='home'; mv.text=mvLoadText(); const av=document.getElementById('notion-aviso'); if(av) av.remove(); chEnsure(); mvRender(); render(); }
   else if(!should&&mv.on){ mv.on=false; const r=document.getElementById('mv'); if(r) r.remove(); document.body.classList.remove('mv-on'); const b=document.getElementById('mv-back'); if(b) b.remove(); if(session) render(); return; }
   if(!mv.on) return;
