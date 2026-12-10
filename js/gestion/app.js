@@ -3449,7 +3449,14 @@ function notifUpdate(){
   if(fresh.length){ const f=fresh[0]; if(f.type==='q'){ notifToast('🔑 '+f.p.name+' ('+f.c.name+') pidió recuperar su código',f.tid); } else if(f.type==='r'){ notifToast('🔔 Ya te toca «'+f.s.name+'» (terminó «'+(f.tu.predName||'la anterior')+'»)',f.tid,f.s.id); } else if(f.type==='c'){ notifToast('El cliente '+(f.last.estado==='confirmado'?'confirmó':f.last.estado==='cancelado'?'canceló':'pidió reprogramar')+' «'+f.s.name+'»',f.tid,f.s.id); } else { const who=store.person(f.type==='m'?f.cm.userId:f.by).name||'Alguien'; notifToast(f.type==='m'?(who+' te mencionó en «'+store.task(f.tid).name+'»'):(who+' te agregó como participante en «'+f.s.name+'»'), f.tid, f.type==='m'?undefined:f.s.id); } }
 }
 function notifToast(msg,tid,sid){ const t=document.createElement('div'); t.className='nf-toast'; t.textContent='👋 '+msg; t.onclick=()=>{ t.remove(); goNotif(tid,sid); }; notifRoot().appendChild(t); setTimeout(()=>t.remove(),6000); }
-function toggleNotif(){ notifOpen=!notifOpen; notifUpdate(); }
+function toggleNotif(){ notifOpen=!notifOpen; if(notifOpen) fabFront('nf'); notifUpdate(); }
+/* F7 (Arya), F8 (minuta) y F9 (pendientes): solo uno abierto a la vez, y el abierto queda al frente de los otros botones */
+function fabFront(k){
+  if(k!=='ch'&&typeof chS!=='undefined'&&chS.open&&typeof chToggle==='function') chToggle(false);
+  if(k!=='pp'&&typeof ppOpen!=='undefined'&&ppOpen){ ppOpen=false; ppRender(); }
+  if(k!=='nf'&&notifOpen){ notifOpen=false; notifUpdate(); }
+  document.body.dataset.top=k;
+}
 let hiSub=null, hiTimer=null;
 function hiClear(){ hiSub=null; if(hiTimer){ clearTimeout(hiTimer); hiTimer=null; } }
 function goNotif(tid,sid){ notifOpen=false; opFilterClient=''; view='op_pendientes'; modalTask=null; opSelTask=tid; subView='list'; draftAtt=[]; draftMentions=[]; hiClear();
@@ -5598,7 +5605,7 @@ function ppTeamOn(){ return isPM()&&ppTeam; }
 function ppTeamTog(){ ppTeam=!ppTeam; ppPer=''; ppMin=''; ppRender(); }
 function ppMine(){ const mine=[]; mnAllPuntos().forEach(g=>{ const lk=g.head&&g.head.link; const lt=lk&&store.task(lk.tid); const ver=pmSeesProject((lt||g.t).projectId); g.items.forEach(l=>{ if(projVoid((lt||g.t).projectId,l.date)) return; if(!l.done&&(l.resp===currentUser||(ppTeamOn()&&ver))) mine.push({g,l}); }); }); return mine; }
 function ppGoMin(tid,sid,mid){ ppOpen=false; ppRender(); mnView(tid,sid,mid); }
-function ppToggle(){ ppOpen=!ppOpen; ppRender(); }
+function ppToggle(){ ppOpen=!ppOpen; if(ppOpen) fabFront('pp'); ppRender(); }
 function ppSetPer(v){ ppPer=v||''; ppRender(); }
 function ppSetMin(v){ ppMin=(ppMin===v)?'':v; ppRender(); }
 function ppCli(k){ ppShut[k]=!ppShut[k]; ppRender(); }

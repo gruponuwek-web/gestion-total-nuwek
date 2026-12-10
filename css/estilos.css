@@ -1803,3 +1803,19 @@ body.mv-on #notion-aviso{display:none!important}
 /* Dictar en la computadora */
 #ch-mic.on{background:#c0392b;color:#fff;border-radius:50%;animation:chMicP 1.2s infinite}
 @keyframes chMicP{50%{opacity:.6}}
+/* F7/F8/F9: los botones flotantes viven detrás de las ventanas del portal (z<100); el que está abierto, al frente de los otros dos */
+#notif-root{z-index:90}#pp-root{z-index:91}#ch-root{z-index:92}
+body:not(.mv-on)[data-top=nf] #notif-root,body[data-top=pp] #pp-root,body[data-top=ch] #ch-root{z-index:95}
+/* Chat 50% más grande en computadora, caja de escritura más cómoda */
+@media (min-width:601px){
+  .ch-panel{width:510px;height:min(780px,calc(100vh - 60px))}
+  .ch-m{font-size:1rem}
+  #ch-txt{font-size:1.12rem;height:52px;max-height:130px;padding:12px 14px;border-radius:12px}
+  .ch-compose{gap:10px}
+  .ch-compose button{font-size:1.35rem;width:40px;height:44px;flex:0 0 40px;border-radius:10px}
+  .ch-compose button:hover{background:#f0f0ea}
+  .ch-ft{padding:10px 12px}
+  .ch-end{gap:10px;margin-top:6px}
+  .ch-end .ch-mini{padding:6px 12px;font-size:.95rem}
+}
+#ch-mic.on{border-radius:10px}
