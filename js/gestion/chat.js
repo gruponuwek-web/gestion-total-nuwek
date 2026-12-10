@@ -142,7 +142,7 @@ function chEnsure(){
   if(chS.started) return;
   chS.started=true; chS.me=chMe();
   let r=chById('ch-root'); if(!r){ r=document.createElement('div'); r.id='ch-root'; document.body.appendChild(r); }
-  r.innerHTML='<section class="ch-panel" id="ch-panel" hidden aria-label="Chat"><div class="ch-hd"><div><b id="ch-who"></b><small id="ch-sub"></small></div><button data-a="backup" id="ch-bk" hidden aria-label="Respaldar esta conversación" title="Respaldar">⬇</button><button data-a="gmem" id="ch-gm" hidden aria-label="Miembros del grupo">👥</button><button data-a="min" id="ch-min"></button><button data-a="close" aria-label="Cerrar">✕</button></div><div class="ch-log" id="ch-log"></div><div class="ch-pick" id="ch-pick" hidden></div><div class="ch-pick" id="ch-gov" hidden></div><div class="ch-ft" id="ch-ft"><div class="ch-cmds" id="ch-cmds" role="listbox" aria-label="Comandos de Arya" hidden></div><div class="ch-attl" id="ch-att"></div><div class="ch-row ch-compose"><button data-a="clip" aria-label="Adjuntar archivo">📎</button><input type="file" id="ch-file" hidden><input type="file" id="ch-gfile" accept="image/*" hidden><textarea id="ch-txt" rows="1" aria-label="Mensaje" placeholder="Escribe un mensaje o pega un link"></textarea></div><div class="ch-row ch-end"><button class="ch-mini" id="ch-next" data-a="next" hidden></button><button data-a="cancel">Cancelar</button><button class="ch-go" data-a="send">Enviar</button></div></div></section><nav class="ch-dock" id="ch-dock" aria-label="Conversaciones"></nav>';
+  r.innerHTML='<section class="ch-panel" id="ch-panel" hidden aria-label="Chat"><div class="ch-hd"><div><b id="ch-who"></b><small id="ch-sub"></small></div><button data-a="backup" id="ch-bk" hidden aria-label="Respaldar esta conversación" title="Respaldar">⬇</button><button data-a="gmem" id="ch-gm" hidden aria-label="Miembros del grupo">👥</button><button data-a="min" id="ch-min"></button><button data-a="close" aria-label="Cerrar">✕</button></div><div class="ch-log" id="ch-log"></div><div class="ch-pick" id="ch-pick" hidden></div><div class="ch-pick" id="ch-gov" hidden></div><div class="ch-ft" id="ch-ft"><div class="ch-cmds" id="ch-cmds" role="listbox" aria-label="Comandos de Arya" hidden></div><div class="ch-attl" id="ch-att"></div><div class="ch-row ch-compose"><button data-a="clip" aria-label="Adjuntar archivo">📎</button><button data-a="mic" id="ch-mic" aria-label="Dictar con la voz" title="Dictar con la voz">🎤</button><input type="file" id="ch-file" hidden><input type="file" id="ch-gfile" accept="image/*" hidden><textarea id="ch-txt" rows="1" aria-label="Mensaje" placeholder="Escribe un mensaje o pega un link"></textarea></div><div class="ch-row ch-end"><button class="ch-mini" id="ch-next" data-a="next" hidden></button><button data-a="cancel">Cancelar</button><button class="ch-go" data-a="send">Enviar</button></div></div></section><nav class="ch-dock" id="ch-dock" aria-label="Conversaciones"></nav>';
   chRenderAll();
   chLoad().then(()=>{ chRenderAll(); });
   chS.timer=setInterval(async()=>{ if(!session||document.hidden||chS.busy) return; await chLoad(); const sig=chS.msgs.length+'|'+chS.msgs.map(m=>(m.leido_ts?1:0)+Object.keys(m.leidos||{}).length+(m.eliminado?1:0)+(m.editado?1:0)).join('')+'|'+chS.groups.map(g=>g.miembros.length+(g.cierra_ts?'c':'')).join(',')+'|'+chS.items.length+'|'+chS.items.filter(x=>x.hecho).length+'|'+chEncSig()+'|'+chS.err;
@@ -168,7 +168,7 @@ function chRenderDock(){
   const fp=chFoto('arya');
   d.innerHTML='<button class="ch-bub ch-fab'+(chS.open&&chS.cur==='arya'&&chS.view==='chat'?' on':'')+'" data-a="toggle" aria-label="Arya, abrir o cerrar el chat (F7)" title="Arya (F7)"'+(fp?' style="background:url(\''+chEsc(fp)+'\') center/cover"':'')+'>'+(fp?'':'F7')+'<em>F7</em>'+(tot?'<i>'+tot+'</i>':'')+'</button>'+(chS.open?chConvs().map(id=>b(id,'')).join('')+'<button class="ch-bub'+(chS.cur==='new'&&chS.open?' on':'')+'" data-a="new" title="Nueva conversación" aria-label="Nueva conversación">＋</button>':'');
 }
-function chRenderAll(){
+function chRenderAll(){ if(!chS.open) chMicStop();
   const p=chById('ch-panel'); if(!p) return; p.hidden=!chS.open; chRenderDock(); if(!chS.open) return;
   const min=chS.view==='min'; const pend=chS.items.filter(x=>chPorClasificar(x)&&x.origen==='arya').length;
   const grp=chIsGroup(chS.cur)?chGrp(chS.cur):null;
@@ -521,7 +521,24 @@ async function chDeleteDraft(){
   } finally { chS.busy=false; }
   chRenderAll();
 }
+/* Dictar en la computadora: lo que dices se escribe en la caja; tú decides cuándo enviar */
+let chRec=null;
+function chMicStop(){ if(chRec){ const r=chRec; chRec=null; try{ r.stop(); }catch(e){} } const b=chById('ch-mic'); if(b){ b.classList.remove('on'); b.textContent='🎤'; b.title='Dictar con la voz'; } }
+function chMic(){
+  if(chRec) return chMicStop();
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ shareToast('Este navegador no dicta. Usa Chrome, o el dictado de la Mac: tecla 🌐/fn dos veces.'); return; }
+  const t=chById('ch-txt'); if(!t) return;
+  const r=new SR(); r.lang='es-MX'; r.continuous=true; r.interimResults=true;
+  const base=t.value&&!/\s$/.test(t.value)?t.value+' ':t.value; let fin='';
+  r.onresult=e=>{ let tmp=''; for(let i=e.resultIndex;i<e.results.length;i++){ const x=e.results[i]; if(x.isFinal) fin+=x[0].transcript+' '; else tmp+=x[0].transcript; } t.value=base+fin+tmp; chGrow(); };
+  r.onerror=e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed') shareToast('Da permiso al micrófono (candado junto a la dirección) y vuelve a intentar.'); else if(e.error!=='no-speech'&&e.error!=='aborted') shareToast('Se cortó el dictado. Toca 🎤 otra vez.'); };
+  r.onend=()=>{ if(chRec===r) chMicStop(); };
+  try{ r.start(); }catch(e){ shareToast('No se pudo iniciar el dictado.'); return; }
+  chRec=r; const b=chById('ch-mic'); if(b){ b.classList.add('on'); b.textContent='⏹'; b.title='Terminar de dictar'; } t.focus();
+}
 async function chSend(){
+  chMicStop();
   const t=chById('ch-txt'), txt=t.value.trim(); if((!txt&&!chS.att.length)||chS.busy||chS.cur==='new') return;
   chS.busy=true; try{
     if(chS.cur==='arya'&&txt.startsWith('/')){ chCommand(txt); t.value=''; chGrow(); chS.att=[]; chS.busy=false; chRenderAll(); return; }
@@ -548,10 +565,11 @@ document.addEventListener('click',async e=>{
   else if(a==='new'){ chS.cur='new'; chS.view='chat'; chS.draft=null; chRenderAll(); }
   else if(a==='min'){ chS.view=chS.view==='min'?'chat':'min'; chS.draft=null; chRenderAll(); }
   else if(a==='clip') chById('ch-file').click();
+  else if(a==='mic') chMic();
   else if(a==='rmatt'){ chS.att.splice(+id,1); chRenderAtt(); }
   else if(a==='send') chSend();
   else if(a==='slash') chCmdPick(+id);
-  else if(a==='cancel'){ chById('ch-txt').value=''; chGrow(); chS.att=[]; chS.draft=null; chS.sure=false; chRenderAll(); }
+  else if(a==='cancel'){ chMicStop(); chById('ch-txt').value=''; chGrow(); chS.att=[]; chS.draft=null; chS.sure=false; chRenderAll(); }
   else if(a==='next'){ const x=chS.items.filter(i=>chPorClasificar(i)&&i.origen==='arya').sort((p,q)=>String(p.ts).localeCompare(String(q.ts)))[0]; if(x){ chS.draft=chDraft(chAuto(x.texto,{item:x})); chRenderAll(); } }
   else if(a==='clas'){ const x=chS.items.find(i=>i.id===id); if(x){ chS.draft=chDraft(chAuto(x.texto,{item:x})); chRenderLog(); } }
   else if(a==='emsg'){ const m=chS.msgs.find(x=>x.id===id); if(m){ chS.draft=chDraft({plain:true,msg:m,t:m.texto,edit:true,item:null,k:'nota'}); chS.draft.plainMsg=true; chRenderLog(); } }

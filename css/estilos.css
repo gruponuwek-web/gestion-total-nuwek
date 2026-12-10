@@ -1800,3 +1800,6 @@ body.mv-on #notion-aviso{display:none!important}
 .ch-cm{margin:0 0 6px 18px;padding-left:8px;border-left:2px solid #F3DA5D}.ch-pg{margin-top:6px}
 /* Encargos: estado en la nota original */
 .ch-enc{color:#7a6a1f}.ch-enc.ok,.mv-res.ok{color:#1f7a4d;font-weight:700}
+/* Dictar en la computadora */
+#ch-mic.on{background:#c0392b;color:#fff;border-radius:50%;animation:chMicP 1.2s infinite}
+@keyframes chMicP{50%{opacity:.6}}
