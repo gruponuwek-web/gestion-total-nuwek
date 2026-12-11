@@ -142,7 +142,7 @@ function chEnsure(){
   if(chS.started) return;
   chS.started=true; chS.me=chMe();
   let r=chById('ch-root'); if(!r){ r=document.createElement('div'); r.id='ch-root'; document.body.appendChild(r); }
-  r.innerHTML='<section class="ch-panel" id="ch-panel" hidden aria-label="Chat"><div class="ch-hd"><div><b id="ch-who"></b><small id="ch-sub"></small></div><button data-a="backup" id="ch-bk" hidden aria-label="Respaldar esta conversación" title="Respaldar">⬇</button><button data-a="gmem" id="ch-gm" hidden aria-label="Miembros del grupo">👥</button><button data-a="min" id="ch-min"></button><button data-a="close" aria-label="Cerrar">✕</button></div><div class="ch-log" id="ch-log"></div><div class="ch-pick" id="ch-pick" hidden></div><div class="ch-pick" id="ch-gov" hidden></div><div class="ch-ft" id="ch-ft"><div class="ch-cmds" id="ch-cmds" role="listbox" aria-label="Comandos de Arya" hidden></div><div class="ch-attl" id="ch-att"></div><div class="ch-row ch-compose"><button data-a="clip" aria-label="Adjuntar archivo">📎</button><button data-a="mic" id="ch-mic" aria-label="Dictar con la voz" title="Dictar con la voz">🎤</button><input type="file" id="ch-file" hidden><input type="file" id="ch-gfile" accept="image/*" hidden><textarea id="ch-txt" rows="1" aria-label="Mensaje" placeholder="Escribe un mensaje o pega un link"></textarea></div><div class="ch-row ch-end"><button class="ch-mini" id="ch-next" data-a="next" hidden></button><button data-a="cancel">Cancelar</button><button class="ch-go" data-a="send">Enviar</button></div></div></section><nav class="ch-dock" id="ch-dock" aria-label="Conversaciones"></nav>';
+  r.innerHTML='<section class="ch-panel" id="ch-panel" hidden aria-label="Chat"><div class="ch-hd"><div><b id="ch-who"></b><small id="ch-sub"></small></div><button data-a="backup" id="ch-bk" hidden aria-label="Respaldar esta conversación" title="Respaldar">⬇</button><button data-a="gmem" id="ch-gm" hidden aria-label="Miembros del grupo">👥</button><button data-a="min" id="ch-min"></button><button data-a="close" aria-label="Cerrar">✕</button></div><div class="ch-log" id="ch-log"></div><div class="ch-pick" id="ch-pick" hidden></div><div class="ch-pick" id="ch-gov" hidden></div><div class="ch-ft" id="ch-ft"><div class="ch-cmds" id="ch-cmds" role="listbox" aria-label="Comandos de Arya" hidden></div><div class="ch-attl" id="ch-att"></div><div class="ch-row ch-compose"><div class="ch-tools"><button data-a="clip" aria-label="Adjuntar archivo" title="Adjuntar archivo">'+CH_IC.clip+'</button><button data-a="mic" id="ch-mic" aria-label="Dictar con la voz" title="Dictar con la voz">'+CH_IC.mic+'</button></div><input type="file" id="ch-file" hidden><input type="file" id="ch-gfile" accept="image/*" hidden><textarea id="ch-txt" rows="1" aria-label="Mensaje" placeholder="Escribe un mensaje o pega un link"></textarea></div><div class="ch-row ch-end"><button class="ch-mini" id="ch-next" data-a="next" hidden></button><button data-a="cancel">Cancelar</button><button class="ch-go" data-a="send">Enviar</button></div></div></section><nav class="ch-dock" id="ch-dock" aria-label="Conversaciones"></nav>';
   chRenderAll();
   chLoad().then(()=>{ chRenderAll(); });
   chS.timer=setInterval(async()=>{ if(!session||document.hidden||chS.busy) return; await chLoad(); const sig=chS.msgs.length+'|'+chS.msgs.map(m=>(m.leido_ts?1:0)+Object.keys(m.leidos||{}).length+(m.eliminado?1:0)+(m.editado?1:0)).join('')+'|'+chS.groups.map(g=>g.miembros.length+(g.cierra_ts?'c':'')).join(',')+'|'+chS.items.length+'|'+chS.items.filter(x=>x.hecho).length+'|'+chEncSig()+'|'+chS.err;
@@ -178,8 +178,8 @@ function chRenderAll(){ if(!chS.open) chMicStop();
   chById('ch-sub').textContent=min?'Siempre viva. Tus notas y palomeos.':chS.cur==='arya'?'Tu asistente. Solo tú ves esto.':chS.cur==='new'?'Elige con quién':grp?grp.miembros.length+' miembros · todos ven todo el historial':'Solo ustedes dos ven esta conversación.';
   chById('ch-min').textContent=min?'← Chat':'📝 Minuta general';
   chById('ch-ft').hidden=min||chS.cur==='new';
-  const nx=chById('ch-next'); nx.hidden=!(chS.cur==='arya'&&pend&&!chS.draft); nx.textContent='✨'; nx.title='Clasificar pendientes ('+pend+')'; nx.setAttribute('aria-label',nx.title);
-  chById('ch-txt').placeholder=chS.cur==='arya'?'Dicta, escribe o escribe / para ver los comandos':'Escribe un mensaje o pega un link';
+  const nx=chById('ch-next'); nx.hidden=!(chS.cur==='arya'&&pend&&!chS.draft); nx.textContent='✨ Clasificar ('+pend+')'; nx.title='Clasificar pendientes ('+pend+')'; nx.setAttribute('aria-label',nx.title);
+  chById('ch-txt').placeholder=chS.cur==='arya'?'Escribe o dicta · / para comandos':'Escribe un mensaje o pega un link';
   chRenderAtt(); chCmdMenu(); chRenderLog(true); if(!chS.draft){ chS.pick=false; } chRenderPick(); chRenderG();
 }
 function chRenderAtt(){ const a=chById('ch-att'); if(a) a.innerHTML=chS.att.map((x,i)=>'<span class="ch-chip">'+chEsc(x.n)+' <button data-a="rmatt" data-id="'+i+'" aria-label="Quitar">✕</button></span>').join(''); }
@@ -521,9 +521,14 @@ async function chDeleteDraft(){
   } finally { chS.busy=false; }
   chRenderAll();
 }
+/* Íconos de la caja de escribir (líneas, del color del portal) */
+const CH_IC={
+  clip:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>',
+  mic:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/></svg>',
+  stop:'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>'};
 /* Dictar en la computadora: lo que dices se escribe en la caja; tú decides cuándo enviar */
 let chRec=null;
-function chMicStop(){ if(chRec){ const r=chRec; chRec=null; try{ r.stop(); }catch(e){} } const b=chById('ch-mic'); if(b){ b.classList.remove('on'); b.textContent='🎤'; b.title='Dictar con la voz'; } }
+function chMicStop(){ if(chRec){ const r=chRec; chRec=null; try{ r.stop(); }catch(e){} } const b=chById('ch-mic'); if(b){ b.classList.remove('on'); b.innerHTML=CH_IC.mic; b.title='Dictar con la voz'; } }
 function chMic(){
   if(chRec) return chMicStop();
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -535,7 +540,7 @@ function chMic(){
   r.onerror=e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed') shareToast('Da permiso al micrófono (candado junto a la dirección) y vuelve a intentar.'); else if(e.error!=='no-speech'&&e.error!=='aborted') shareToast('Se cortó el dictado. Toca 🎤 otra vez.'); };
   r.onend=()=>{ if(chRec===r) chMicStop(); };
   try{ r.start(); }catch(e){ shareToast('No se pudo iniciar el dictado.'); return; }
-  chRec=r; const b=chById('ch-mic'); if(b){ b.classList.add('on'); b.textContent='⏹'; b.title='Terminar de dictar'; } t.focus();
+  chRec=r; const b=chById('ch-mic'); if(b){ b.classList.add('on'); b.innerHTML=CH_IC.stop; b.title='Terminar de dictar'; } t.focus();
 }
 async function chSend(){
   chMicStop();
@@ -548,7 +553,7 @@ async function chSend(){
   } finally { chS.busy=false; }
   chRenderAll(); const L=chById('ch-log'); if(L) L.scrollTop=L.scrollHeight;
 }
-function chGrow(){ const t=chById('ch-txt'); if(!t) return; t.style.height='52px'; t.style.height=Math.min(t.scrollHeight+2,130)+'px'; t.style.overflowY=t.scrollHeight+2>130?'auto':'hidden'; }
+function chGrow(){ const t=chById('ch-txt'); if(!t) return; t.style.height='84px'; t.style.height=Math.min(Math.max(t.scrollHeight+2,84),180)+'px'; t.style.overflowY=t.scrollHeight+2>180?'auto':'hidden'; }
 async function chAttach(file){
   if(!file) return; if(file.size>8*1024*1024){ shareToast('El archivo pesa más de 8 MB.'); return; }
   try{ const ext=(file.name.split('.').pop()||'bin').toLowerCase().slice(0,8); const u=await dbUploadFile(file,'chat',ext,file.type); chS.att.push({n:file.name,u}); chRenderAtt(); }

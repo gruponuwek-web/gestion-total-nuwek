@@ -1801,21 +1801,23 @@ body.mv-on #notion-aviso{display:none!important}
 /* Encargos: estado en la nota original */
 .ch-enc{color:#7a6a1f}.ch-enc.ok,.mv-res.ok{color:#1f7a4d;font-weight:700}
 /* Dictar en la computadora */
-#ch-mic.on{background:#c0392b;color:#fff;border-radius:50%;animation:chMicP 1.2s infinite}
 @keyframes chMicP{50%{opacity:.6}}
 /* F7/F8/F9: los botones flotantes viven detrás de las ventanas del portal (z<100); el que está abierto, al frente de los otros dos */
 #notif-root{z-index:90}#pp-root{z-index:91}#ch-root{z-index:92}
 body:not(.mv-on)[data-top=nf] #notif-root,body[data-top=pp] #pp-root,body[data-top=ch] #ch-root{z-index:95}
-/* Chat 50% más grande en computadora, caja de escritura más cómoda */
+/* Chat 50% más grande en computadora: caja de escritura ancha, íconos apilados, ✨ legible junto a Cancelar */
 @media (min-width:601px){
   .ch-panel{width:510px;height:min(780px,calc(100vh - 60px))}
   .ch-m{font-size:1rem}
-  #ch-txt{font-size:1.12rem;height:52px;max-height:130px;padding:12px 14px;border-radius:12px}
-  .ch-compose{gap:10px}
-  .ch-compose button{font-size:1.35rem;width:40px;height:44px;flex:0 0 40px;border-radius:10px}
-  .ch-compose button:hover{background:#f0f0ea}
   .ch-ft{padding:10px 12px}
-  .ch-end{gap:10px;margin-top:6px}
-  .ch-end .ch-mini{padding:6px 12px;font-size:.95rem}
 }
-#ch-mic.on{border-radius:10px}
+.ch-compose{gap:8px;align-items:stretch}
+.ch-tools{display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.ch-tools button{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border:0;border-radius:10px;background:none;color:var(--green);cursor:pointer;padding:0}
+.ch-tools button:hover{background:#eef2ee}
+#ch-mic.on{background:#c0392b;color:#fff;border-radius:10px;animation:chMicP 1.2s infinite}
+#ch-txt{font-size:1.08rem;line-height:1.4;height:84px;max-height:180px;padding:10px 12px;border-radius:12px}
+.ch-end{gap:8px;margin-top:8px}
+.ch-end button{padding:8px 16px;font-size:.92rem}
+.ch-end .ch-mini{margin-right:0;padding:8px 18px;min-width:150px;background:#e6e6e0;color:var(--green-deep);font-weight:700;font-size:.92rem}
+.ch-end .ch-mini:hover{background:#dcdcd5}
