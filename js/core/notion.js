@@ -283,6 +283,7 @@ function notionAvisoCands(){
   return out.filter(c => c.start && now >= c.start - 5 * 60000 && now <= c.start + 20 * 60000).sort((a, b) => a.start - b.start);
 }
 function notionAvisoWatch(){
+  return;   // [2026-12-10] el aviso flotante se quitó: ahora es el botón «🎙 Grabar con Notion» dentro de la sesión (notionGrabar)
   if (typeof mv !== 'undefined' && mv.on){ if (notionAvisoCur) notionAvisoCerrar(); return; }   // en la versión de celular no se muestra
   if (notionSt.off || !notionWho() || document.hidden || notionAvisoCur) return;
   const c = notionAvisoCands().find(c => !notionAvisoVisto.has(c.sid + ':' + c.start)); if (!c) return;
@@ -302,6 +303,30 @@ function notionAvisoRender(){
 function notionAvisoNotion(){ const c = notionAvisoCur; if (!c) return; const u = notionLocal('page:' + c.sid) || ''; try{ window.location.href = u ? u.replace(/^https:\/\//, 'notion://') : 'notion://www.notion.so'; }catch(_){} }
 function notionAvisoGo(){ const c = notionAvisoCur; if (!c) return; try{ window.open(c.meet, '_blank', 'noopener'); }catch(_){} notionAvisoNotion(); notionAvisoCerrar(); }
 function notionAvisoCerrar(){ notionAvisoCur = null; notionAvisoRender(); }
+
+/* ---------- [NOTION · NOTA DE REUNIÓN 2026-12-10] botón «🎙 Grabar con Notion» en la pantalla de la sesión ----------
+   Pide al puente la nota de reunión del evento de Google Calendar de esta cita: es la misma que Notion crea al tocar el
+   evento («Start transcribing»). Si ya existe, Notion devuelve la misma. Abre el Meet (si hay) y la nota en la app de Notion.
+   Si algo falla, abre la página de la cita en Notion como antes y dice por qué. */
+const notionAppUrl = u => String(u || '').replace(/^https:\/\//, 'notion://');
+async function notionGrabar(sid, btn){
+  const s = (typeof sesFind === 'function' && sesFind() && sesFind().s) || null;
+  const meet = s && typeof gcalSubMeet === 'function' ? gcalSubMeet(s) : '';
+  if (meet){ try{ window.open(meet, '_blank', 'noopener'); }catch(_){} }
+  const known = notionLocal('nota:' + sid);
+  if (known){ window.location.href = notionAppUrl(known); return; }
+  const lbl = btn ? btn.innerHTML : ''; if (btn){ btn.disabled = true; btn.textContent = '⏳ Abriendo Notion…'; }
+  try{
+    const ev = notionGcalIds()[sid] || '';
+    const r = await notionCall({ action: 'notaReunion', sid, eventId: ev });
+    notionLocalSet('nota:' + sid, r.url);
+    window.location.href = notionAppUrl(r.url);
+  }catch(e){
+    const page = notionLocal('page:' + sid) || '';
+    if (typeof shareToast === 'function') shareToast('No se pudo abrir la nota de Notion: ' + (e.message || 'error') + (page ? ' Abro la página de la cita.' : ''));
+    if (page) window.location.href = notionAppUrl(page);
+  }finally{ if (btn){ btn.disabled = false; btn.innerHTML = lbl; } }
+}
 
 async function notionPushMine(){
   if (window.__bootStale){ notionPushSoon(); return; }   // [ARRANQUE INSTANTÁNEO] espera a los datos al día

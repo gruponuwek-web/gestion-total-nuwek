@@ -21,6 +21,11 @@
 //     Los permisos se guardan en las Propiedades del script como GTOKEN:<id de la persona> (solo editores del script los ven).
 //   - action "citaCorreo": manda a los contactos del cliente la invitación o el recordatorio de una cita con botones
 //     Confirmar / Reprogramar / Cancelar (ver [CITAS · CORREO CON CONFIRMACIÓN] al final). Solo Dirección, Gerencia y PM.
+//   - action "notaReunion": ▶ botón «🎙 Grabar con Notion» de la sesión. Pide a Notion la nota de reunión del EVENTO de
+//     Google Calendar de esa cita (la misma que Notion crea al tocar el evento, con «Start transcribing») y regresa su link.
+//     Si ya existe, Notion devuelve la misma; no duplica. Ver [NOTION · NOTA DE REUNIÓN] al final. Propiedades:
+//       NOTION_CUENTAS         = {"u_car":"<id de la cuenta de Google dentro de Notion Calendar>", ...}  ← por persona
+//       NOTION_TOKEN_PERSONAL  = (opcional) llave personal de Notion; si falta se intenta con NOTION_TOKEN
 // Las columnas se reconocen por su nombre (sin importar acentos ni mayúsculas) y por su tipo; las que no existan en la
 // tabla simplemente no se llenan. Si falta la columna de texto «ID portal», el script la crea sola.
 
@@ -110,11 +115,11 @@ function checkPass_(st) {
 }
 
 // ---------- Notion ----------
-function notion_(path, method, body, version) {
+function notion_(path, method, body, version, tok) {
   for (let i = 0; ; i++) {
     const opt = {
       method: method || 'get', muteHttpExceptions: true,
-      headers: { Authorization: 'Bearer ' + token_(), 'Notion-Version': version || NOTION_VERSION },
+      headers: { Authorization: 'Bearer ' + (tok || token_()), 'Notion-Version': version || NOTION_VERSION },
     };
     if (body) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); }
     const r = UrlFetchApp.fetch(NOTION + path, opt), code = r.getResponseCode();
@@ -459,6 +464,7 @@ function handle_(b) {
   }
   if (b.action === 'cita') return Object.assign({ ok: true, db: dbTag_() }, upsertCita_(b.cita));
   if (b.action === 'minutas') return Object.assign({ ok: true, db: dbTag_() }, minutas_(b.citas));
+  if (b.action === 'notaReunion') return notaReunion_(b, checkPass_(b.st));
   throw err_('Acción no permitida', 'accion', 400);
 }
 function doPost(e) {
@@ -934,4 +940,53 @@ function probarCorreo() {
   const n = Object.keys(PropertiesService.getScriptProperties().getProperties()).filter((x) => x.indexOf('CMAIL:') === 0).length;
   Logger.log('Citas con invitación enviada (reciben recordatorio automático): ' + n + (CM_AUTO ? '' : ' · CM_AUTO está apagado'));
   Logger.log('Disparador de recordatorios: ' + (ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === 'recordatoriosCitas') ? 'instalado ✔' : 'NO instalado ✘ (ejecuta instalarDisparadorCorreos)'));
+}
+
+// ================== [NOTION · NOTA DE REUNIÓN 2026-12-10] ==================
+// El portal manda el id de la cita (sid) y, si lo sabe, el id del evento de Google Calendar. Notion identifica los eventos
+// con el MISMO id que Google (comprobado el 10 dic 2026), así que basta decirle: cuenta + calendario + evento.
+//   - cuenta:    NOTION_CUENTAS[persona] (el «accountId» con que Notion Calendar ve su cuenta de Google)
+//   - calendario: el correo de su Google conectado al portal (GTOKEN:<persona>.email)
+//   - evento:    b.eventId, o se busca en su Google Calendar el evento del portal de esa cita (sid)
+// POST /v1/meeting_notes con calendar_event: «regresa la nota existente del evento, o la crea». La documentación dice que
+// acepta llaves personales o Workers: se usa NOTION_TOKEN_PERSONAL si existe; si no, se intenta con NOTION_TOKEN.
+const NOTA_VERSION = '2026-12-01';
+function notionCuenta_(who) {
+  let m = {}; try { m = JSON.parse(prop_('NOTION_CUENTAS') || '{}'); } catch (_) { throw err_('NOTION_CUENTAS no es un JSON válido.', 'config', 500); }
+  return String(m[who] || '').trim();
+}
+function gEventoDeCita_(who, sid) {
+  const row = gGet_(who); if (!row || !row.refresh_token) return '';
+  const acc = gToken_({ refresh_token: row.refresh_token, grant_type: 'refresh_token' }).access_token;
+  const q = 'privateExtendedProperty=' + encodeURIComponent('sid=' + sid) + '&singleEvents=true&maxResults=5&showDeleted=false';
+  const r = UrlFetchApp.fetch(GS_API + '?' + q, { headers: { Authorization: 'Bearer ' + acc }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return '';
+  const it = ((JSON.parse(r.getContentText()) || {}).items || []).filter((e) => e.status !== 'cancelled');
+  return it.length ? it[0].id : '';
+}
+function notaReunion_(b, who) {
+  const sid = String(b.sid || '').trim(); if (!sid) throw err_('Falta la cita.', 'datos', 400);
+  const cuenta = notionCuenta_(who);
+  if (!cuenta) throw err_('Falta tu cuenta de Notion Calendar en NOTION_CUENTAS (propiedades del script).', 'cuenta', 400);
+  const row = gGet_(who) || {}, cal = String(row.email || '').trim();
+  if (!cal) throw err_('Conecta tu Google Calendar en el portal para poder ligar la cita con Notion.', 'google', 400);
+  const ev = String(b.eventId || '').trim() || gEventoDeCita_(who, sid);
+  if (!ev) throw err_('Esta cita aún no está en tu Google Calendar. Espera a que se sincronice e intenta otra vez.', 'evento', 404);
+  const tok = prop_('NOTION_TOKEN_PERSONAL') || token_();
+  let d;
+  try { d = notion_('/meeting_notes', 'post', { calendar_event: { calendar: { account_id: cuenta, calendar_id: cal }, event_id: ev } }, NOTA_VERSION, tok); }
+  catch (e) {
+    if (e.status === 401 || e.status === 403) throw err_('Notion no aceptó la llave para crear notas de reunión' + (prop_('NOTION_TOKEN_PERSONAL') ? '' : ': agrega NOTION_TOKEN_PERSONAL (llave personal de Notion)') + '. Detalle: ' + e.message, 'llave', e.status);
+    throw e;
+  }
+  const n = d.meeting_note || {}, id = n.id || '';
+  const url = n.url || (id ? 'https://www.notion.so/' + nid_(id) : '');
+  if (!url) throw err_('Notion respondió sin la nota.', 'notion', 502);
+  return { ok: true, url, creada: !!d.created, evento: ev };
+}
+
+// ▶ Prueba desde el editor: cambia los datos y ejecuta. Muestra en el registro lo que responde Notion.
+function probarNotaReunion() {
+  const who = 'u_car', sid = 'PON_AQUI_EL_ID_DE_UNA_CITA';
+  try { Logger.log(JSON.stringify(notaReunion_({ sid }, who))); } catch (e) { Logger.log('Error ' + (e.status || '') + ': ' + e.message); }
 }
