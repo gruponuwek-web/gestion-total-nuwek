@@ -239,10 +239,15 @@ function chAryaLog(){
 /* Minuta general: ocultar o volver a ver lo ya palomeado (se recuerda por persona) */
 const chHideKey=()=>'nuwekMinHide_'+chMe();
 function chHideDone(){ try{ return localStorage.getItem(chHideKey())==='1'; }catch(e){ return false; } }
+const chNotasKey=()=>'nuwekMinNotas_'+chMe();
+function chNotasMode(){ try{ const v=localStorage.getItem(chNotasKey()); return v==='mes'||v==='ocultas'?v:'todas'; }catch(e){ return 'todas'; } }
+const chLocalYM=ts=>{ const d=new Date(ts); return isNaN(d)?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
 function chMinBar(){
   const b=chById('ch-minbar'); if(!b) return; const on=chS.open&&chS.view==='min'&&!chS.draft; b.hidden=!on; if(!on) return;
   const me=chMe(), n=chS.items.filter(x=>x.tipo==='palomeo'&&x.hecho&&(x.user_id===me||x.responsable===me)).length, hide=chHideDone();
-  b.innerHTML=hide?'<span>'+n+' hecho(s) ocultos</span><button data-a="mindone">👁 Ver hechos</button>':'<span>'+n+' hecho(s) a la vista</span><button data-a="mindone"'+(n?'':' disabled')+'>🧹 Ocultar hechos</button>';
+  const nm=chNotasMode();
+  b.innerHTML='<div class="ch-mb"><small>Palomeos · '+n+' hecho(s)</small>'+(hide?'<button data-a="mindone">👁 Ver hechos</button>':'<button data-a="mindone"'+(n?'':' disabled')+'>🧹 Ocultar hechos</button>')+'</div>'
+    +'<div class="ch-mb"><small>Notas</small><div class="ch-seg">'+[['mes','Este mes'],['todas','Todas'],['ocultas','Ocultar']].map(([k,l])=>'<button data-a="minnotas" data-id="'+k+'"'+(nm===k?' class="on"':'')+'>'+l+'</button>').join('')+'</div></div>';
 }
 function chMinuta(){
   const me=chMe();
@@ -251,8 +256,11 @@ function chMinuta(){
   const g=chGroupPalos(mine.map(x=>Object.assign({},x,{cliente:(store.client(x.cliente_id)||{}).name||'Sin cliente',proyecto:(store.project(x.proyecto_id)||{}).name||'Sin proyecto'})));
   let h='<div class="ch-sec">Palomeos</div>'+(g.length?'':'<div class="ch-hint">'+(hide&&nDone?'Todo al día. 👏 Tienes '+nDone+' palomeo(s) hecho(s) ocultos.':'Aún no hay palomeos.')+'</div>');
   h+=g.map(c=>'<div class="ch-m ch-wide"><p class="ch-cli">'+chEsc(c.cliente)+'</p>'+c.proyectos.map(p=>'<p class="ch-pro">'+chEsc(p.proyecto)+'</p>'+p.items.map(x=>'<div class="ch-row ch-between"><label class="ch-chk"><input type="checkbox" data-a="tick" data-id="'+x.id+'"'+(x.hecho?' checked':'')+'><span>'+chLive(x.texto)+' <small class="ch-hint">· '+chEsc(chNom(x.responsable||x.user_id))+'</small></span></label><button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button></div>').join('')).join('')+'</div>').join('');
-  const notas=chS.items.filter(x=>(x.tipo==='nota'||x.tipo==='mensaje')&&x.user_id===me).sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
-  h+='<div class="ch-sec">Notas</div>'+(notas.length?'':'<div class="ch-hint">Aún no hay notas.</div>');
+  const todas=chS.items.filter(x=>(x.tipo==='nota'||x.tipo==='mensaje')&&x.user_id===me).sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
+  const nm=chNotasMode(), mes=todayISO().slice(0,7);
+  const notas=nm==='ocultas'?[]:nm==='mes'?todas.filter(x=>chLocalYM(x.ts)===mes):todas, fuera=todas.length-notas.length;
+  h+='<div class="ch-sec">Notas</div>'+(notas.length?'':'<div class="ch-hint">'+(!todas.length?'Aún no hay notas.':nm==='ocultas'?'Notas ocultas ('+todas.length+'). Toca «Todas» o «Este mes» abajo para verlas.':'No hay notas de este mes.')+'</div>');
+  if(notas.length&&fuera) h+='<div class="ch-hint">Viendo las de este mes · '+fuera+' de meses anteriores ocultas.</div>';
   h+=notas.map(x=>{ const para=chMids(x).map(id=>chS.msgs.find(y=>y.id===id)).filter(Boolean).map(m=>chNom(m.para)).join(', ');
     return '<div class="ch-m ch-wide">'+(x.tipo==='mensaje'?'<span class="ch-tag">💬 Enviada a '+chEsc(para)+'</span><br>':'')+chLive(x.texto)+'<div class="ch-meta"><span>'+chHora(x.ts)+'</span>'+(x.editado?'<span>editado</span>':'')+'<button data-a="eitem" data-id="'+x.id+'" aria-label="Corregir">✏️</button></div></div>'; }).join('');
   return h;
@@ -621,6 +629,7 @@ document.addEventListener('click',async e=>{
   else if(a==='dno'){ chS.draft=null; chS.sure=false; chRenderAll(); }
   else if(a==='del') chDeleteDraft();
   else if(a==='tick'){ const x=chS.items.find(i=>i.id===id); if(x){ const v=b.checked; if(!await chSaveItem(Object.assign({},x,{hecho:v}))){ b.checked=!v; } else{ chMinBar(); if(v&&chHideDone()) setTimeout(()=>{ if(chS.view==='min') chRenderLog(); },700); } } }
+  else if(a==='minnotas'){ try{ localStorage.setItem(chNotasKey(),id); }catch(e){} chRenderLog(); }
   else if(a==='mindone'){ try{ localStorage.setItem(chHideKey(),chHideDone()?'0':'1'); }catch(e){} chRenderLog(); }
 });
 document.addEventListener('change',e=>{
