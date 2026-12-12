@@ -1831,3 +1831,12 @@ body:not(.mv-on)[data-top=nf] #notif-root,body[data-top=pp] #pp-root,body[data-t
 .ch-seg{display:flex;background:#f1f1ed;border-radius:10px;padding:3px;gap:2px}
 .ch-minbar .ch-seg button{background:none;padding:6px 12px;border-radius:8px;font-weight:600;color:#555}
 .ch-minbar .ch-seg button.on{background:#fff;color:var(--green-deep);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
+/* [MINUTA · INICIO 2026-12-12] encabezado compacto, menú ⋯, quién está en una línea, selección previa en la cita */
+.mn-h>div:first-child{min-width:0;flex:1}.mn-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mn-m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mn-hr{flex:none}
+.mn-dots{font-size:1.1rem;line-height:1;padding:0}
+.mn-menu{position:absolute;right:10px;top:46px;width:200px;background:#fff;color:var(--ink,#1d2b26);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.22);padding:5px;z-index:5}
+.mn-menu a{display:block;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:.8rem;font-weight:600;color:inherit}.mn-menu a:hover{background:#f1f3ee}
+.mn-who{display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted);margin:2px 0 8px;flex-wrap:wrap}.mn-who span{color:var(--ink,#1d2b26);font-weight:600}.mn-who a,.mn-lk2{cursor:pointer;color:var(--green);font-weight:700;font-size:.74rem;margin-left:6px;text-transform:none;letter-spacing:0}
+.mn-det{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.mn-det summary{cursor:pointer;font-size:.8rem;font-weight:600;color:var(--muted)}
+.mn-inrow{margin-top:0;margin-bottom:8px}
