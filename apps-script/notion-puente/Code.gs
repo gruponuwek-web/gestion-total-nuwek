@@ -719,8 +719,8 @@ function gcalServidor() {
 /* correr UNA vez a mano para crear el disparador */
 function instalarDisparadorGoogle() {
   ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === 'gcalServidor').forEach((t) => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('gcalServidor').timeBased().everyMinutes(1).create();
-  Logger.log('Disparador listo: gcalServidor corre cada minuto.');
+  ScriptApp.newTrigger('gcalServidor').timeBased().everyMinutes(10).create();
+  Logger.log('Disparador listo: gcalServidor corre cada 10 minutos.');
 }
 
 /* ▶ diagnosticoGoogle: dice quién está conectado, quién no, y qué le falta a cada quien en Google (no cambia nada) */
