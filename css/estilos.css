@@ -1843,3 +1843,6 @@ body:not(.mv-on)[data-top=nf] #notif-root,body[data-top=pp] #pp-root,body[data-t
 .mn-cfind{display:flex;gap:8px;margin:8px 0}.mn-cfind input{flex:1;min-width:0}
 .mn-cnew{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;padding:8px;background:#f6f5ee;border-radius:10px}.mn-cnew input{flex:1 1 140px;min-width:0;border:1.5px solid var(--line);border-radius:8px;padding:6px 9px;font-size:.84rem}
 .mn-clist{max-height:200px;overflow:auto}
+/* [2026-12-14] la zona donde caen las notas, en gris clarito */
+.mn-lines{background:#f3f3f0;border-color:#e6e6e0}.mn-ln:hover{background:#fff}
+.mn-pc{margin-top:6px}.mn-pc .mn-cfind input{border:1.5px solid var(--line);border-radius:9px;padding:6px 9px;font-size:.84rem;font-family:inherit}.mn-pc .mn-clist{max-height:130px}button.mn-addp.cli{cursor:pointer;font-family:inherit}
