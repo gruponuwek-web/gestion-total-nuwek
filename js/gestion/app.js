@@ -812,7 +812,7 @@ function viewClientes(){
   const rest=store.d.clients.filter(c=>!favs.includes(c.id)).filter(vis);
   const add=can('clientes')?`<div class="card click" style="display:flex;align-items:center;justify-content:center;color:var(--muted);border-style:dashed" onclick="openClientForm()">+ Nuevo cliente</div>`:'';
   return `
-    <div class="sec-title"><h2>Clientes</h2>${can('clientes')&&inact.length?`<button class="btn ghost sm" onclick="showInactive=!showInactive;render()">${showInactive?'Ocultar':'Ver'} inactivos (${inact.length})</button>`:''}</div>
+    <div class="op-hello" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><h2>Clientes</h2><div class="muted">Cartera de Nuwek · tus clientes favoritos y todos los demás</div></div>${can('clientes')&&inact.length?`<button class="btn ghost sm" onclick="showInactive=!showInactive;render()">${showInactive?'Ocultar':'Ver'} inactivos (${inact.length})</button>`:''}</div>
     ${favList.length?`<div class="fav-title">★ Favoritos</div><div class="grid cols-3">${favList.map(card).join('')}</div><div class="fav-title" style="margin-top:22px">Todos los clientes</div>`:''}
     <div class="grid cols-3">${rest.map(card).join('')}
       ${add}
@@ -3105,8 +3105,7 @@ function viewCatalogos(){
     ['🛠️','Taller de catálogos abierto','Escoge una pestaña para crear o ajustar lo que usa todo el portal. Lo que hagas aquí lo heredan los proyectos nuevos.']];
   const em=EMPTY[catEmptyN%EMPTY.length];
   const body=catTab&&panes[catTab]?panes[catTab]():`<div class="cat-empty"><div class="cat-empty-i">${em[0]}</div><b>${em[1]}</b><p>${em[2]}</p></div>`;
-  return `<div class="crumb">Catálogos</div><div class="sec-title"><h2>Catálogos</h2></div>
-    <p class="muted">La base reutilizable. Los <b>Servicios</b> son plantillas: al crear un proyecto precargan sus frentes y tareas.</p>
+  return `<div class="op-hello"><h2>Catálogos</h2><div class="muted">La base reutilizable. Los <b>Servicios</b> son plantillas: al crear un proyecto precargan sus frentes y tareas.</div></div>
     <div class="ptabs">${bars}</div>${body}`;
 }
 let catTab='', catEmptyN=0;
