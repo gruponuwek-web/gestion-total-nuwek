@@ -811,7 +811,7 @@ function viewClientes(){
   const favList=favs.map(id=>store.client(id)).filter(Boolean).filter(vis);
   const rest=store.d.clients.filter(c=>!favs.includes(c.id)).filter(vis);
   const add=can('clientes')?`<div class="card click" style="display:flex;align-items:center;justify-content:center;color:var(--muted);border-style:dashed" onclick="openClientForm()">+ Nuevo cliente</div>`:'';
-  return `<div class="crumb">Clientes</div>
+  return `
     <div class="sec-title"><h2>Clientes</h2>${can('clientes')&&inact.length?`<button class="btn ghost sm" onclick="showInactive=!showInactive;render()">${showInactive?'Ocultar':'Ver'} inactivos (${inact.length})</button>`:''}</div>
     ${favList.length?`<div class="fav-title">★ Favoritos</div><div class="grid cols-3">${favList.map(card).join('')}</div><div class="fav-title" style="margin-top:22px">Todos los clientes</div>`:''}
     <div class="grid cols-3">${rest.map(card).join('')}
