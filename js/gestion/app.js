@@ -2298,6 +2298,21 @@ function quickModal(){
       <div class="field"><label>Nombre del frente</label><input id="qm-name" value="${esc(cur.name)}" placeholder="Ej. Onboarding"></div>
       <div class="field"><label>Color</label>${colorPicker(cur.color)}</div>
       <div class="wiz-actions"><button class="btn ghost" onclick="closeQM()">Cancelar</button><button class="btn" onclick="${qm.kind==='svFrenteEdit'?'saveSvcFrenteEdit()':'saveSvcFrente()'}">Guardar</button></div>`;
+  } else if(qm.kind==='aryaEdit'){
+    const u=store.d.staff.find(x=>x.id==='arya')||{name:'Arya'};
+    inner=`<div class="pers-modal"><h3>Perfil de Arya</h3>
+      <div class="muted" style="font-size:.82rem;margin:-4px 0 12px">Arya es la asistente del portal: no tiene sueldo, contraseña ni permisos. Aquí solo se cambia cómo se ve.</div>
+      <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">
+        <div id="pers-photo-prev" class="pers-photo" style="${u.photo?`background-image:url('${esc(u.photo)}')`:''}">${u.photo?'':'A'}</div>
+        <div><input type="hidden" id="qm-photo" value="${esc(u.photo||'')}">
+          <input type="file" accept="image/*" onchange="persPhotoPick(this)" style="font-size:.8rem">
+          <div class="hint" id="qm-photo-hint">Foto JPG/PNG · se comprime sola. Espera a «Foto lista ✓» antes de guardar.</div></div>
+      </div>
+      <div class="field"><label>Nombre</label><input id="qm-fname" value="${esc(u.name||'Arya')}"></div>
+      <div class="field"><label>Cargo</label><input id="qm-role" value="${esc(u.role||'Asistente de Nuwek')}" placeholder="Asistente de Nuwek"></div>
+      <div class="field"><label>Color</label><input type="color" id="qm-color" value="${esc(u.color||'#3f7d6e')}"></div>
+      <div class="wiz-actions"><button class="btn ghost" onclick="closeQM()">Cancelar</button><button class="btn" onclick="saveAryaEdit()">Guardar</button></div>
+    </div>`;
   } else if(qm.kind==='persona' || qm.kind==='personaEdit'){
     const u=qm.kind==='personaEdit'?store.d.staff.find(x=>x.id===qm.uid):{name:'',role:'',rate:'',color:'#3f7d6e'};
     const h=u.health||{}, cp=u.computer||{};
@@ -2616,6 +2631,8 @@ function readPerson(){
   };
 }
 function saveStaff(){const o=readPerson();if(!o)return;if(!o.name){alert('Escribe al menos el nombre.');return;}store.addStaff(o);qm=null;render();}
+function openAryaEdit(){qm={kind:'aryaEdit'};render();}
+function saveAryaEdit(){ const n=(val('qm-fname')||'').trim(); if(!n){alert('Escribe el nombre.');return;} store.updateStaff('arya',{name:n,firstName:n,role:(val('qm-role')||'').trim(),color:val('qm-color')||'#3f7d6e',photo:val('qm-photo')||''}); qm=null; render(); }
 function saveStaffEdit(){const o=readPerson();if(!o)return;if(!o.name){alert('Escribe al menos el nombre.');return;}store.updateStaff(qm.uid,o);qm=null;render();}
 function openStaffEdit(uid){qm={kind:'personaEdit',uid};render();}
 function toggleStaff(uid){store.toggleStaffActive(uid);render();}
@@ -3023,6 +3040,12 @@ function viewCatalogos(){
     </div>`;
   }).join('');
   const staffRow=(u)=>{
+    if(u.id==='arya') return `<div class="cat-row">
+      ${avatar(u,true)} <span class="cat-nm">${esc(u.name||'Arya')}</span>
+      <span class="muted" style="font-size:.82rem">${esc(u.role||'Asistente de Nuwek')} · no es persona del equipo</span>
+      <span class="pill green">Asistente</span>
+      <span class="cat-ops"><button class="btn ghost sm" title="Editar" onclick="openAryaEdit()">✏️</button></span>
+    </div>`;
     const inactive=u.active===false;
     return `<div class="cat-row ${inactive?'off':''}">
       ${avatar(u,true)} <span class="cat-nm">${fullName(u)}</span>
@@ -3033,8 +3056,8 @@ function viewCatalogos(){
     </div>`;
   };
   const TEAM_ORDER=['Directivo','Gerencial','Consulting','Sales','Marketing','Apoyo'];
-  const activeStaffL=store.d.staff.filter(u=>u.active!==false);
-  const inactiveStaffL=store.d.staff.filter(u=>u.active===false);
+  const activeStaffL=store.d.staff.filter(u=>u.active!==false||u.id==='arya').map(u=>u.id==='arya'?Object.assign({},u,{team:'Apoyo'}):u);
+  const inactiveStaffL=store.d.staff.filter(u=>u.active===false&&u.id!=='arya');
   const known=new Set(TEAM_ORDER);
   const groups=[];
   TEAM_ORDER.forEach(tm=>{ const list=activeStaffL.filter(u=>u.team===tm); if(list.length) groups.push([tm,list]); });
