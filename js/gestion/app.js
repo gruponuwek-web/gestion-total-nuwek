@@ -810,13 +810,10 @@ function viewClientes(){
   const inact=store.d.clients.filter(c=>c.activo===false); const vis=c=>showInactive||c.activo!==false;
   const favList=favs.map(id=>store.client(id)).filter(Boolean).filter(vis);
   const rest=store.d.clients.filter(c=>!favs.includes(c.id)).filter(vis);
-  const add=can('clientes')?`<div class="card click" style="display:flex;align-items:center;justify-content:center;color:var(--muted);border-style:dashed" onclick="openClientForm()">+ Nuevo cliente</div>`:'';
   return `
-    <div class="op-hello" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><h2>Clientes</h2><div class="muted">Cartera de Nuwek · tus clientes favoritos y todos los demás</div></div>${can('clientes')&&inact.length?`<button class="btn ghost sm" onclick="showInactive=!showInactive;render()">${showInactive?'Ocultar':'Ver'} inactivos (${inact.length})</button>`:''}</div>
+    <div class="op-hello" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><h2>Clientes</h2><div class="muted">Cartera de Nuwek · tus clientes favoritos y todos los demás</div></div><div style="display:flex;gap:8px;align-items:center">${can('clientes')&&inact.length?`<button class="btn ghost sm" onclick="showInactive=!showInactive;render()">${showInactive?'Ocultar':'Ver'} inactivos (${inact.length})</button>`:''}${can('clientes')?`<button class="btn sm" onclick="openClientForm()">+ Nuevo cliente</button>`:''}</div></div>
     ${favList.length?`<div class="fav-title">★ Favoritos</div><div class="grid cols-3">${favList.map(card).join('')}</div><div class="fav-title" style="margin-top:22px">Todos los clientes</div>`:''}
-    <div class="grid cols-3">${rest.map(card).join('')}
-      ${add}
-    </div>`;
+    <div class="grid cols-3">${rest.map(card).join('')}</div>`;
 }
 
 /* ================== CLIENTE ================== */
