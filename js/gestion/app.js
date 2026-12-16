@@ -3072,7 +3072,7 @@ function viewCatalogos(){
     </div>`;
   }).join('') || '<div class="muted">Sin personal.</div>';
   const tags=store.d.tags.map(t=>`<span class="chip tag-chip"><span class="tag-sw" style="background:${t.color}"></span>${t.name} <button class="chip-e" title="Editar" onclick="openTagEdit('${esc(t.name)}')">✏️</button><button class="chip-x" title="Eliminar" onclick="delTag('${esc(t.name)}')">×</button></span>`).join('') || '<span class="muted">Sin etiquetas</span>';
-  const CT=[['servicios','🧩 Servicios'],['personal','👥 Personal Nuwek'],['etiquetas','🏷️ Etiquetas'],['accesos','🔑 Accesos de clientes'],['permisos','🔐 Permisos y accesos'],['importar','⬆ Importar tareas'],['login','🎨 Apariencia del login']];
+  const CT=[['serv_etq','🧩 Servicios y etiquetas'],['personal','👥 Personal Nuwek'],['accesos','🔑 Accesos de clientes'],['permisos','🔐 Permisos y accesos'],['importar','⬆ Importar tareas'],['login','🎨 Apariencia del login']];
   const bars=CT.map(([k,l])=>`<button class="${catTab===k?'active':''}" onclick="setCatTab('${k}')">${l}</button>`).join('');
   const panes={servicios:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Servicios</h2><button class="btn sm" onclick="openSvcForm()">+ Nuevo servicio</button></div>
     <div class="svc-list">${svc||'<div class="muted">Sin servicios.</div>'}</div>
@@ -3105,11 +3105,13 @@ function viewCatalogos(){
     ['🪄','¡Nada seleccionado, todo por inventar!','Toca una pestaña de arriba: ahí puedes dar de alta servicios, personal, etiquetas, importar tareas o cambiarle la cara al login.'],
     ['🛠️','Taller de catálogos abierto','Escoge una pestaña para crear o ajustar lo que usa todo el portal. Lo que hagas aquí lo heredan los proyectos nuevos.']];
   const em=EMPTY[catEmptyN%EMPTY.length];
+  panes.serv_etq=()=>`<div class="subtoggle"><button class="${svcSec==='servicios'?'on':''}" onclick="setSvcSec('servicios')">Servicios</button><button class="${svcSec==='etiquetas'?'on':''}" onclick="setSvcSec('etiquetas')">Etiquetas</button></div>`+panes[svcSec]();
   const body=catTab&&panes[catTab]?panes[catTab]():`<div class="cat-empty"><div class="cat-empty-i">${em[0]}</div><b>${em[1]}</b><p>${em[2]}</p></div>`;
   return `<div class="subnav">${bars}</div><div class="op-hello"><h2>Catálogos</h2><div class="muted">La base reutilizable. Los <b>Servicios</b> son plantillas: al crear un proyecto precargan sus frentes y tareas.</div></div>
     ${body}`;
 }
-let catTab='', catEmptyN=0, permSec='portal';
+let catTab='', catEmptyN=0, permSec='portal', svcSec='servicios';
+function setSvcSec(k){ svcSec=k; render(); }
 function setPermSec(k){ permSec=k; render(); }
 function setCatTab(k){ if(catTab===k){ catTab=''; catEmptyN++; } else catTab=k; render(); }
 
