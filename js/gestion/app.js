@@ -1249,7 +1249,7 @@ function saveGestFilter(){ const name=(val('gf-name')||'').trim(); if(!name){ale
   const i=list.findIndex(x=>x.id===f.id); if(i>=0) list[i]=f; else list.push(f);
   saveGestFilters(list); qm=null; applyGestFilter(f.id); }
 function delGestFilter(){ if(!confirm('¿Eliminar esta vista?')) return; saveGestFilters(gestFilters().filter(x=>x.id!==qm.fid)); if(gestFilterId===qm.fid) clearGestFilter(true); qm=null; render(); }
-function gestTabsHtml(){ return `<div class="subtoggle gest-tabs"><button class="${gestSub==='cal'?'on':''}" onclick="setGestSub('cal')">Calendario</button><button class="${gestSub==='asig'?'on':''}" onclick="setGestSub('asig')">Asignaciones</button><button class="${gestSub==='citas'?'on':''}" onclick="setGestSub('citas')">📅 Citas</button><button class="${gestSub==='min'?'on':''}" onclick="setGestSub('min')">📝 Minutas</button><button class="${gestSub==='daily'?'on':''}" onclick="setGestSub('daily')">☀️ Daily</button><button class="${gestSub==='dir'?'on':''}" onclick="setGestSub('dir')">📇 Directorio</button></div>`; }
+function gestTabsHtml(){ return `<div class="subnav"><button class="${gestSub==='cal'?'active':''}" onclick="setGestSub('cal')">Calendario</button><button class="${gestSub==='asig'?'active':''}" onclick="setGestSub('asig')">Asignaciones</button><button class="${gestSub==='citas'?'active':''}" onclick="setGestSub('citas')">📅 Citas</button><button class="${gestSub==='min'?'active':''}" onclick="setGestSub('min')">📝 Minutas</button><button class="${gestSub==='daily'?'active':''}" onclick="setGestSub('daily')">☀️ Daily</button><button class="${gestSub==='dir'?'active':''}" onclick="setGestSub('dir')">📇 Directorio</button></div>`; }
 /* ===== 📇 Directorio: equipo Nuwek + contactos de clientes (correo y teléfono para contactar rápido) ===== */
 let dirTab='all', dirQ='', dirOpen={};
 const dirNorm=t=>String(t==null?'':t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
@@ -1281,8 +1281,8 @@ function gestDirView(){
   const cAll=store.d.clients.filter(c=>c.activo!==false).slice().sort((a,b)=>a.name.localeCompare(b.name)); const cFav=cAll.filter(c=>favs.has(c.id)), cRest=cAll.filter(c=>!favs.has(c.id));
   const cls=(cFav.length?`<div class="dir-sep">★ Favoritos</div>${cFav.map(mkCli).join('')}<div class="dir-sep">Todos los clientes</div>`:'')+cRest.map(mkCli).join('');
   const showN=dirTab!=='cli', showC=dirTab!=='nuwek';
-  return `<div class="op-hello"><h2>Gestión</h2><div class="muted">Directorio · correos y teléfonos para contactar rápido</div></div>
-    <div class="gest-row1">${gestTabsHtml()}<div class="subtoggle"><button class="${dirTab==='all'?'on':''}" onclick="setDirTab('all')">Todos</button><button class="${dirTab==='nuwek'?'on':''}" onclick="setDirTab('nuwek')">Equipo Nuwek</button><button class="${dirTab==='cli'?'on':''}" onclick="setDirTab('cli')">Clientes</button></div></div>
+  return gestTabsHtml()+`<div class="op-hello"><h2>Gestión</h2><div class="muted">Directorio · correos y teléfonos para contactar rápido</div></div>
+    <div class="gest-row1"><div class="subtoggle"><button class="${dirTab==='all'?'on':''}" onclick="setDirTab('all')">Todos</button><button class="${dirTab==='nuwek'?'on':''}" onclick="setDirTab('nuwek')">Equipo Nuwek</button><button class="${dirTab==='cli'?'on':''}" onclick="setDirTab('cli')">Clientes</button></div></div>
     <div class="kb-ctl"><label class="filt" style="flex:1;min-width:220px"><span class="glabel">Buscar</span><input id="dir-q" class="filter-val" style="width:100%" placeholder="Escribe un nombre (Car…), cliente, correo o teléfono (7751…)" value="${esc(dirQ)}" oninput="dirFilter(this.value)"></label><span class="dir-all"><a onclick="dirAll(true)">Abrir todos</a> · <a onclick="dirAll(false)">Cerrar todos</a></span></div>
     <div class="dir-wrap">${showN?nuw:''}${showC?cls:''}</div>`; }
 /* ===== ☀️ Daily: una pantalla para la junta diaria, persona por persona (se inicia SOLO desde aquí) ===== */
@@ -1346,8 +1346,8 @@ function dailyHist(t){ return (t.subtasks||[]).filter(x=>isDailySub(t,x)).sort((
 function dailyHistRow(t,x){ const isSel=(dailyCurSub(t)||{}).id===x.id; const ms=(x.minutas||[]).slice().sort((a,b)=>a.start<b.start?1:-1); const cur=ms.find(m=>m.estado==='curso'); const ls=ms.flatMap(m=>(m.lines||[]).filter(l=>l.kind==='n'&&l.chk)); const ppl=[...new Set([x.personId,...(x.team||[])].filter(Boolean))].map(id=>store.d.staff.find(u=>u.id===id)).filter(Boolean);
   return `<div class="dl-hr${isSel?' sel':''}"><div class="dl-hd"><b>${esc(dLabel(dailyDateOf(x)))}</b><span class="muted">${esc(['dom','lun','mar','mié','jue','vie','sáb'][isoWeekday(dailyDateOf(x))]||'')}</span></div><div class="dl-hp">${ppl.slice(0,6).map(u=>avatar(u,true)).join('')}</div><div class="dl-hs">${cur?'<span class="dl-live">● en curso</span>':ms.length?'<span class="muted">cerrada</span>':'<span class="muted">sin minuta</span>'}${ls.length?` · ☐ ${ls.filter(l=>l.done).length}/${ls.length}`:''}</div><div class="dl-ha"><button class="dl-go" onclick="setDailySel('${x.id}');window.scrollTo(0,0)">Ver esta sesión</button>${ms.length?`<button class="dl-go" onclick="mnSumOpen('${t.id}','${x.id}')">📝 Ver minuta</button>`:''}<button class="dl-go" onclick="openTaskHi('${t.id}','${x.id}')">Abrir</button></div></div>`; }
 function gestDailyView(){
-  const areas=dailyAreas(); const hd=`<div class="op-hello"><h2>Gestión</h2><div class="muted">☀️ Daily · la junta diaria, persona por persona</div></div>`;
-  if(!areas.length) return hd+`<div class="gest-row1">${gestTabsHtml()}</div><div class="lock" style="margin-top:14px">Todavía no hay áreas de Daily.<br><span class="muted">Abre una tarea (por ejemplo «WBR's») → ✏️ Editar → marca <b>☀️ Tarea de Daily del área</b>.${can('daily')?'':' Pídeselo a PM, Gerencia o Dirección.'}</span></div>`;
+  const areas=dailyAreas(); const hd=gestTabsHtml()+`<div class="op-hello"><h2>Gestión</h2><div class="muted">☀️ Daily · la junta diaria, persona por persona</div></div>`;
+  if(!areas.length) return hd+`<div class="lock" style="margin-top:14px">Todavía no hay áreas de Daily.<br><span class="muted">Abre una tarea (por ejemplo «WBR's») → ✏️ Editar → marca <b>☀️ Tarea de Daily del área</b>.${can('daily')?'':' Pídeselo a PM, Gerencia o Dirección.'}</span></div>`;
   if(!dailyTid||!areas.some(t=>t.id===dailyTid)) dailyTid=areas[0].id; const t=store.task(dailyTid);
   const cs=dailyCurSub(t); const ppl=dailyPeopleOf(cs); if(ppl.length&&!ppl.some(u=>u.id===dailyPerson)) dailyPerson=ppl[0].id;
   const todayS=dailyTodaySub(t); const today=cs; const isToday=!!cs&&cs===todayS; const future=!!cs&&dailyDateOf(cs)>todayISO(); const todayMin=today&&(today.minutas||[]).slice().sort((a,b)=>a.start<b.start?1:-1)[0];
@@ -1375,7 +1375,7 @@ function gestDailyView(){
   const mesLbl=m=>{ const [y,mm]=m.split('-'); return MESES[+mm-1]+' '+y; };
   const histHtml=`<div class="dl-bk dl-cmp"><div class="dl-bh">🗂 Historial de Daily <span class="dl-n">${histF.length}</span><select class="dl-mes" title="Filtrar por mes" onchange="dailyHistMes=this.value;dailyHistN=8;render()">${meses.map(m=>`<option value="${m}" ${m===mesSel?'selected':''}>${mesLbl(m)}</option>`).join('')}<option value="todos" ${mesSel==='todos'?'selected':''}>Todos los meses</option></select></div>${histF.length?histF.slice(0,dailyHistN).map(x=>dailyHistRow(t,x)).join('')+(histF.length>dailyHistN?`<div class="dl-em"><a class="dl-tgl" style="margin:0" onclick="dailyHistN+=10;render()">Ver más (${histF.length-dailyHistN})</a></div>`:''):'<div class="muted dl-em">No hay Daily en este mes.</div>'}</div>`;
   const body2=body+histHtml;
-  return hd+`<div class="gest-row1">${gestTabsHtml()}<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="filt"><span class="glabel">Área</span><select class="filter-val" onchange="setDailyArea(this.value)">${areas.map(a=>{ const p=store.project(a.projectId); return `<option value="${a.id}" ${a.id===dailyTid?'selected':''}>${esc((store.client(p.clientId)||{}).name||'')} · ${esc(a.name)}</option>`; }).join('')}</select></label>${hist.length?`<label class="filt"><span class="glabel">Sesión</span><select class="filter-val" onchange="setDailySel(this.value)">${hist.filter(x=>dailyDateOf(x).slice(0,7)>=todayISO().slice(0,7)||(cs&&x.id===cs.id)).map(x=>{ const d=dailyDateOf(x); const m=(x.minutas||[]).length; return `<option value="${x.id}" ${cs&&x.id===cs.id?'selected':''}>${esc(dLabel(d))} · ${['dom','lun','mar','mié','jue','vie','sáb'][isoWeekday(d)]}${d===todayISO()?' · HOY':''}${d>todayISO()?' · próxima':''} · ${dailyPeopleOf(x).length} pers.${m?' · con minuta':''}</option>`; }).join('')}</select></label>`:''}${btn}</div></div>${links}${body2}`; }
+  return hd+`<div class="gest-row1"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="filt"><span class="glabel">Área</span><select class="filter-val" onchange="setDailyArea(this.value)">${areas.map(a=>{ const p=store.project(a.projectId); return `<option value="${a.id}" ${a.id===dailyTid?'selected':''}>${esc((store.client(p.clientId)||{}).name||'')} · ${esc(a.name)}</option>`; }).join('')}</select></label>${hist.length?`<label class="filt"><span class="glabel">Sesión</span><select class="filter-val" onchange="setDailySel(this.value)">${hist.filter(x=>dailyDateOf(x).slice(0,7)>=todayISO().slice(0,7)||(cs&&x.id===cs.id)).map(x=>{ const d=dailyDateOf(x); const m=(x.minutas||[]).length; return `<option value="${x.id}" ${cs&&x.id===cs.id?'selected':''}>${esc(dLabel(d))} · ${['dom','lun','mar','mié','jue','vie','sáb'][isoWeekday(d)]}${d===todayISO()?' · HOY':''}${d>todayISO()?' · próxima':''} · ${dailyPeopleOf(x).length} pers.${m?' · con minuta':''}</option>`; }).join('')}</select></label>`:''}${btn}</div></div>${links}${body2}`; }
 function setGestSub(v){ gestSub=v; if(v==='citas'||v==='min') gestScope='mes'; else if(gestScope==='todo') gestScope='mes'; render(); }
 function setGestScope(s){ gestScope=s; render(); }
 function setGestProject(v){ gestProject=v; render(); }
@@ -1413,9 +1413,8 @@ function viewGestion(){
   if(gestSub==='dir') return gestDirView();
   if(gestSub==='daily') return gestDailyView();
   const body = gestSub==='asig' ? gestAsignaciones(R) : gestSub==='citas' ? gestCitas() : gestSub==='min' ? gestMinutas() : gestCalendar(R);
-  return `<div class="op-hello"><h2>Gestión</h2><div class="muted">Vista de mando · ${gestSub==='asig'?'quién trabaja en qué':'calendario del equipo'}</div></div>
+  return gestTabsHtml()+`<div class="op-hello"><h2>Gestión</h2><div class="muted">Vista de mando · ${gestSub==='asig'?'quién trabaja en qué':'calendario del equipo'}</div></div>
     <div class="gest-row1">
-    ${gestTabsHtml()}
 <div class="subtoggle"><button class="${gestScope==='dia'?'on':''}" onclick="setGestScope('dia')">Hoy</button><button class="${gestScope==='semana'?'on':''}" onclick="setGestScope('semana')">Semana</button><button class="${gestScope==='mes'?'on':''}" onclick="setGestScope('mes')">Mes</button>${gestSub==='min'?`<button class="${gestScope==='todo'?'on':''}" onclick="setGestScope('todo')">Todo</button>`:''}</div>
     </div>
     <div class="gf-bar"><span class="glabel">Vistas</span>
@@ -3105,8 +3104,8 @@ function viewCatalogos(){
     ['🛠️','Taller de catálogos abierto','Escoge una pestaña para crear o ajustar lo que usa todo el portal. Lo que hagas aquí lo heredan los proyectos nuevos.']];
   const em=EMPTY[catEmptyN%EMPTY.length];
   const body=catTab&&panes[catTab]?panes[catTab]():`<div class="cat-empty"><div class="cat-empty-i">${em[0]}</div><b>${em[1]}</b><p>${em[2]}</p></div>`;
-  return `<div class="op-hello"><h2>Catálogos</h2><div class="muted">La base reutilizable. Los <b>Servicios</b> son plantillas: al crear un proyecto precargan sus frentes y tareas.</div></div>
-    <div class="ptabs">${bars}</div>${body}`;
+  return `<div class="subnav">${bars}</div><div class="op-hello"><h2>Catálogos</h2><div class="muted">La base reutilizable. Los <b>Servicios</b> son plantillas: al crear un proyecto precargan sus frentes y tareas.</div></div>
+    ${body}`;
 }
 let catTab='', catEmptyN=0;
 function setCatTab(k){ if(catTab===k){ catTab=''; catEmptyN++; } else catTab=k; render(); }

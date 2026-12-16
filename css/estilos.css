@@ -211,7 +211,7 @@
   .subnav{display:flex;gap:4px;margin-bottom:20px;border-bottom:2px solid var(--line);flex-wrap:wrap}
   .subnav button{background:none;border:none;font-family:'Space Grotesk';font-weight:600;font-size:.92rem;color:var(--muted);padding:9px 16px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px}
   .subnav button:hover{color:var(--green)}
-  .subnav button.active{color:var(--green);border-bottom-color:var(--yellow)}
+  .subnav button.active{color:var(--green);border-bottom-color:var(--green)}
   /* Calendario */
   .gc-grid{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
   .gc-wdhead{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#fafaf7;border-bottom:1px solid var(--line)}
