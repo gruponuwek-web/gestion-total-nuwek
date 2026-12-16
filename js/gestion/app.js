@@ -972,7 +972,7 @@ function wizNext(){ if(wiz.step===1){ wizSaveStep2(); if(wiz.loadTemplate&&wiz.f
 function wizBack(){ if(wiz.step===1)wizSaveStep2(); wiz.step=Math.max(1,wiz.step-1); render(); }
 function wizAddAlc(){const it=val('w-alc-item');const q=val('w-alc-qty');if(!it||!q)return;wiz.alcances.push({item:it,qty:+q,period:val('w-alc-per')});render();}
 function wizDelAlc(i){wiz.alcances.splice(i,1);render();}
-function wizAddEt(){const n=val('w-et-name'),s=val('w-et-start'),e=val('w-et-end');if(!n||!s||!e){alert('Nombre y fechas de la etapa.');return;}wiz.etapas.push({name:n,start:s,end:e});render();}
+function wizAddEt(){const n=val('w-et-name'),s=val('w-et-start'),e=val('w-et-end');if(!n||!s||!e){alert('Nombre y fechas de la etapa.');return;}if(e<s){alert('La fecha final de la etapa es anterior a la de inicio. Revisa el año: ahora dice '+s+' a '+e+'.');return;}wiz.etapas.push({name:n,start:s,end:e});render();}
 function wizDelEt(i){wiz.etapas.splice(i,1);render();}
 function wizAddFr(){const n=val('w-fr-name');if(!n)return;wiz.frentes.push({name:n,color:FRENTE_PALETTE[wiz.frentes.length%FRENTE_PALETTE.length]});render();}
 function wizDelFr(i){wiz.frentes.splice(i,1);render();}
@@ -2470,9 +2470,9 @@ function quickModal(){
   return `<div class="modal active" onpointerdown="this._mdown=(event.target===this)" onclick="if(event.target===this&&this._mdown&&!(window.getSelection&&window.getSelection().toString().trim()))closeQM()"><div class="modal-card" style="max-width:520px"><div class="m-body">${inner}</div></div></div>`;
 }
 function qmEtapaSync(){ const et=store.etapasOf(qm.pid).find(e=>e.id===val('qm-etapa')); if(et){const d=document.getElementById('qm-date'); if(d)d.value=et.start;} }
-function saveEtapa(){const n=val('qm-name'),s=val('qm-start'),e=val('qm-end');if(!n||!s||!e){alert('Nombre y fechas.');return;}store.addEtapa(qm.pid,n,s,e);qm=null;render();}
+function saveEtapa(){const n=val('qm-name'),s=val('qm-start'),e=val('qm-end');if(!n||!s||!e){alert('Nombre y fechas.');return;}if(e<s){alert('La fecha final de la etapa es anterior a la de inicio. Revisa el año: ahora dice '+s+' a '+e+'.');return;}store.addEtapa(qm.pid,n,s,e);qm=null;render();}
 function openEtapaEdit(eid,pid){qm={kind:'etapaEdit',eid,pid};render();}
-function saveEtapaEdit(){const n=val('qm-name'),s=val('qm-start'),e=val('qm-end');if(!n||!s||!e){alert('Nombre y fechas.');return;}store.updateEtapa(qm.eid,{name:n,start:s,end:e});qm=null;render();}
+function saveEtapaEdit(){const n=val('qm-name'),s=val('qm-start'),e=val('qm-end');if(!n||!s||!e){alert('Nombre y fechas.');return;}if(e<s){alert('La fecha final de la etapa es anterior a la de inicio. Revisa el año: ahora dice '+s+' a '+e+'.');return;}store.updateEtapa(qm.eid,{name:n,start:s,end:e});qm=null;render();}
 function moveEtapa(pid,eid,dir){store.moveEtapa(pid,eid,dir);render();}
 function delEtapa(eid,pid){const e=store.etapasOf(pid).find(x=>x.id===eid);const n=store.subtasksInEtapa(pid,e);const msg=n>0?('Esta etapa tiene '+n+' subtarea(s) dentro de su rango de fechas. Si la borras, esas subtareas quedarán “fuera de etapa”. ¿Eliminar de todos modos?'):'¿Eliminar esta etapa?';if(confirm(msg)){store.removeEtapa(eid);render();}}
 function saveFrente(){const n=val('qm-name');if(!n){alert('Escribe un nombre.');return;}store.addFrente(qm.pid,n,val('qm-color'));qm=null;render();}
