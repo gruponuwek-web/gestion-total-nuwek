@@ -2176,6 +2176,13 @@ function quickModal(){
       <div class="field"><label>Color</label>${colorPicker(f.color)}</div>
       <div class="hint">El orden se ajusta con las flechas ↑ ↓ en el Gestor.</div>
       <div class="wiz-actions"><button class="btn ghost" onclick="closeQM()">Cancelar</button><button class="btn" onclick="saveFrenteEdit()">Guardar</button></div>`;
+  } else if(qm.kind==='closePend'){
+    const t0=store.task(qm.tid); const pend=t0?taskPendLeaves(t0):[];
+    inner=`<h3>Esta tarea aún tiene pendientes</h3>
+      <p class="muted" style="margin-top:0">«${esc(t0?t0.name:'')}» no puede quedar en <b>Hecho</b> con ${pend.length} subtarea${pend.length===1?'':'s'} o sub-subtarea${pend.length===1?'':'s'} sin terminar. Para cerrarlas, escribe a mano cuánto tiempo tomó cada una. Si aún no están listas, déjala abierta.</p>
+      ${pend.map(x=>{ const per=store.person(x.personId); const par=x.parentId?(t0.subtasks||[]).find(y=>y.id===x.parentId):null; return `<div class="field" style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="muted" style="font-size:.76rem">${par?esc(par.name)+' · ':''}${per&&per.name?esc(per.name):'Sin responsable'}${x.date?' · '+dLabel(x.date):''}</div></div><input id="cp-${x.id}" type="number" min="1" placeholder="min" style="width:90px"><span class="muted" style="font-size:.8rem">min</span></div>`; }).join('')}
+      <div class="hint">Las subtareas que se repiten solas no cuentan como pendientes.</div>
+      <div class="wiz-actions"><button class="btn ghost" onclick="closeQM()">Dejarla abierta</button><button class="btn" onclick="confirmClosePend()">Cerrar pendientes y dejar en Hecho</button></div>`;
   } else if(qm.kind==='proyectoCancel'){
     const p2=store.project(qm.pid);
     inner=`<h3 style="color:#c0392b">⛔ Cancelar servicio</h3>
@@ -2825,7 +2832,10 @@ function crumbGoClient(cid){ agRemember(); closeTaskSilent(); openClient(cid); }
 function crumbGoProject(pid){ agRemember(); closeTaskSilent(); openProject(pid); }
 function closeTask(){ hiClear(); modalTask=null;timingSub=null;editingTask=null;editingSub=null;draftAtt=[];draftMentions=[];render();}
 function navTask(dir){const p=store.project(store.task(modalTask).projectId);const sib=store.tasksOf(p.id);let i=sib.findIndex(x=>x.id===modalTask);i=Math.max(0,Math.min(sib.length-1,i+dir));modalTask=sib[i].id;timingSub=null;editingTask=null;editingSub=null;draftAtt=[];draftMentions=[];render();}
-function setTaskStatus(id,s){const t=store.task(id);if(!canEditTask(t)){return;}store.updateTask(id,{status:s});logEvent(id,'Cambió el estado a '+(statusLabel[s]||s));render();}
+function taskPendLeaves(t){ return (t.subtasks||[]).filter(x=>!x.done&&!x.isSeries&&!x.seriesId&&!(subIsChild(t,x)?false:subKids(t,x.id).length)); }   // pendientes que se cierran con tiempo propio (las madres se cierran solas al cerrar sus hijas)
+function setTaskStatus(id,s){const t=store.task(id);if(!canEditTask(t)){return;}
+  if(s==='done'&&t.status!=='done'){ const pend=taskPendLeaves(t); if(pend.length){ qm={kind:'closePend',tid:id}; render(); return; } }
+  store.updateTask(id,{status:s});logEvent(id,'Cambió el estado a '+(statusLabel[s]||s));render();}
 function openLibModal(pid){libModal=pid;render();}
 function closeLibModal(){libModal=null;render();}
 function addLibLink(){const u=val('lib-url');if(!u){alert('Pon la URL del link.');return;}store.addLink(libModal,val('lib-label')||u,[{title:'',url:u}]);render();}
@@ -2860,6 +2870,13 @@ function toggleSub(tid,sid){const t=store.task(tid);const s=t.subtasks.find(x=>x
   if(!s.done){ const pend=subKids(t,sid).filter(k=>!k.done); if(pend.length){ alert('Primero marca como hechas sus sub-subtareas ('+pend.length+' pendiente'+(pend.length>1?'s':'')+').'); return; } }
   if(s.done&&subIsChild(t,s)){ const m=t.subtasks.find(x=>x.id===s.parentId); if(m&&m.done){ store.updateSubtask(tid,m.id,{done:false,timeSpent:0,doneAt:null}); logEvent(tid,'Reabrió «'+m.name+'» porque se reabrió una sub-subtarea'); } }
   if(s.done){if(isColab()&&subTimeLocked(s)){alert('Ya pasaron los 10 minutos: el tiempo de esta subtarea quedó fijo y no puede editarse.');return;}store.updateSubtask(tid,sid,{done:false,timeSpent:0,doneAt:null});logEvent(tid,'Reabrió la subtarea «'+s.name+'»');render();}else{timingSub=tid+':'+sid;render();setTimeout(()=>{const el=document.getElementById('stime-'+sid);if(el)el.focus();},0);}}
+function confirmClosePend(){ if(!qm||qm.kind!=='closePend') return; const tid=qm.tid; const t=store.task(tid); if(!t) return; const pend=taskPendLeaves(t); const mins={};
+  for(const x of pend){ const m=parseInt(val('cp-'+x.id),10); if(!m||m<=0){ alert('Falta el tiempo de «'+x.name+'». Escríbelo en minutos.'); return; } mins[x.id]=m; }
+  const now=new Date().toISOString(); let tot=0;
+  pend.forEach(x=>{ store.updateSubtask(tid,x.id,{done:true,timeSpent:mins[x.id],doneAt:now}); tot+=mins[x.id]; });
+  try{ if(parentSyncTask(t,false)){ store.save(); if(typeof dbSaveTask==='function') dbSaveTask(t); } }catch(_){}
+  logEvent(tid,'Cerró '+pend.length+' pendiente'+(pend.length>1?'s':'')+' para dejar la tarea en Hecho, con tiempo escrito a mano: '+pend.map(x=>'«'+x.name+'» '+fmtTime(mins[x.id])).join(', '));
+  store.updateTask(tid,{status:'done'}); logEvent(tid,'Cambió el estado a '+(statusLabel.done||'Hecho')); qm=null; render(); }
 function confirmSubTime(tid,sid){const el=document.getElementById('stime-'+sid);const m=parseInt(el&&el.value,10);if(!m||m<=0){alert('Escribe los minutos.');return;}const s0=store.task(tid).subtasks.find(x=>x.id===sid);store.updateSubtask(tid,sid,{done:true,timeSpent:m,doneAt:new Date().toISOString()});logEvent(tid,'Completó la subtarea «'+s0.name+'» ('+fmtTime(m)+')');timingSub=null;render();}
 function cancelSubTime(){timingSub=null;render();}
 function delSub(tid,sid,forced){const t0=store.task(tid);const s=t0.subtasks.find(x=>x.id===sid);const nk=subKids(t0,sid).length;
