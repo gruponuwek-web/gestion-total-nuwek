@@ -341,6 +341,8 @@ const LOGIN_BG = "https://images.unsplash.com/photo-1512428813834-c702c7702b78?q
 let session=null, loginUser=null, loginPin='', loginErr='', loginAttempts={};
 let view='clientes', selClient=null, selProject=null, selTab='gestor', role='gerencia';
 let currentUser='u_car', perfWindow='mes', perfMonth=todayISO().slice(0,7), opFilterClient='', opSelTask=null;
+let kbHideDone=(()=>{ try{ return localStorage.getItem('kbHideDone')!=='0'; }catch(_){ return true; } })();   // por defecto no salen las hechas
+function toggleKbDone(){ kbHideDone=!kbHideDone; try{ localStorage.setItem('kbHideDone',kbHideDone?'1':'0'); }catch(_){} render(); }
 let kbScope='mes', kbAnchor=todayISO(), kbGroup='frente', kbPerson='', kbClient='', kbProject='';
 let gestSub='asig', gestScope='mes', gestAnchor=todayISO(), gestProject='', gestPerson='', gestClients=[], gestProjects=[], gestPeople=[], gestFilterId=null;
 let svcOpen={}, teamOpen={};
@@ -1184,9 +1186,11 @@ function kbCard(t){
 function viewOpKanban(){
   const R=kbRange();
   let tasks=store.d.tasks.filter(t=>t.dueDate && t.dueDate>=R.start && t.dueDate<=R.end);
+  tasks=tasks.filter(t=>{ const pr=store.project(t.projectId); return !pr||(pr.status!=='concluded'&&pr.status!=='cancelled'); });   // proyectos concluidos o cancelados no salen
   if(kbClient) tasks=tasks.filter(t=>store.project(t.projectId).clientId===kbClient);
   if(kbProject) tasks=tasks.filter(t=>t.projectId===kbProject);
   if(kbPerson) tasks=tasks.filter(t=>kbInvolves(t,kbPerson));
+  const kbNDone=kbGroup==='frente'?tasks.filter(t=>t.status==='done').length:0; if(kbGroup==='frente'&&kbHideDone) tasks=tasks.filter(t=>t.status!=='done');
   const persOpts='<option value="">👥 Todos</option>'+store.activeStaff().map(u=>`<option value="${u.id}" ${kbPerson===u.id?'selected':''}>${u.name}</option>`).join('');
   const cliOpts='<option value="">🏢 Todos</option>'+store.d.clients.map(c=>`<option value="${c.id}" ${kbClient===c.id?'selected':''}>${c.name}</option>`).join('');
   const projSource=kbClient?store.d.projects.filter(p=>p.clientId===kbClient):store.d.projects;
@@ -1209,7 +1213,7 @@ function viewOpKanban(){
       <label class="filt"><span class="glabel">Cliente</span><select class="filter-val" onchange="setKbClient(this.value)">${cliOpts}</select></label>
       <label class="filt"><span class="glabel">Proyecto</span><select class="filter-val" onchange="setKbProject(this.value)">${projOpts}</select></label>
       <label class="filt"><span class="glabel">Persona</span><select class="filter-val" onchange="setKbPerson(this.value)">${persOpts}</select></label>
-      <button class="btn sm" style="margin-left:auto" onclick="openKbTask()">+ Nueva tarea</button>
+      ${kbGroup==='frente'&&(kbNDone||!kbHideDone)?`<button class="btn ghost sm" style="margin-left:auto" onclick="toggleKbDone()">${kbHideDone?'👁 Mostrar hechas ('+kbNDone+')':'🙈 Ocultar hechas'}</button>`:''}<button class="btn sm" ${kbGroup==='frente'&&(kbNDone||!kbHideDone)?'':'style="margin-left:auto"'} onclick="openKbTask()">+ Nueva tarea</button>
     </div>
     <div class="kb-board">${board||`<div class="muted" style="padding:20px">Sin tareas en ${kbScopeWord()}.</div>`}</div>`;
 }
