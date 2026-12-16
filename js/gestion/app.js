@@ -4961,7 +4961,7 @@ function viewMcp(){
   const banner=(mcpDbState==='rls'||mcpDbState==='err')?`<div class="ses-resp" style="background:#fff7e0;color:#7a5a00;margin-bottom:12px"><b>⚠ ${mcpDbState==='rls'?'Supabase no deja leer/guardar en «mcp_accesos» (falta su permiso).':'No se pudo leer/guardar «mcp_accesos» en Supabase (falta la tabla o la columna «acciones»).'}</b> Mientras tanto los permisos solo viven en este navegador y Claude NO los aplica. Entra a Supabase → SQL Editor, pega esto y dale Run (se puede correr aunque ya tengas la tabla):<pre style="white-space:pre-wrap;background:#fff;border-radius:8px;padding:8px;margin:8px 0;font-size:.74rem">${esc(MCP_SQL)}</pre><button class="btn ghost sm" onclick="mcpCopySql()">Copiar SQL</button> <span class="muted" style="font-size:.72rem">${esc(mcpErr)}</span></div>`:'';
   return `<div class="sec-title"><h2 style="font-size:1.1rem">🤖 MCP · Permisos por persona</h2></div>
     <p class="muted" style="margin-top:-4px">Elige a cada persona y marca qué información del portal puede <b>consultar</b> con Claude. Claude solo consulta: no cambia nada.</p>${banner}
-    <div class="lib-split"><div class="lib-side">${list}</div><div class="lib-det">${det}</div></div>`;
+    <div class="lib-split"><div class="lib-side mcp-list">${list}</div><div class="lib-det">${det}</div></div>`;
 }
 
 /* ================== MODAL DE EDICIÓN DE SUBTAREA + PARTICIPACIÓN DEL CLIENTE ================== */

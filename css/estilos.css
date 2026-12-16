@@ -1846,3 +1846,11 @@ body:not(.mv-on)[data-top=nf] #notif-root,body[data-top=pp] #pp-root,body[data-t
 /* [2026-12-14] la zona donde caen las notas, en gris clarito */
 .mn-lines{background:#f3f3f0;border-color:#e6e6e0}.mn-ln:hover{background:#fff}
 .mn-pc{margin-top:6px}.mn-pc .mn-cfind input{border:1.5px solid var(--line);border-radius:9px;padding:6px 9px;font-size:.84rem;font-family:inherit}.mn-pc .mn-clist{max-height:130px}button.mn-addp.cli{cursor:pointer;font-family:inherit}
+
+/* MCP: lista de personas ordenada (todo a la izquierda, foto grande) y con su propio scroll */
+.lib-side.mcp-list{max-height:min(72vh,680px);overflow-y:auto;overscroll-behavior:contain;padding-right:6px}
+.mcp-list .lib-side-it{text-align:left;gap:12px;justify-content:flex-start}
+.mcp-list .lib-side-nm{flex:1;text-align:left;line-height:1.25}
+.mcp-list .lib-side-n{margin-left:auto;text-align:right;min-width:38px}
+.mcp-list .avatar.sm{width:40px;height:40px;flex-shrink:0;font-size:15px;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+@media(max-width:700px){.lib-side.mcp-list{max-height:48vh}}
