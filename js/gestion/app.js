@@ -3072,7 +3072,7 @@ function viewCatalogos(){
     </div>`;
   }).join('') || '<div class="muted">Sin personal.</div>';
   const tags=store.d.tags.map(t=>`<span class="chip tag-chip"><span class="tag-sw" style="background:${t.color}"></span>${t.name} <button class="chip-e" title="Editar" onclick="openTagEdit('${esc(t.name)}')">✏️</button><button class="chip-x" title="Eliminar" onclick="delTag('${esc(t.name)}')">×</button></span>`).join('') || '<span class="muted">Sin etiquetas</span>';
-  const CT=[['serv_etq','🧩 Servicios y etiquetas'],['personal','👥 Personal Nuwek'],['accesos','🔑 Accesos de clientes'],['permisos','🔐 Permisos y accesos'],['importar','⬆ Importar tareas'],['login','🎨 Apariencia del login']];
+  const CT=[['serv_etq','🧩 Servicios y etiquetas'],['personas','👥 Personas y accesos'],['accesos','🔑 Accesos de clientes'],['importar','⬆ Importar tareas'],['login','🎨 Apariencia del login']];
   const bars=CT.map(([k,l])=>`<button class="${catTab===k?'active':''}" onclick="setCatTab('${k}')">${l}</button>`).join('');
   const panes={servicios:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Servicios</h2><button class="btn sm" onclick="openSvcForm()">+ Nuevo servicio</button></div>
     <div class="svc-list">${svc||'<div class="muted">Sin servicios.</div>'}</div>
@@ -3080,9 +3080,9 @@ function viewCatalogos(){
     <div class="team-list">${staff}</div>
 `,etiquetas:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Etiquetas</h2><button class="btn sm" onclick="openTagForm()">+ Nueva etiqueta</button></div>
     <div class="chiplist">${tags}</div>
-`,accesos:()=>accesosHtml(),permisos:()=>{ const mc=isCarlos(); const sec=(mc&&permSec==='mcp')?'mcp':'portal';
-      const seg=mc?`<div class="subtoggle"><button class="${sec==='portal'?'on':''}" onclick="setPermSec('portal')">En el portal</button><button class="${sec==='mcp'?'on':''}" onclick="setPermSec('mcp')">Con Claude (MCP)</button></div>`:'';
-      return seg+(sec==='mcp'?'<div class="banner-info" style="background:#fff7e0;border-radius:8px;padding:8px 12px;font-size:.84rem;margin-bottom:12px">👁 Claude solo consulta: no crea, no cambia y no borra nada. Esto aplica fuera del portal.</div>'+viewMcp():viewPerfiles()); },importar:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Importar tareas</h2><button class="btn sm" onclick="openImport('')">⬆ Importar desde Excel</button></div>
+`,accesos:()=>accesosHtml(),personas:()=>{ const mc=isCarlos(); const sec=(perSec==='mcp'&&!mc)?'personal':perSec; const bt=(k,l)=>`<button class="${sec===k?'on':''}" onclick="setPerSec('${k}')">${l}</button>`;
+      const seg=`<div class="subtoggle">${bt('personal','Personal')}${bt('permisos','Permisos')}${mc?bt('mcp','MCP'):''}</div>`;
+      return seg+(sec==='mcp'?'<div class="banner-info" style="background:#fff7e0;border-radius:8px;padding:8px 12px;font-size:.84rem;margin-bottom:12px">👁 Claude solo consulta: no crea, no cambia y no borra nada. Esto aplica fuera del portal.</div>'+viewMcp():sec==='permisos'?viewPerfiles():panes.personal()); },importar:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Importar tareas</h2><button class="btn sm" onclick="openImport('')">⬆ Importar desde Excel</button></div>
     <p class="muted" style="margin-top:-4px">Pasa un listado de tareas, subtareas y sub-subtareas desde Excel o CSV. También lo encuentras dentro de cada proyecto.</p>
 `,login:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Apariencia del login</h2></div>
     <div class="card">
@@ -3110,14 +3110,14 @@ function viewCatalogos(){
   return `<div class="subnav">${bars}</div><div class="op-hello"><h2>Catálogos</h2><div class="muted">La base reutilizable. Los <b>Servicios</b> son plantillas: al crear un proyecto precargan sus frentes y tareas.</div></div>
     ${body}`;
 }
-let catTab='', catEmptyN=0, permSec='portal', svcSec='servicios';
+let catTab='', catEmptyN=0, perSec='personal', svcSec='servicios';
 function setSvcSec(k){ svcSec=k; render(); }
 /* MCP: la página no scrollea; la lista de personas (y el detalle) ocupan lo que queda de la pantalla y scrollean por dentro */
 function mcpFit(){ const l=document.querySelector('.lib-side.mcp-list'); const d=l&&l.parentNode&&l.parentNode.querySelector('.lib-det'); if(!l) return; if(innerWidth<=700){ l.style.height=''; if(d) d.style.height=''; return; }
   const top=l.getBoundingClientRect().top; const h=Math.max(260,Math.floor(innerHeight-top-18)); l.style.height=h+'px'; l.style.maxHeight='none'; if(d){ d.style.height=h+'px'; d.style.overflowY='auto'; d.style.overscrollBehavior='contain'; }
   const ex=document.documentElement.scrollHeight-innerHeight; if(ex>0){ const h2=Math.max(260,h-ex-2); l.style.height=h2+'px'; if(d) d.style.height=h2+'px'; } }
 window.addEventListener('resize',()=>{ if(document.querySelector('.lib-side.mcp-list')) mcpFit(); });
-function setPermSec(k){ permSec=k; render(); }
+function setPerSec(k){ perSec=k; render(); }
 function setCatTab(k){ if(catTab===k){ catTab=''; catEmptyN++; } else catTab=k; render(); }
 
 /* ================== NAV ================== */
@@ -3252,7 +3252,7 @@ async function boot(){
   /* 3) lo secundario se aplica cuando llega (si falla, la sincronización automática lo vuelve a pedir) */
   const late=(p,k)=>p.then(v=>{ if(v===undefined) return; store.d[k]=v; store.save(); if(bootDone&&(session||clientSess)){ syncDirty=true; syncFlush(); } }).catch(e=>console.warn('Se cargará después:',k,e&&e.message||e));
   late(pCm,'comments'); late(pTg,'tags'); late(pPg,'payments');
-  pMcp.then(v=>{ if(v&&Array.isArray(v)){ store.d.mcpAccesos=v; store.save(); if(bootDone&&catTab==='permisos'&&permSec==='mcp') render(); } }).catch(()=>{});
+  pMcp.then(v=>{ if(v&&Array.isArray(v)){ store.d.mcpAccesos=v; store.save(); if(bootDone&&catTab==='personas'&&perSec==='mcp') render(); } }).catch(()=>{});
   if(!window.CLIENT_ONLY) restoreSession(); if(!session) restoreClientSession();
   if(session){ runAllCycles(); runAllSeries(); }
   if(shareSesionAtLoad){ publicSes=shareSesionAtLoad; shareSesionAtLoad=null; setTimeout(sesAutoAccion,80); }
