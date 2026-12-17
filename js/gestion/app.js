@@ -366,6 +366,8 @@ const LOGIN_BG = "https://images.unsplash.com/photo-1512428813834-c702c7702b78?q
 let session=null, loginUser=null, loginPin='', loginErr='', loginAttempts={};
 let view='clientes', selClient=null, selProject=null, selTab='gestor', role='gerencia';
 let currentUser='u_car', perfWindow='mes', perfMonth=todayISO().slice(0,7), opFilterClient='', opSelTask=null;
+let kbHideDone=(()=>{ try{ return localStorage.getItem('kbHideDone')!=='0'; }catch(_){ return true; } })();   // por defecto no salen las hechas
+function toggleKbDone(){ kbHideDone=!kbHideDone; try{ localStorage.setItem('kbHideDone',kbHideDone?'1':'0'); }catch(_){} render(); }
 let kbScope='mes', kbAnchor=todayISO(), kbGroup='frente', kbPerson='', kbClient='', kbProject='';
 let gestSub='asig', gestScope='mes', gestAnchor=todayISO(), gestProject='', gestPerson='', gestClients=[], gestProjects=[], gestPeople=[], gestFilterId=null;
 let svcOpen={}, teamOpen={};
@@ -610,10 +612,10 @@ function render(){
 function renderBase(){
   const app=document.getElementById('app');
   if(session){ saveSession(); saveNav(); setTimeout(syncUrl,0); }
-  setTimeout(()=>{ if(document.getElementById('dir-q')) dirApply(); },0); setTimeout(mnRender,0); setTimeout(ppRender,0); setTimeout(()=>{ if(session&&!trashBusy&&typeof dbLoadTrash==='function'){ trashBusy='1'; trashLoad(); } },0); setTimeout(notifUpdate,0); setTimeout(ensureAttNow,0); setTimeout(()=>{ nextBtnUpdate(); clockTick(); if(nextOpen) nextRender(); },0);
+  setTimeout(()=>{ if(document.getElementById('dir-q')) dirApply(); },0); setTimeout(mnRender,0); setTimeout(ppRender,0); setTimeout(mcpFit,0); setTimeout(()=>{ if(typeof chEnsure==='function') chEnsure(); },0); setTimeout(()=>{ if(session&&!trashBusy&&typeof dbLoadTrash==='function'){ trashBusy='1'; trashLoad(); } },0); setTimeout(notifUpdate,0); setTimeout(ensureAttNow,0); setTimeout(()=>{ nextBtnUpdate(); clockTick(); if(nextOpen) nextRender(); },0);
   if(window.CLIENT_ONLY&&!session&&!publicSes&&!clientSess){ app.innerHTML=clientLoginScreen(); document.getElementById('modal-root').innerHTML=cpRecS?cpRecModal():''; return; }
   if(!session){
-    if(publicSes){ app.innerHTML=viewPublicSession(); document.getElementById('modal-root').innerHTML=sesPubModal()+(mnSum?mnSumModal():'')+(mnAuth?mnAuthModal():''); return; }
+    if(publicSes){ app.innerHTML=viewPublicSession(); document.getElementById('modal-root').innerHTML=sesPubModal()+(mnSum?mnSumModal():'')+(mnPreM?mnPreModal():'')+(mnAuth?mnAuthModal():''); return; }
     if(clientSess){ renderClientPortal(); return; }
     if(showClientLogin){ app.innerHTML=clientLoginScreen(); document.getElementById('modal-root').innerHTML=cpRecS?cpRecModal():''; return; }
     if(publicTaskId){ app.innerHTML=viewPublicTask(); document.getElementById('modal-root').innerHTML=''; return; }
@@ -621,7 +623,8 @@ function renderBase(){
     document.getElementById('modal-root').innerHTML = loginUser ? pinModal() : '';
     return;
   }
-  if(publicSes){ app.innerHTML=viewPublicSession(); document.getElementById('modal-root').innerHTML=sesPubModal()+(mnSum?mnSumModal():'')+(mnAuth?mnAuthModal():''); return; }
+  if(publicSes){ app.innerHTML=viewPublicSession(); document.getElementById('modal-root').innerHTML=sesPubModal()+(mnSum?mnSumModal():'')+(mnPreM?mnPreModal():'')+(mnAuth?mnAuthModal():''); return; }
+  if(typeof mvCovers==='function'&&mvCovers()){ app.innerHTML=''; document.getElementById('modal-root').innerHTML=''; return; }   // versión de celular: el portal no se dibuja detrás
   let body='';
   if(isColab()){
     if(view==='cobranza') body=(typeof cobranzaBody==='function'?cobranzaBody():viewMisPendientes());
@@ -646,7 +649,7 @@ function renderBase(){
     app.innerHTML = shell(body);
   }
   // modal
-  document.getElementById('modal-root').innerHTML = (puntosOpen ? puntosModal() : '') + (delAsk ? delAskModal() : '') + (trashOpen ? trashModal() : '') + (cliPeople ? cliPeopleModal() : '') + (modalTask ? taskModal() : (qm ? quickModal() : '')) + (libModal ? libraryModal() : '') + (wiz ? wizModal() : '') + (subEd ? subEditModal() : '') + (clientPop ? clientPopModal() : '') + (verbInfo ? verbInfoModal() : '') + (expS ? expModal() : '') + (pdfS ? pdfModal() : '') + (mnSum ? mnSumModal() : '') + (joinAsk ? joinAskModal() : '') + (mnNew ? mnNewModal() : '') + (movT ? movTModal() : '') + (movS ? movModal() : '') + (dupS ? dupModal() : '') + (accEd ? accModal() : '') + (copyS ? copyModal() : '') + (depPrev ? depPrevModal() : '') + (lightbox ? lightboxModal() : '');
+  document.getElementById('modal-root').innerHTML = (puntosOpen ? puntosModal() : '') + (delAsk ? delAskModal() : '') + (trashOpen ? trashModal() : '') + (cliPeople ? cliPeopleModal() : '') + (modalTask ? taskModal() : (qm ? quickModal() : '')) + (libModal ? libraryModal() : '') + (wiz ? wizModal() : '') + (subEd ? subEditModal() : '') + (clientPop ? clientPopModal() : '') + (verbInfo ? verbInfoModal() : '') + (expS ? expModal() : '') + (pdfS ? pdfModal() : '') + (mnSum ? mnSumModal() : '') + (mnPreM ? mnPreModal() : '') + (mnAuth ? mnAuthModal() : '') + (joinAsk ? joinAskModal() : '') + (mnNew ? mnNewModal() : '') + (movT ? movTModal() : '') + (movS ? movModal() : '') + (dupS ? dupModal() : '') + (accEd ? accModal() : '') + (copyS ? copyModal() : '') + (depPrev ? depPrevModal() : '') + (lightbox ? lightboxModal() : '');
   setTimeout(ganttAfter,0);
 }
 function isMiEspacio(){ return view==='op_pendientes'||view==='op_kanban'||view==='op_agenda'||view==='op_desempeno'; }
@@ -677,11 +680,14 @@ function sessionBar(){
 }
 /* ===== LOGIN ===== */
 function getLoginBg(){ return (store.d.settings && store.d.settings.loginBg) || LOGIN_BG; }
+/* Arya en la portada: es la asistente, no una cuenta; al tocarla saluda y no pide código */
+function aryaPill(){ const a=store.person('arya')||{}; return `<button class="login-pill" onclick="aryaHola()" title="Arya, tu asistente" aria-label="Arya, tu asistente"><span class="login-av"><img src="${a.photo||'img/arya.jpg'}" alt=""></span></button>`; }
+function aryaHola(){ shareToast('¡Hola! Soy Arya. Entra con tu foto y platicamos en el chat.'); }
 function loginScreen(){
   const LOGIN_ORDER=['carlos','estrella','gerardo','jaime']; const rank=u=>{ const i=LOGIN_ORDER.indexOf((u.name||'').trim().toLowerCase()); return i<0?99:i; };
-  const pills=store.activeStaff().map((u,i)=>({u,i})).sort((a,b)=>rank(a.u)-rank(b.u)||a.i-b.i).map(x=>x.u).map(u=>`<button class="login-pill" onclick="openPin('${u.id}')" title="${u.name}"><span class="login-av">${u.photo?`<img src="${u.photo}" alt="">`:esc((u.name||'?')[0])}</span></button>`).join('');
+  const pills=store.activeStaff().filter(u=>u.id!=='arya').map((u,i)=>({u,i})).sort((a,b)=>rank(a.u)-rank(b.u)||a.i-b.i).map(x=>x.u).map(u=>`<button class="login-pill" onclick="openPin('${u.id}')" title="${u.name}"><span class="login-av">${u.photo?`<img src="${u.photo}" alt="">`:esc((u.name||'?')[0])}</span></button>`).join('');
   return `<div class="login-wrap" style="background-image:linear-gradient(rgba(10,20,15,.35),rgba(10,20,15,.55)),url('${getLoginBg()}')">
-    <div class="login-grid">${pills}</div>
+    <div class="login-grid">${pills}${aryaPill()}</div>
     <button class="login-client-link" onclick="location.href='clientes/'">Acceso para clientes →</button>
   </div>`;
 }
@@ -786,7 +792,7 @@ function restoreSession(){
       if(n.agClient&&store.client(n.agClient)) agClient=n.agClient; if(typeof n.agStart==='string') agStart=n.agStart; if(n.agReturn&&typeof n.agReturn==='object') agReturn=n.agReturn; }
     applyRoute(location.hash);   // [URL POR SECCIÓN] si la dirección trae una sección (#/clientes/…), manda sobre lo guardado
     return true; }catch(_){ return false; } }
-function logout(){ if(typeof gcalForget==='function') gcalForget(false); if(typeof notionForget==='function') notionForget(); session=null; loginUser=null; loginPin=''; loginErr=''; clearSession(); render(); }
+function logout(){ if(typeof chStop==='function') chStop(); if(typeof gcalForget==='function') gcalForget(false); if(typeof notionForget==='function') notionForget(); session=null; loginUser=null; loginPin=''; loginErr=''; clearSession(); render(); }
 function shellOp(body){
   return `
     <div class="topbar"><div class="topbar-in">
@@ -838,13 +844,10 @@ function viewClientes(){
   const inact=store.d.clients.filter(c=>c.activo===false); const vis=c=>showInactive||c.activo!==false;
   const favList=favs.map(id=>store.client(id)).filter(Boolean).filter(vis);
   const rest=store.d.clients.filter(c=>!favs.includes(c.id)).filter(vis);
-  const add=can('clientes')?`<div class="card click" style="display:flex;align-items:center;justify-content:center;color:var(--muted);border-style:dashed" onclick="openClientForm()">+ Nuevo cliente</div>`:'';
-  return `<div class="crumb">Clientes</div>
-    <div class="sec-title"><h2>Clientes</h2>${can('clientes')&&inact.length?`<button class="btn ghost sm" onclick="showInactive=!showInactive;render()">${showInactive?'Ocultar':'Ver'} inactivos (${inact.length})</button>`:''}</div>
+  return `
+    <div class="op-hello" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><h2>Clientes</h2><div class="muted">Cartera de Nuwek · tus clientes favoritos y todos los demás</div></div><div style="display:flex;gap:8px;align-items:center">${can('clientes')&&inact.length?`<button class="btn ghost sm" onclick="showInactive=!showInactive;render()">${showInactive?'Ocultar':'Ver'} inactivos (${inact.length})</button>`:''}${can('clientes')?`<button class="btn sm" onclick="openClientForm()">+ Nuevo cliente</button>`:''}</div></div>
     ${favList.length?`<div class="fav-title">★ Favoritos</div><div class="grid cols-3">${favList.map(card).join('')}</div><div class="fav-title" style="margin-top:22px">Todos los clientes</div>`:''}
-    <div class="grid cols-3">${rest.map(card).join('')}
-      ${add}
-    </div>`;
+    <div class="grid cols-3">${rest.map(card).join('')}</div>`;
 }
 
 /* ================== CLIENTE ================== */
@@ -1003,7 +1006,7 @@ function wizNext(){ if(wiz.step===1){ wizSaveStep2(); if(wiz.loadTemplate&&wiz.f
 function wizBack(){ if(wiz.step===1)wizSaveStep2(); wiz.step=Math.max(1,wiz.step-1); render(); }
 function wizAddAlc(){const it=val('w-alc-item');const q=val('w-alc-qty');if(!it||!q)return;wiz.alcances.push({item:it,qty:+q,period:val('w-alc-per')});render();}
 function wizDelAlc(i){wiz.alcances.splice(i,1);render();}
-function wizAddEt(){const n=val('w-et-name'),s=val('w-et-start'),e=val('w-et-end');if(!n||!s||!e){alert('Nombre y fechas de la etapa.');return;}wiz.etapas.push({name:n,start:s,end:e});render();}
+function wizAddEt(){const n=val('w-et-name'),s=val('w-et-start'),e=val('w-et-end');if(!n||!s||!e){alert('Nombre y fechas de la etapa.');return;}if(e<s){alert('La fecha final de la etapa es anterior a la de inicio. Revisa el año: ahora dice '+s+' a '+e+'.');return;}wiz.etapas.push({name:n,start:s,end:e});render();}
 function wizDelEt(i){wiz.etapas.splice(i,1);render();}
 function wizAddFr(){const n=val('w-fr-name');if(!n)return;wiz.frentes.push({name:n,color:FRENTE_PALETTE[wiz.frentes.length%FRENTE_PALETTE.length]});render();}
 function wizDelFr(i){wiz.frentes.splice(i,1);render();}
@@ -1215,9 +1218,11 @@ function kbCard(t){
 function viewOpKanban(){
   const R=kbRange();
   let tasks=store.d.tasks.filter(t=>t.dueDate && t.dueDate>=R.start && t.dueDate<=R.end);
+  tasks=tasks.filter(t=>{ const pr=store.project(t.projectId); return !pr||(pr.status!=='concluded'&&pr.status!=='cancelled'); });   // proyectos concluidos o cancelados no salen
   if(kbClient) tasks=tasks.filter(t=>store.project(t.projectId).clientId===kbClient);
   if(kbProject) tasks=tasks.filter(t=>t.projectId===kbProject);
   if(kbPerson) tasks=tasks.filter(t=>kbInvolves(t,kbPerson));
+  const kbNDone=kbGroup==='frente'?tasks.filter(t=>t.status==='done').length:0; if(kbGroup==='frente'&&kbHideDone) tasks=tasks.filter(t=>t.status!=='done');
   const persOpts='<option value="">👥 Todos</option>'+store.activeStaff().map(u=>`<option value="${u.id}" ${kbPerson===u.id?'selected':''}>${u.name}</option>`).join('');
   const cliOpts='<option value="">🏢 Todos</option>'+store.d.clients.map(c=>`<option value="${c.id}" ${kbClient===c.id?'selected':''}>${c.name}</option>`).join('');
   const projSource=kbClient?store.d.projects.filter(p=>p.clientId===kbClient):store.d.projects;
@@ -1240,7 +1245,7 @@ function viewOpKanban(){
       <label class="filt"><span class="glabel">Cliente</span><select class="filter-val" onchange="setKbClient(this.value)">${cliOpts}</select></label>
       <label class="filt"><span class="glabel">Proyecto</span><select class="filter-val" onchange="setKbProject(this.value)">${projOpts}</select></label>
       <label class="filt"><span class="glabel">Persona</span><select class="filter-val" onchange="setKbPerson(this.value)">${persOpts}</select></label>
-      <button class="btn sm" style="margin-left:auto" onclick="openKbTask()">+ Nueva tarea</button>
+      ${kbGroup==='frente'&&(kbNDone||!kbHideDone)?`<button class="btn ghost sm" style="margin-left:auto" onclick="toggleKbDone()">${kbHideDone?'👁 Mostrar hechas ('+kbNDone+')':'🙈 Ocultar hechas'}</button>`:''}<button class="btn sm" ${kbGroup==='frente'&&(kbNDone||!kbHideDone)?'':'style="margin-left:auto"'} onclick="openKbTask()">+ Nueva tarea</button>
     </div>
     <div class="kb-board">${board||`<div class="muted" style="padding:20px">Sin tareas en ${kbScopeWord()}.</div>`}</div>`;
 }
@@ -1277,7 +1282,7 @@ function saveGestFilter(){ const name=(val('gf-name')||'').trim(); if(!name){ale
   const i=list.findIndex(x=>x.id===f.id); if(i>=0) list[i]=f; else list.push(f);
   saveGestFilters(list); qm=null; applyGestFilter(f.id); }
 function delGestFilter(){ if(!confirm('¿Eliminar esta vista?')) return; saveGestFilters(gestFilters().filter(x=>x.id!==qm.fid)); if(gestFilterId===qm.fid) clearGestFilter(true); qm=null; render(); }
-function gestTabsHtml(){ return `<div class="subtoggle gest-tabs"><button class="${gestSub==='cal'?'on':''}" onclick="setGestSub('cal')">Calendario</button><button class="${gestSub==='asig'?'on':''}" onclick="setGestSub('asig')">Asignaciones</button><button class="${gestSub==='citas'?'on':''}" onclick="setGestSub('citas')">📅 Citas</button><button class="${gestSub==='min'?'on':''}" onclick="setGestSub('min')">📝 Minutas</button><button class="${gestSub==='daily'?'on':''}" onclick="setGestSub('daily')">☀️ Daily</button><button class="${gestSub==='dir'?'on':''}" onclick="setGestSub('dir')">📇 Directorio</button></div>`; }
+function gestTabsHtml(){ return `<div class="subnav"><button class="${gestSub==='cal'?'active':''}" onclick="setGestSub('cal')">Calendario</button><button class="${gestSub==='asig'?'active':''}" onclick="setGestSub('asig')">Asignaciones</button><button class="${gestSub==='citas'?'active':''}" onclick="setGestSub('citas')">📅 Citas</button><button class="${gestSub==='min'?'active':''}" onclick="setGestSub('min')">📝 Minutas</button><button class="${gestSub==='daily'?'active':''}" onclick="setGestSub('daily')">☀️ Daily</button><button class="${gestSub==='dir'?'active':''}" onclick="setGestSub('dir')">📇 Directorio</button></div>`; }
 /* ===== 📇 Directorio: equipo Nuwek + contactos de clientes (correo y teléfono para contactar rápido) ===== */
 let dirTab='all', dirQ='', dirOpen={};
 const dirNorm=t=>String(t==null?'':t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
@@ -1309,9 +1314,8 @@ function gestDirView(){
   const cAll=store.d.clients.filter(c=>c.activo!==false).slice().sort((a,b)=>a.name.localeCompare(b.name)); const cFav=cAll.filter(c=>favs.has(c.id)), cRest=cAll.filter(c=>!favs.has(c.id));
   const cls=(cFav.length?`<div class="dir-sep">★ Favoritos</div>${cFav.map(mkCli).join('')}<div class="dir-sep">Todos los clientes</div>`:'')+cRest.map(mkCli).join('');
   const showN=dirTab!=='cli', showC=dirTab!=='nuwek';
-  return `<div class="op-hello"><h2>Gestión</h2><div class="muted">Directorio · correos y teléfonos para contactar rápido</div></div>
-    <div class="gest-row1">${gestTabsHtml()}<div class="subtoggle"><button class="${dirTab==='all'?'on':''}" onclick="setDirTab('all')">Todos</button><button class="${dirTab==='nuwek'?'on':''}" onclick="setDirTab('nuwek')">Equipo Nuwek</button><button class="${dirTab==='cli'?'on':''}" onclick="setDirTab('cli')">Clientes</button></div></div>
-    <div class="kb-ctl"><label class="filt" style="flex:1;min-width:220px"><span class="glabel">Buscar</span><input id="dir-q" class="filter-val" style="width:100%" placeholder="Escribe un nombre (Car…), cliente, correo o teléfono (7751…)" value="${esc(dirQ)}" oninput="dirFilter(this.value)"></label><span class="dir-all"><a onclick="dirAll(true)">Abrir todos</a> · <a onclick="dirAll(false)">Cerrar todos</a></span></div>
+  return gestTabsHtml()+`<div class="op-hello"><h2>Gestión</h2><div class="muted">Directorio · correos y teléfonos para contactar rápido</div></div>
+    <div class="gest-row1"><div class="subtoggle"><button class="${dirTab==='all'?'on':''}" onclick="setDirTab('all')">Todos</button><button class="${dirTab==='nuwek'?'on':''}" onclick="setDirTab('nuwek')">Equipo Nuwek</button><button class="${dirTab==='cli'?'on':''}" onclick="setDirTab('cli')">Clientes</button></div><label class="filt" style="flex:1;min-width:220px"><span class="glabel">Buscar</span><input id="dir-q" class="filter-val" style="width:100%" placeholder="Escribe un nombre (Car…), cliente, correo o teléfono (7751…)" value="${esc(dirQ)}" oninput="dirFilter(this.value)"></label><span class="dir-all"><a onclick="dirAll(true)">Abrir todos</a> · <a onclick="dirAll(false)">Cerrar todos</a></span></div>
     <div class="dir-wrap">${showN?nuw:''}${showC?cls:''}</div>`; }
 /* ===== ☀️ Daily: una pantalla para la junta diaria, persona por persona (se inicia SOLO desde aquí) ===== */
 let dailyCli='', dailyHistMes='', dailySel='', dailyTid='', dailyPerson='', dailyAll=false, dailyPos=null, dailyCmpAll=false;
@@ -1374,8 +1378,8 @@ function dailyHist(t){ return (t.subtasks||[]).filter(x=>isDailySub(t,x)).sort((
 function dailyHistRow(t,x){ const isSel=(dailyCurSub(t)||{}).id===x.id; const ms=(x.minutas||[]).slice().sort((a,b)=>a.start<b.start?1:-1); const cur=ms.find(m=>m.estado==='curso'); const ls=ms.flatMap(m=>(m.lines||[]).filter(l=>l.kind==='n'&&l.chk)); const ppl=[...new Set([x.personId,...(x.team||[])].filter(Boolean))].map(id=>store.d.staff.find(u=>u.id===id)).filter(Boolean);
   return `<div class="dl-hr${isSel?' sel':''}"><div class="dl-hd"><b>${esc(dLabel(dailyDateOf(x)))}</b><span class="muted">${esc(['dom','lun','mar','mié','jue','vie','sáb'][isoWeekday(dailyDateOf(x))]||'')}</span></div><div class="dl-hp">${ppl.slice(0,6).map(u=>avatar(u,true)).join('')}</div><div class="dl-hs">${cur?'<span class="dl-live">● en curso</span>':ms.length?'<span class="muted">cerrada</span>':'<span class="muted">sin minuta</span>'}${ls.length?` · ☐ ${ls.filter(l=>l.done).length}/${ls.length}`:''}</div><div class="dl-ha"><button class="dl-go" onclick="setDailySel('${x.id}');window.scrollTo(0,0)">Ver esta sesión</button>${ms.length?`<button class="dl-go" onclick="mnSumOpen('${t.id}','${x.id}')">📝 Ver minuta</button>`:''}<button class="dl-go" onclick="openTaskHi('${t.id}','${x.id}')">Abrir</button></div></div>`; }
 function gestDailyView(){
-  const areas=dailyAreas(); const hd=`<div class="op-hello"><h2>Gestión</h2><div class="muted">☀️ Daily · la junta diaria, persona por persona</div></div>`;
-  if(!areas.length) return hd+`<div class="gest-row1">${gestTabsHtml()}</div><div class="lock" style="margin-top:14px">Todavía no hay áreas de Daily.<br><span class="muted">Abre una tarea (por ejemplo «WBR's») → ✏️ Editar → marca <b>☀️ Tarea de Daily del área</b>.${can('daily')?'':' Pídeselo a PM, Gerencia o Dirección.'}</span></div>`;
+  const areas=dailyAreas(); const hd=gestTabsHtml()+`<div class="op-hello"><h2>Gestión</h2><div class="muted">☀️ Daily · la junta diaria, persona por persona</div></div>`;
+  if(!areas.length) return hd+`<div class="lock" style="margin-top:14px">Todavía no hay áreas de Daily.<br><span class="muted">Abre una tarea (por ejemplo «WBR's») → ✏️ Editar → marca <b>☀️ Tarea de Daily del área</b>.${can('daily')?'':' Pídeselo a PM, Gerencia o Dirección.'}</span></div>`;
   if(!dailyTid||!areas.some(t=>t.id===dailyTid)) dailyTid=areas[0].id; const t=store.task(dailyTid);
   const cs=dailyCurSub(t); const ppl=dailyPeopleOf(cs); if(ppl.length&&!ppl.some(u=>u.id===dailyPerson)) dailyPerson=ppl[0].id;
   const todayS=dailyTodaySub(t); const today=cs; const isToday=!!cs&&cs===todayS; const future=!!cs&&dailyDateOf(cs)>todayISO(); const todayMin=today&&(today.minutas||[]).slice().sort((a,b)=>a.start<b.start?1:-1)[0];
@@ -1403,7 +1407,7 @@ function gestDailyView(){
   const mesLbl=m=>{ const [y,mm]=m.split('-'); return MESES[+mm-1]+' '+y; };
   const histHtml=`<div class="dl-bk dl-cmp"><div class="dl-bh">🗂 Historial de Daily <span class="dl-n">${histF.length}</span><select class="dl-mes" title="Filtrar por mes" onchange="dailyHistMes=this.value;dailyHistN=8;render()">${meses.map(m=>`<option value="${m}" ${m===mesSel?'selected':''}>${mesLbl(m)}</option>`).join('')}<option value="todos" ${mesSel==='todos'?'selected':''}>Todos los meses</option></select></div>${histF.length?histF.slice(0,dailyHistN).map(x=>dailyHistRow(t,x)).join('')+(histF.length>dailyHistN?`<div class="dl-em"><a class="dl-tgl" style="margin:0" onclick="dailyHistN+=10;render()">Ver más (${histF.length-dailyHistN})</a></div>`:''):'<div class="muted dl-em">No hay Daily en este mes.</div>'}</div>`;
   const body2=body+histHtml;
-  return hd+`<div class="gest-row1">${gestTabsHtml()}<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="filt"><span class="glabel">Área</span><select class="filter-val" onchange="setDailyArea(this.value)">${areas.map(a=>{ const p=store.project(a.projectId); return `<option value="${a.id}" ${a.id===dailyTid?'selected':''}>${esc((store.client(p.clientId)||{}).name||'')} · ${esc(a.name)}</option>`; }).join('')}</select></label>${hist.length?`<label class="filt"><span class="glabel">Sesión</span><select class="filter-val" onchange="setDailySel(this.value)">${hist.filter(x=>dailyDateOf(x).slice(0,7)>=todayISO().slice(0,7)||(cs&&x.id===cs.id)).map(x=>{ const d=dailyDateOf(x); const m=(x.minutas||[]).length; return `<option value="${x.id}" ${cs&&x.id===cs.id?'selected':''}>${esc(dLabel(d))} · ${['dom','lun','mar','mié','jue','vie','sáb'][isoWeekday(d)]}${d===todayISO()?' · HOY':''}${d>todayISO()?' · próxima':''} · ${dailyPeopleOf(x).length} pers.${m?' · con minuta':''}</option>`; }).join('')}</select></label>`:''}${btn}</div></div>${links}${body2}`; }
+  return hd+`<div class="gest-row1"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="filt"><span class="glabel">Área</span><select class="filter-val" onchange="setDailyArea(this.value)">${areas.map(a=>{ const p=store.project(a.projectId); return `<option value="${a.id}" ${a.id===dailyTid?'selected':''}>${esc((store.client(p.clientId)||{}).name||'')} · ${esc(a.name)}</option>`; }).join('')}</select></label>${hist.length?`<label class="filt"><span class="glabel">Sesión</span><select class="filter-val" onchange="setDailySel(this.value)">${hist.filter(x=>dailyDateOf(x).slice(0,7)>=todayISO().slice(0,7)||(cs&&x.id===cs.id)).map(x=>{ const d=dailyDateOf(x); const m=(x.minutas||[]).length; return `<option value="${x.id}" ${cs&&x.id===cs.id?'selected':''}>${esc(dLabel(d))} · ${['dom','lun','mar','mié','jue','vie','sáb'][isoWeekday(d)]}${d===todayISO()?' · HOY':''}${d>todayISO()?' · próxima':''} · ${dailyPeopleOf(x).length} pers.${m?' · con minuta':''}</option>`; }).join('')}</select></label>`:''}${btn}</div></div>${links}${body2}`; }
 function setGestSub(v){ gestSub=v; if(v==='citas'||v==='min') gestScope='mes'; else if(gestScope==='todo') gestScope='mes'; render(); }
 function setGestScope(s){ gestScope=s; render(); }
 function setGestProject(v){ gestProject=v; render(); }
@@ -1441,9 +1445,8 @@ function viewGestion(){
   if(gestSub==='dir') return gestDirView();
   if(gestSub==='daily') return gestDailyView();
   const body = gestSub==='asig' ? gestAsignaciones(R) : gestSub==='citas' ? gestCitas() : gestSub==='min' ? gestMinutas() : gestCalendar(R);
-  return `<div class="op-hello"><h2>Gestión</h2><div class="muted">Vista de mando · ${gestSub==='asig'?'quién trabaja en qué':'calendario del equipo'}</div></div>
+  return gestTabsHtml()+`<div class="op-hello"><h2>Gestión</h2><div class="muted">Vista de mando · ${gestSub==='asig'?'quién trabaja en qué':'calendario del equipo'}</div></div>
     <div class="gest-row1">
-    ${gestTabsHtml()}
 <div class="subtoggle"><button class="${gestScope==='dia'?'on':''}" onclick="setGestScope('dia')">Hoy</button><button class="${gestScope==='semana'?'on':''}" onclick="setGestScope('semana')">Semana</button><button class="${gestScope==='mes'?'on':''}" onclick="setGestScope('mes')">Mes</button>${gestSub==='min'?`<button class="${gestScope==='todo'?'on':''}" onclick="setGestScope('todo')">Todo</button>`:''}</div>
     </div>
     <div class="gf-bar"><span class="glabel">Vistas</span>
@@ -2209,6 +2212,13 @@ function quickModal(){
       <div class="field"><label>Color</label>${colorPicker(f.color)}</div>
       <div class="hint">El orden se ajusta con las flechas ↑ ↓ en el Gestor.</div>
       <div class="wiz-actions"><button class="btn ghost" onclick="closeQM()">Cancelar</button><button class="btn" onclick="saveFrenteEdit()">Guardar</button></div>`;
+  } else if(qm.kind==='closePend'){
+    const t0=store.task(qm.tid); const pend=t0?taskPendLeaves(t0):[];
+    inner=`<h3>Esta tarea aún tiene pendientes</h3>
+      <p class="muted" style="margin-top:0">«${esc(t0?t0.name:'')}» no puede quedar en <b>Hecho</b> con ${pend.length} subtarea${pend.length===1?'':'s'} o sub-subtarea${pend.length===1?'':'s'} sin terminar. Para cerrarlas, escribe a mano cuánto tiempo tomó cada una. Si aún no están listas, déjala abierta.</p>
+      ${pend.map(x=>{ const per=store.person(x.personId); const par=x.parentId?(t0.subtasks||[]).find(y=>y.id===x.parentId):null; return `<div class="field" style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="muted" style="font-size:.76rem">${par?esc(par.name)+' · ':''}${per&&per.name?esc(per.name):'Sin responsable'}${x.date?' · '+dLabel(x.date):''}</div></div><input id="cp-${x.id}" type="number" min="1" placeholder="min" style="width:90px"><span class="muted" style="font-size:.8rem">min</span></div>`; }).join('')}
+      <div class="hint">Las subtareas que se repiten solas no cuentan como pendientes.</div>
+      <div class="wiz-actions"><button class="btn ghost" onclick="closeQM()">Dejarla abierta</button><button class="btn" onclick="confirmClosePend()">Cerrar pendientes y dejar en Hecho</button></div>`;
   } else if(qm.kind==='proyectoCancel'){
     const p2=store.project(qm.pid);
     inner=`<h3 style="color:#c0392b">⛔ Cancelar servicio</h3>
@@ -2326,6 +2336,21 @@ function quickModal(){
       <div class="field"><label>Nombre del frente</label><input id="qm-name" value="${esc(cur.name)}" placeholder="Ej. Onboarding"></div>
       <div class="field"><label>Color</label>${colorPicker(cur.color)}</div>
       <div class="wiz-actions"><button class="btn ghost" onclick="closeQM()">Cancelar</button><button class="btn" onclick="${qm.kind==='svFrenteEdit'?'saveSvcFrenteEdit()':'saveSvcFrente()'}">Guardar</button></div>`;
+  } else if(qm.kind==='aryaEdit'){
+    const u=store.d.staff.find(x=>x.id==='arya')||{name:'Arya'};
+    inner=`<div class="pers-modal"><h3>Perfil de Arya</h3>
+      <div class="muted" style="font-size:.82rem;margin:-4px 0 12px">Arya es la asistente del portal: no tiene sueldo, contraseña ni permisos. Aquí solo se cambia cómo se ve.</div>
+      <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">
+        <div id="pers-photo-prev" class="pers-photo" style="${u.photo?`background-image:url('${esc(u.photo)}')`:''}">${u.photo?'':'A'}</div>
+        <div><input type="hidden" id="qm-photo" value="${esc(u.photo||'')}">
+          <input type="file" accept="image/*" onchange="persPhotoPick(this)" style="font-size:.8rem">
+          <div class="hint" id="qm-photo-hint">Foto JPG/PNG · se comprime sola. Espera a «Foto lista ✓» antes de guardar.</div></div>
+      </div>
+      <div class="field"><label>Nombre</label><input id="qm-fname" value="${esc(u.name||'Arya')}"></div>
+      <div class="field"><label>Cargo</label><input id="qm-role" value="${esc(u.role||'Asistente de Nuwek')}" placeholder="Asistente de Nuwek"></div>
+      <div class="field"><label>Color</label><input type="color" id="qm-color" value="${esc(u.color||'#3f7d6e')}"></div>
+      <div class="wiz-actions"><button class="btn ghost" onclick="closeQM()">Cancelar</button><button class="btn" onclick="saveAryaEdit()">Guardar</button></div>
+    </div>`;
   } else if(qm.kind==='persona' || qm.kind==='personaEdit'){
     const u=qm.kind==='personaEdit'?store.d.staff.find(x=>x.id===qm.uid):{name:'',role:'',rate:'',color:'#3f7d6e'};
     const h=u.health||{}, cp=u.computer||{};
@@ -2481,9 +2506,9 @@ function quickModal(){
   return `<div class="modal active" onpointerdown="this._mdown=(event.target===this)" onclick="if(event.target===this&&this._mdown&&!(window.getSelection&&window.getSelection().toString().trim()))closeQM()"><div class="modal-card" style="max-width:520px"><div class="m-body">${inner}</div></div></div>`;
 }
 function qmEtapaSync(){ const et=store.etapasOf(qm.pid).find(e=>e.id===val('qm-etapa')); if(et){const d=document.getElementById('qm-date'); if(d)d.value=et.start;} }
-function saveEtapa(){const n=val('qm-name'),s=val('qm-start'),e=val('qm-end');if(!n||!s||!e){alert('Nombre y fechas.');return;}store.addEtapa(qm.pid,n,s,e);qm=null;render();}
+function saveEtapa(){const n=val('qm-name'),s=val('qm-start'),e=val('qm-end');if(!n||!s||!e){alert('Nombre y fechas.');return;}if(e<s){alert('La fecha final de la etapa es anterior a la de inicio. Revisa el año: ahora dice '+s+' a '+e+'.');return;}store.addEtapa(qm.pid,n,s,e);qm=null;render();}
 function openEtapaEdit(eid,pid){qm={kind:'etapaEdit',eid,pid};render();}
-function saveEtapaEdit(){const n=val('qm-name'),s=val('qm-start'),e=val('qm-end');if(!n||!s||!e){alert('Nombre y fechas.');return;}store.updateEtapa(qm.eid,{name:n,start:s,end:e});qm=null;render();}
+function saveEtapaEdit(){const n=val('qm-name'),s=val('qm-start'),e=val('qm-end');if(!n||!s||!e){alert('Nombre y fechas.');return;}if(e<s){alert('La fecha final de la etapa es anterior a la de inicio. Revisa el año: ahora dice '+s+' a '+e+'.');return;}store.updateEtapa(qm.eid,{name:n,start:s,end:e});qm=null;render();}
 function moveEtapa(pid,eid,dir){store.moveEtapa(pid,eid,dir);render();}
 function delEtapa(eid,pid){const e=store.etapasOf(pid).find(x=>x.id===eid);const n=store.subtasksInEtapa(pid,e);const msg=n>0?('Esta etapa tiene '+n+' subtarea(s) dentro de su rango de fechas. Si la borras, esas subtareas quedarán “fuera de etapa”. ¿Eliminar de todos modos?'):'¿Eliminar esta etapa?';if(confirm(msg)){store.removeEtapa(eid);render();}}
 function saveFrente(){const n=val('qm-name');if(!n){alert('Escribe un nombre.');return;}store.addFrente(qm.pid,n,val('qm-color'));qm=null;render();}
@@ -2644,6 +2669,8 @@ function readPerson(){
   };
 }
 function saveStaff(){const o=readPerson();if(!o)return;if(!o.name){alert('Escribe al menos el nombre.');return;}store.addStaff(o);qm=null;render();}
+function openAryaEdit(){qm={kind:'aryaEdit'};render();}
+function saveAryaEdit(){ const n=(val('qm-fname')||'').trim(); if(!n){alert('Escribe el nombre.');return;} store.updateStaff('arya',{name:n,firstName:n,role:(val('qm-role')||'').trim(),color:val('qm-color')||'#3f7d6e',photo:val('qm-photo')||''}); qm=null; render(); }
 function saveStaffEdit(){const o=readPerson();if(!o)return;if(!o.name){alert('Escribe al menos el nombre.');return;}store.updateStaff(qm.uid,o);qm=null;render();}
 function openStaffEdit(uid){qm={kind:'personaEdit',uid};render();}
 function toggleStaff(uid){store.toggleStaffActive(uid);render();}
@@ -2841,7 +2868,10 @@ function crumbGoClient(cid){ agRemember(); closeTaskSilent(); openClient(cid); }
 function crumbGoProject(pid){ agRemember(); closeTaskSilent(); openProject(pid); }
 function closeTask(){ hiClear(); modalTask=null;timingSub=null;editingTask=null;editingSub=null;draftAtt=[];draftMentions=[];render();}
 function navTask(dir){const p=store.project(store.task(modalTask).projectId);const sib=store.tasksOf(p.id);let i=sib.findIndex(x=>x.id===modalTask);i=Math.max(0,Math.min(sib.length-1,i+dir));modalTask=sib[i].id;timingSub=null;editingTask=null;editingSub=null;draftAtt=[];draftMentions=[];render();}
-function setTaskStatus(id,s){const t=store.task(id);if(!canEditTask(t)){return;}store.updateTask(id,{status:s});logEvent(id,'Cambió el estado a '+(statusLabel[s]||s));render();}
+function taskPendLeaves(t){ return (t.subtasks||[]).filter(x=>!x.done&&!x.isSeries&&!x.seriesId&&!(subIsChild(t,x)?false:subKids(t,x.id).length)); }   // pendientes que se cierran con tiempo propio (las madres se cierran solas al cerrar sus hijas)
+function setTaskStatus(id,s){const t=store.task(id);if(!canEditTask(t)){return;}
+  if(s==='done'&&t.status!=='done'){ const pend=taskPendLeaves(t); if(pend.length){ qm={kind:'closePend',tid:id}; render(); return; } }
+  store.updateTask(id,{status:s});logEvent(id,'Cambió el estado a '+(statusLabel[s]||s));render();}
 function openLibModal(pid){libModal=pid;render();}
 function closeLibModal(){libModal=null;render();}
 function addLibLink(){const u=val('lib-url');if(!u){alert('Pon la URL del link.');return;}store.addLink(libModal,val('lib-label')||u,[{title:'',url:u}]);render();}
@@ -2876,6 +2906,13 @@ function toggleSub(tid,sid){const t=store.task(tid);const s=t.subtasks.find(x=>x
   if(!s.done){ const pend=subKids(t,sid).filter(k=>!k.done); if(pend.length){ alert('Primero marca como hechas sus sub-subtareas ('+pend.length+' pendiente'+(pend.length>1?'s':'')+').'); return; } }
   if(s.done&&subIsChild(t,s)){ const m=t.subtasks.find(x=>x.id===s.parentId); if(m&&m.done){ store.updateSubtask(tid,m.id,{done:false,timeSpent:0,doneAt:null}); logEvent(tid,'Reabrió «'+m.name+'» porque se reabrió una sub-subtarea'); } }
   if(s.done){if(isColab()&&subTimeLocked(s)){alert('Ya pasaron los 10 minutos: el tiempo de esta subtarea quedó fijo y no puede editarse.');return;}store.updateSubtask(tid,sid,{done:false,timeSpent:0,doneAt:null});logEvent(tid,'Reabrió la subtarea «'+s.name+'»');render();}else{timingSub=tid+':'+sid;render();setTimeout(()=>{const el=document.getElementById('stime-'+sid);if(el)el.focus();},0);}}
+function confirmClosePend(){ if(!qm||qm.kind!=='closePend') return; const tid=qm.tid; const t=store.task(tid); if(!t) return; const pend=taskPendLeaves(t); const mins={};
+  for(const x of pend){ const m=parseInt(val('cp-'+x.id),10); if(!m||m<=0){ alert('Falta el tiempo de «'+x.name+'». Escríbelo en minutos.'); return; } mins[x.id]=m; }
+  const now=new Date().toISOString(); let tot=0;
+  pend.forEach(x=>{ store.updateSubtask(tid,x.id,{done:true,timeSpent:mins[x.id],doneAt:now}); tot+=mins[x.id]; });
+  try{ if(parentSyncTask(t,false)){ store.save(); if(typeof dbSaveTask==='function') dbSaveTask(t); } }catch(_){}
+  logEvent(tid,'Cerró '+pend.length+' pendiente'+(pend.length>1?'s':'')+' para dejar la tarea en Hecho, con tiempo escrito a mano: '+pend.map(x=>'«'+x.name+'» '+fmtTime(mins[x.id])).join(', '));
+  store.updateTask(tid,{status:'done'}); logEvent(tid,'Cambió el estado a '+(statusLabel.done||'Hecho')); qm=null; render(); }
 function confirmSubTime(tid,sid){const el=document.getElementById('stime-'+sid);const m=parseInt(el&&el.value,10);if(!m||m<=0){alert('Escribe los minutos.');return;}const s0=store.task(tid).subtasks.find(x=>x.id===sid);store.updateSubtask(tid,sid,{done:true,timeSpent:m,doneAt:new Date().toISOString()});logEvent(tid,'Completó la subtarea «'+s0.name+'» ('+fmtTime(m)+')');timingSub=null;render();}
 function cancelSubTime(){timingSub=null;render();}
 function delSub(tid,sid,forced){const t0=store.task(tid);const s=t0.subtasks.find(x=>x.id===sid);const nk=subKids(t0,sid).length;
@@ -3051,6 +3088,12 @@ function viewCatalogos(){
     </div>`;
   }).join('');
   const staffRow=(u)=>{
+    if(u.id==='arya') return `<div class="cat-row">
+      ${avatar(u,true)} <span class="cat-nm">${esc(u.name||'Arya')}</span>
+      <span class="muted" style="font-size:.82rem">${esc(u.role||'Asistente de Nuwek')} · no es persona del equipo</span>
+      <span class="pill green">Asistente</span>
+      <span class="cat-ops"><button class="btn ghost sm" title="Editar" onclick="openAryaEdit()">✏️</button></span>
+    </div>`;
     const inactive=u.active===false;
     return `<div class="cat-row ${inactive?'off':''}">
       ${avatar(u,true)} <span class="cat-nm">${fullName(u)}</span>
@@ -3061,8 +3104,8 @@ function viewCatalogos(){
     </div>`;
   };
   const TEAM_ORDER=['Directivo','Gerencial','Consulting','Sales','Marketing','Apoyo'];
-  const activeStaffL=store.d.staff.filter(u=>u.active!==false);
-  const inactiveStaffL=store.d.staff.filter(u=>u.active===false);
+  const activeStaffL=store.d.staff.filter(u=>u.active!==false||u.id==='arya').map(u=>u.id==='arya'?Object.assign({},u,{team:'Apoyo'}):u);
+  const inactiveStaffL=store.d.staff.filter(u=>u.active===false&&u.id!=='arya');
   const known=new Set(TEAM_ORDER);
   const groups=[];
   TEAM_ORDER.forEach(tm=>{ const list=activeStaffL.filter(u=>u.team===tm); if(list.length) groups.push([tm,list]); });
@@ -3078,7 +3121,7 @@ function viewCatalogos(){
     </div>`;
   }).join('') || '<div class="muted">Sin personal.</div>';
   const tags=store.d.tags.map(t=>`<span class="chip tag-chip"><span class="tag-sw" style="background:${t.color}"></span>${t.name} <button class="chip-e" title="Editar" onclick="openTagEdit('${esc(t.name)}')">✏️</button><button class="chip-x" title="Eliminar" onclick="delTag('${esc(t.name)}')">×</button></span>`).join('') || '<span class="muted">Sin etiquetas</span>';
-  const CT=[['servicios','🧩 Servicios'],['personal','👥 Personal Nuwek'],['etiquetas','🏷️ Etiquetas'],['accesos','🔑 Accesos de clientes'],['perfiles','🔐 Perfiles de permisos'],...(isCarlos()?[['mcp','🤖 MCP']]:[]),['importar','⬆ Importar tareas'],['login','🎨 Apariencia del login']];
+  const CT=[['serv_etq','🧩 Servicios y etiquetas'],['personas','👥 Personas y accesos'],['accesos','🔑 Accesos de clientes'],['importar','⬆ Importar tareas'],['login','🎨 Apariencia del login']];
   const bars=CT.map(([k,l])=>`<button class="${catTab===k?'active':''}" onclick="setCatTab('${k}')">${l}</button>`).join('');
   const panes={servicios:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Servicios</h2><button class="btn sm" onclick="openSvcForm()">+ Nuevo servicio</button></div>
     <div class="svc-list">${svc||'<div class="muted">Sin servicios.</div>'}</div>
@@ -3086,7 +3129,9 @@ function viewCatalogos(){
     <div class="team-list">${staff}</div>
 `,etiquetas:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Etiquetas</h2><button class="btn sm" onclick="openTagForm()">+ Nueva etiqueta</button></div>
     <div class="chiplist">${tags}</div>
-`,accesos:()=>accesosHtml(),perfiles:()=>viewPerfiles(),mcp:()=>viewMcp(),importar:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Importar tareas</h2><button class="btn sm" onclick="openImport('')">⬆ Importar desde Excel</button></div>
+`,accesos:()=>accesosHtml(),personas:()=>{ const mc=isCarlos(); const sec=(perSec==='mcp'&&!mc)?'personal':perSec; const bt=(k,l)=>`<button class="${sec===k?'on':''}" onclick="setPerSec('${k}')">${l}</button>`;
+      const seg=`<div class="subtoggle">${bt('personal','Personal')}${bt('permisos','Permisos')}${mc?bt('mcp','MCP'):''}</div>`;
+      return seg+(sec==='mcp'?'<div class="banner-info" style="background:#fff7e0;border-radius:8px;padding:8px 12px;font-size:.84rem;margin-bottom:12px">👁 Claude solo consulta: no crea, no cambia y no borra nada. Esto aplica fuera del portal.</div>'+viewMcp():sec==='permisos'?viewPerfiles():panes.personal()); },importar:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Importar tareas</h2><button class="btn sm" onclick="openImport('')">⬆ Importar desde Excel</button></div>
     <p class="muted" style="margin-top:-4px">Pasa un listado de tareas, subtareas y sub-subtareas desde Excel o CSV. También lo encuentras dentro de cada proyecto.</p>
 `,login:()=>`    <div class="sec-title"><h2 style="font-size:1.1rem">Apariencia del login</h2></div>
     <div class="card">
@@ -3109,12 +3154,19 @@ function viewCatalogos(){
     ['🪄','¡Nada seleccionado, todo por inventar!','Toca una pestaña de arriba: ahí puedes dar de alta servicios, personal, etiquetas, importar tareas o cambiarle la cara al login.'],
     ['🛠️','Taller de catálogos abierto','Escoge una pestaña para crear o ajustar lo que usa todo el portal. Lo que hagas aquí lo heredan los proyectos nuevos.']];
   const em=EMPTY[catEmptyN%EMPTY.length];
+  panes.serv_etq=()=>`<div class="subtoggle"><button class="${svcSec==='servicios'?'on':''}" onclick="setSvcSec('servicios')">Servicios</button><button class="${svcSec==='etiquetas'?'on':''}" onclick="setSvcSec('etiquetas')">Etiquetas</button></div>`+panes[svcSec]();
   const body=catTab&&panes[catTab]?panes[catTab]():(typeof window.lgCatalogCard==='function'?window.lgCatalogCard():`<div class="cat-empty"><div class="cat-empty-i">${em[0]}</div><b>${em[1]}</b><p>${em[2]}</p></div>`);
-  return `<div class="crumb">Catálogos</div><div class="sec-title"><h2>Catálogos</h2></div>
-    <p class="muted">La base reutilizable. Los <b>Servicios</b> son plantillas: al crear un proyecto precargan sus frentes y tareas.</p>
-    <div class="ptabs">${bars}</div>${body}`;
+  return `<div class="subnav">${bars}</div><div class="op-hello"><h2>Catálogos</h2><div class="muted">La base reutilizable. Los <b>Servicios</b> son plantillas: al crear un proyecto precargan sus frentes y tareas.</div></div>
+    ${body}`;
 }
-let catTab='', catEmptyN=0;
+let catTab='', catEmptyN=0, perSec='personal', svcSec='servicios';
+function setSvcSec(k){ svcSec=k; render(); }
+/* MCP: la página no scrollea; la lista de personas (y el detalle) ocupan lo que queda de la pantalla y scrollean por dentro */
+function mcpFit(){ const l=document.querySelector('.lib-side.mcp-list'); const d=l&&l.parentNode&&l.parentNode.querySelector('.lib-det'); if(!l) return; if(innerWidth<=700){ l.style.height=''; if(d) d.style.height=''; return; }
+  const top=l.getBoundingClientRect().top; const h=Math.max(260,Math.floor(innerHeight-top-18)); l.style.height=h+'px'; l.style.maxHeight='none'; if(d){ d.style.height=h+'px'; d.style.overflowY='auto'; d.style.overscrollBehavior='contain'; }
+  const ex=document.documentElement.scrollHeight-innerHeight; if(ex>0){ const h2=Math.max(260,h-ex-2); l.style.height=h2+'px'; if(d) d.style.height=h2+'px'; } }
+window.addEventListener('resize',()=>{ if(document.querySelector('.lib-side.mcp-list')) mcpFit(); });
+function setPerSec(k){ perSec=k; render(); }
 function setCatTab(k){ if(catTab===k){ catTab=''; catEmptyN++; } else catTab=k; render(); }
 
 /* ================== NAV ================== */
@@ -3250,7 +3302,7 @@ async function boot(){
   /* 3) lo secundario se aplica cuando llega (si falla, la sincronización automática lo vuelve a pedir) */
   const late=(p,k)=>p.then(v=>{ if(v===undefined) return; store.d[k]=v; store.save(); if(bootDone&&(session||clientSess)){ syncDirty=true; syncFlush(); } }).catch(e=>console.warn('Se cargará después:',k,e&&e.message||e));
   late(pCm,'comments'); late(pTg,'tags'); late(pPg,'payments');
-  pMcp.then(v=>{ if(v&&Array.isArray(v)){ store.d.mcpAccesos=v; store.save(); if(bootDone&&catTab==='mcp') render(); } }).catch(()=>{});
+  pMcp.then(v=>{ if(v&&Array.isArray(v)){ store.d.mcpAccesos=v; store.save(); if(bootDone&&catTab==='personas'&&perSec==='mcp') render(); } }).catch(()=>{});
   if(!window.CLIENT_ONLY) restoreSession(); if(!session) restoreClientSession();
   if(session){ runAllCycles(); runAllSeries(); }
   if(shareSesionAtLoad){ publicSes=shareSesionAtLoad; shareSesionAtLoad=null; setTimeout(sesAutoAccion,80); }
@@ -3491,11 +3543,18 @@ function notifUpdate(){
     const a=store.person(it.by); const when=[it.s.date?dLabel(it.s.date):'',it.s.time||''].filter(Boolean).join(' · ');
     return `<div class="nf-it" onclick="goNotif('${it.t.id}','${it.s.id}')">${notifAvatar(a)}<div class="nf-tx"><div class="nf-h"><b>${mdEsc(a.name||'')}</b> te agregó como participante <span class="muted">· ${ago(it.ts)}</span></div><div class="nf-t">🫱🏽‍🫲🏾 ${mdEsc(it.s.name)}</div><div class="nf-s">${mdEsc(it.t.name)}${when?' · '+mdEsc(when):''}</div></div><button class="nf-ok" title="Ya la vi y la atendí" onclick="event.stopPropagation();ackTeam('${it.t.id}','${it.s.id}')">✓</button></div>`; }).join('');
   r.innerHTML=`${notifOpen?`<div class="nf-pop"><div class="nf-pop-h">Pendientes por atender <span class="nf-cnt">${list.length}</span></div><div class="nf-list">${items||'<div class="nf-empty">🎉 Nada pendiente</div>'}</div></div>`:''}
-    <button class="nf-fab${fresh.length?' pulse':''}" onclick="event.stopPropagation();toggleNotif()" title="${list.length?list.length+' pendiente(s) por atender':'Nada pendiente'}">${notifAvatar(me)}${list.length?`<span class="nf-badge">${list.length>99?'99+':list.length}</span>`:''}</button>`;
+    <button class="nf-fab${fresh.length?' pulse':''}" onclick="event.stopPropagation();toggleNotif()" title="${list.length?list.length+' pendiente(s) por atender':'Nada pendiente'} (F9)">${notifAvatar(me)}${list.length?`<span class="nf-badge">${list.length>99?'99+':list.length}</span>`:''}</button>`;
   if(fresh.length){ const f=fresh[0]; if(f.type==='q'){ notifToast('🔑 '+f.p.name+' ('+f.c.name+') pidió recuperar su código',f.tid); } else if(f.type==='r'){ notifToast('🔔 Ya te toca «'+f.s.name+'» (terminó «'+(f.tu.predName||'la anterior')+'»)',f.tid,f.s.id); } else if(f.type==='c'){ notifToast('El cliente '+(f.last.estado==='confirmado'?'confirmó':f.last.estado==='cancelado'?'canceló':'pidió reprogramar')+' «'+f.s.name+'»',f.tid,f.s.id); } else if(f.type==='cob'&&typeof cobNotifToast==='function'){ cobNotifToast('🔔 '+f.x.cliente+': '+f.label+' · '+money(f.x.monto),f.x.payId); } else { const who=store.person(f.type==='m'?f.cm.userId:f.by).name||'Alguien'; notifToast(f.type==='m'?(who+' te mencionó en «'+store.task(f.tid).name+'»'):(who+' te agregó como participante en «'+f.s.name+'»'), f.tid, f.type==='m'?undefined:f.s.id); } }
 }
 function notifToast(msg,tid,sid){ const t=document.createElement('div'); t.className='nf-toast'; t.textContent='👋 '+msg; t.onclick=()=>{ t.remove(); goNotif(tid,sid); }; notifRoot().appendChild(t); setTimeout(()=>t.remove(),6000); }
-function toggleNotif(){ notifOpen=!notifOpen; notifUpdate(); }
+function toggleNotif(){ notifOpen=!notifOpen; if(notifOpen) fabFront('nf'); notifUpdate(); }
+/* F7 (Arya), F8 (minuta) y F9 (pendientes): solo uno abierto a la vez, y el abierto queda al frente de los otros botones */
+function fabFront(k){
+  if(k!=='ch'&&typeof chS!=='undefined'&&chS.open&&typeof chToggle==='function') chToggle(false);
+  if(k!=='pp'&&typeof ppOpen!=='undefined'&&ppOpen){ ppOpen=false; ppRender(); }
+  if(k!=='nf'&&notifOpen){ notifOpen=false; notifUpdate(); }
+  document.body.dataset.top=k;
+}
 let hiSub=null, hiTimer=null;
 function hiClear(){ hiSub=null; if(hiTimer){ clearTimeout(hiTimer); hiTimer=null; } }
 function goNotif(tid,sid){ notifOpen=false; opFilterClient=''; view='op_pendientes'; modalTask=null; opSelTask=tid; subView='list'; draftAtt=[]; draftMentions=[]; hiClear();
@@ -4247,7 +4306,7 @@ function dismissRecovery(cid,pid){ const c=store.client(cid); const p=c&&(c.peop
 /* Una cita nace sola: fecha + hora + más de una persona. Con invitados del cliente es «con cliente»; solo equipo Nuwek, «interna».
    Las minutas viven dentro de la subtarea (sin tablas nuevas): s.minutas=[{id,by,start,end,estado,asist,lines,links}] */
 const MN_KEY='nuwekMinutaV';
-let mnV=null, mnOpen=false, mnRev=null, mnKind='n', mnPrompt=null, mnNew=null, mnLinksOpen=false; const mnSeen=new Set();
+let mnV=null, mnOpen=false, mnRev=null, mnKind='n', mnPrompt=null, mnNew=null, mnSec=null, mnLkD=null, mnLk={t:'',u:''}, mnAsistEd=false, mnMenu=false, mnPreM=null; const mnSeen=new Set();
 function subPeopleN(s){ return (s.personId?1:0)+(s.team||[]).length+(s.invitados||[]).length; }
 function citaKind(s){ if(!s||s.isSeries) return null; if((s.invitados||[]).length) return 'cliente'; if(s.date&&s.time&&subPeopleN(s)>=2) return 'interna'; return null; }
 function mnClockTxt(ms){ const t=Math.max(0,Math.floor(ms/1000)); const h=Math.floor(t/3600), m=Math.floor(t%3600/60), x=t%60; return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0'); }
@@ -4258,20 +4317,76 @@ function mnRoleOk(){ return can('minuta'); }
 /* Daily: tarea marcada (t.daily) cuyas sub-subtareas son los Daily. Solo se inician desde Gestión › Daily */
 function isDailySub(t,s){ return !!(t&&t.daily&&s&&s.parentId); }
 let dailyGate=false;
-function mnStart(tid,sid){ { { const t1=store.task(tid), s1=t1&&(t1.subtasks||[]).find(x=>x.id===sid); if(isDailySub(t1,s1)&&!dailyGate){ shareToast('☀️ Los Daily se inician desde Gestión › Daily.'); return; } } const t0=store.task(tid), s0=t0&&(t0.subtasks||[]).find(x=>x.id===sid); if(s0&&s0.unida){ const R=citaRoot(t0,s0); tid=R.t.id; sid=R.s.id; } } const t=store.task(tid), s=t&&(t.subtasks||[]).find(x=>x.id===sid); if(!s) return;
+function mnStart(tid,sid,asist0){ { { const t1=store.task(tid), s1=t1&&(t1.subtasks||[]).find(x=>x.id===sid); if(isDailySub(t1,s1)&&!dailyGate){ shareToast('☀️ Los Daily se inician desde Gestión › Daily.'); return; } } const t0=store.task(tid), s0=t0&&(t0.subtasks||[]).find(x=>x.id===sid); if(s0&&s0.unida){ const R=citaRoot(t0,s0); tid=R.t.id; sid=R.s.id; } } const t=store.task(tid), s=t&&(t.subtasks||[]).find(x=>x.id===sid); if(!s) return;
   if(!mnRoleOk()){ shareToast('Tu perfil no tiene el permiso para tomar minutas. Pídeselo a Dirección.'); return; }
   const open=(s.minutas||[]).find(x=>x.estado==='curso'&&x.by!==currentUser);
   if(open){ const who=store.person(open.by).name||'otra persona'; if(!can('minutaEditar')){ alert('Esta cita ya tiene una minuta abierta por '+who+'. Solo una persona a la vez puede tomarla; debe cerrarla primero (o Dirección puede tomarla).'); return; } if(!confirm('La minuta está abierta por '+who+'. ¿Cerrarla y abrir una nueva a tu nombre?')) return; mnV={tid,sid,mid:open.id}; mnStopNow(true); }
   const act=mnActive(); if(act&&!(act.tid===tid&&act.sid===sid)){ if(!confirm('Ya tienes una minuta en curso. ¿Detenerla y empezar esta?')) return; mnV=act; mnStopNow(true); }
   const cur=(s.minutas||[]).find(x=>x.estado==='curso'); let mid;
-  if(cur) mid=cur.id; else { const m={id:uid('mn_'),by:currentUser,start:new Date().toISOString(),end:null,estado:'curso',kind:citaKind(s)||'interna',asist:[],lines:[],links:[]}; store.updateSubtask(tid,sid,{minutas:[...(s.minutas||[]),m]}); mid=m.id; logEvent(tid,'Inició la minuta de «'+s.name+'»'); }
-  mnPre=null; mnV={tid,sid,mid}; mnOpen=true; mnRev=null; mnPrompt=null; try{ localStorage.setItem(MN_KEY,JSON.stringify(mnV)); }catch(_){} mnRender(); }
+  if(cur) mid=cur.id; else { const m={id:uid('mn_'),by:currentUser,start:new Date().toISOString(),end:null,estado:'curso',kind:citaKind(s)||'interna',asist:(()=>{ const a=(asist0||[]).map(x=>({id:x.id,name:x.name,tipo:x.tipo,at:new Date().toISOString()})); if(asist0&&!a.some(x=>x.id===currentUser)) a.unshift({id:currentUser,name:store.person(currentUser).name||'',tipo:'n',at:new Date().toISOString()}); return a; })(),lines:[],links:[]}; store.updateSubtask(tid,sid,{minutas:[...(s.minutas||[]),m]}); mid=m.id; logEvent(tid,'Inició la minuta de «'+s.name+'»'); }
+  mnPre=null; mnPreM=null; mnPc={open:false,q:'',adding:false,nn:'',nr:''}; mnAsistEd=false; mnMenu=false; mnSec=null; mnTimeEd=false; mnV={tid,sid,mid}; mnOpen=true; mnRev=null; mnPrompt=null; try{ localStorage.setItem(MN_KEY,JSON.stringify(mnV)); }catch(_){} mnRender(); }
 let mnPre=null;
 function mnOpenCita(tid,sid){ if(!mnRoleOk()) return; { const t9=store.task(tid), s9=t9&&(t9.subtasks||[]).find(x=>x.id===sid); if(isDailySub(t9,s9)){ shareToast('☀️ Los Daily se inician desde Gestión › Daily.'); return; } } { const t0=store.task(tid), s0=t0&&(t0.subtasks||[]).find(x=>x.id===sid); if(s0&&s0.unida){ const R=citaRoot(t0,s0); tid=R.t.id; sid=R.s.id; } } const t=store.task(tid); const s=t&&(t.subtasks||[]).find(x=>x.id===sid); if(!s) return; const cur=(s.minutas||[]).find(x=>x.estado==='curso'&&x.by===currentUser); if(cur){ mnPre=null; mnView(tid,sid,cur.id); return; } mnV=null; mnPre={tid,sid}; mnOpen=true; mnRev=null; mnRender(); }
 function mnPrePanel(){ const t=store.task(mnPre.tid); const s=t&&(t.subtasks||[]).find(x=>x.id===mnPre.sid); if(!s){ mnPre=null; return ''; } const p=store.project(t.projectId)||{}; const c=store.client(p.clientId)||{name:''}; const k=citaKind(s)||(subHasCita(s)?'cliente':'interna'); const ms=(s.minutas||[]).slice().sort((a,b)=>a.start<b.start?1:-1);
   return `<div class="mn-panel"><div class="mn-h"><div><div class="mn-t">${esc(s.name)}</div><div class="mn-m">${k==='cliente'?'Con cliente':'Interna'} · ${esc(c.name)} · ${s.date?esc(dLabel(s.date)):''} ${esc(s.time||'')}</div></div><div class="mn-hr"><button class="mn-x" title="Cerrar" onclick="mnPre=null;mnOpen=false;mnRender()">×</button></div></div>
-    <div class="mn-body"><button class="mn-play" onclick="mnStart('${t.id}','${s.id}')">▶ Iniciar minuta</button><div class="mn-sec">Minutas de esta cita</div>${ms.map(m=>`<div class="mn-lkrow"><span>${esc(dLabel(mnDay(m.start)))} · ${m.end?mnClockTxt(new Date(m.end)-new Date(m.start)):'en curso'} · ${m.lines.filter(l=>l.kind==='n').length} nota(s) · ${m.lines.filter(l=>l.kind==='a').length} actividad(es)</span><a onclick="mnView('${t.id}','${s.id}','${m.id}')">abrir</a></div>`).join('')||'<div class="muted" style="padding:4px 0">Aún no hay minutas de esta cita.</div>'}</div></div>`; }
-function mnView(tid,sid,mid){ mnPre=null; mnV={tid,sid,mid}; mnOpen=true; mnRev=null; { const g=mnGet(); mnEdSnap=(g&&g.m.estado!=='curso')?{mid:g.m.id,s:mnSnapStr(g.m)}:null; } mnRender(); }
+    <div class="mn-body"><button class="mn-play" onclick="mnPreOpen('${t.id}','${s.id}')">▶ Iniciar minuta</button><div class="mn-sec">Minutas de esta cita</div>${ms.map(m=>`<div class="mn-lkrow"><span>${esc(dLabel(mnDay(m.start)))} · ${m.end?mnClockTxt(new Date(m.end)-new Date(m.start)):'en curso'} · ${m.lines.filter(l=>l.kind==='n').length} nota(s) · ${m.lines.filter(l=>l.kind==='a').length} actividad(es)</span><a onclick="mnView('${t.id}','${s.id}','${m.id}')">abrir</a></div>`).join('')||'<div class="muted" style="padding:4px 0">Aún no hay minutas de esta cita.</div>'}</div></div>`; }
+/* [MINUTA · INICIO 2026-12-12] la cita muestra «¿Quién está?» y el play; el código se pide al dar play (no antes) */
+function mnCitaTieneMin(t,s){ const R=citaRoot(t,s); return !!(R.s&&(R.s.minutas||[]).length); }
+function mnMinBtn(tid,sid){ const t=store.task(tid), s=t&&(t.subtasks||[]).find(x=>x.id===sid); if(s&&!mnCitaTieneMin(t,s)) mnPreOpen(tid,sid); else mnAuthOpen(); }
+function mnPreOpen(tid,sid){ if(!mnRoleOk()){ shareToast('Tu perfil no tiene el permiso para tomar minutas. Pídeselo a Dirección.'); return; }
+  const t0=store.task(tid), s0=t0&&(t0.subtasks||[]).find(x=>x.id===sid); if(!s0) return;
+  if(isDailySub(t0,s0)&&!dailyGate){ shareToast('☀️ Los Daily se inician desde Gestión › Daily.'); return; }
+  const R=citaRoot(t0,s0), t=R.t, s=R.s; const asist=[]; const add=id=>{ if(!id||asist.some(a=>a.id===id)) return; const u=store.person(id); if(u&&u.name) asist.push({id,tipo:'n',name:u.name}); };
+  add(currentUser); add(s.personId); (s.team||[]).forEach(add);
+  mnPre=null; mnMenu=false; mnPreM={tid:t.id,sid:s.id,asist,planned:asist.map(a=>a.id),cliOpen:false}; mnRender(); render(); }
+function mnPreClose(){ mnPreM=null; render(); }
+function mnPreTog(id,tipo,name){ if(!mnPreM) return; const i=mnPreM.asist.findIndex(a=>a.id===id); if(i>=0) mnPreM.asist.splice(i,1); else mnPreM.asist.push({id,tipo,name}); render(); if(tipo==='c'){ const e=document.getElementById('mnp-q'); if(e&&mnPreM.q){ e.focus(); try{ e.setSelectionRange(e.value.length,e.value.length); }catch(_){} } } }
+function mnPreCli(){ const t=store.task(mnPreM.tid); const p=t&&store.project(t.projectId)||{}; const c=store.client(p.clientId)||{name:'',people:[]}; return c; }
+function mnPreRows(){ const c=mnPreCli(); const q=impNz(mnPreM.q||''); const A=mnPreM.asist; const on=id=>A.some(a=>a.id===id);
+  const list=(c.people||[]).filter(x=>on(x.id)||!q||impNz((x.name||'')+' '+(x.role||'')).includes(q)).sort((a,b)=>(on(b.id)?1:0)-(on(a.id)?1:0));
+  return list.map(x=>`<button class="mn-chip cli ${on(x.id)?'on':''}" title="${mnEsc(x.role||'')}" onclick="mnPreTog('${x.id}','c','${mnEsc(x.name)}')">${on(x.id)?'✔ ':''}${mnEsc(x.name)}</button>`).join('')||'<span class="muted" style="font-size:.78rem">Nadie coincide. Puedes añadirlo con ＋ Añadir.</span>'; }
+function mnPreQ(v){ if(!mnPreM) return; mnPreM.q=v; const e=document.getElementById('mnp-list'); if(e) e.innerHTML=mnPreRows(); }
+function mnPreNewOpen(){ if(!mnPreM) return; mnPreM.adding=true; render(); setTimeout(()=>{ const e=document.getElementById('mnp-nn'); if(e){ e.value=mnPreM.q||''; e.focus(); } },30); }
+function mnPreNewClose(){ if(!mnPreM) return; mnPreM.adding=false; render(); }
+function mnPreNewSave(){ if(!mnPreM) return; const n=((document.getElementById('mnp-nn')||{}).value||'').trim(); const r=((document.getElementById('mnp-nr')||{}).value||'').trim(); if(!n){ shareToast('Escribe el nombre de la persona.'); return; }
+  const c=mnPreCli(); const dup=(c.people||[]).find(x=>impNz(x.name)===impNz(n)); let per=dup;
+  if(!per){ per=store.addClientPerson(c.id,{name:n,role:r,phone:'',email:'',portal:null}); if(!per){ shareToast('No se pudo añadir a la persona.'); return; } shareToast('Añadí a '+n+' como contacto de '+c.name+'.'); }
+  if(!mnPreM.asist.some(a=>a.id===per.id)) mnPreM.asist.push({id:per.id,tipo:'c',name:per.name}); mnPreM.adding=false; mnPreM.q=''; mnPreM.cliOpen=true; render(); }
+function mnPreAdd(sel,tipo){ const id=sel.value; if(!id||!mnPreM) return; const t=store.task(mnPreM.tid); const p=t&&store.project(t.projectId)||{}; const c=store.client(p.clientId)||{people:[]}; const nm=tipo==='c'?((c.people||[]).find(x=>x.id===id)||{}).name:(store.person(id)||{}).name; if(nm&&!mnPreM.asist.some(a=>a.id===id)) mnPreM.asist.push({id,tipo,name:nm}); render(); }
+function mnPreGo(){ if(!mnPreM) return; mnAuthOpen({tid:mnPreM.tid,sid:mnPreM.sid,asist:mnPreM.asist.slice()}); }
+function mnPreModal(){ const esc=mnEsc; const t=store.task(mnPreM.tid); const s=t&&(t.subtasks||[]).find(x=>x.id===mnPreM.sid); if(!s){ mnPreM=null; return ''; }
+  const p=store.project(t.projectId)||{}; const c=store.client(p.clientId)||{name:'',people:[]}; const k=citaKind(s)||(subHasCita(s)?'cliente':'interna'); const A=mnPreM.asist; const on=id=>A.some(a=>a.id===id);
+  const staff=[...mnPreM.planned.filter(id=>store.person(id)&&store.person(id).name).map(id=>({id,name:store.person(id).name})),...A.filter(a=>a.tipo==='n'&&!mnPreM.planned.includes(a.id)).map(a=>({id:a.id,name:a.name}))];
+  const chip=(x,tipo)=>`<button class="mn-chip ${on(x.id)?'on':''} ${tipo==='c'?'cli':''}" onclick="mnPreTog('${x.id}','${tipo}','${esc(x.name)}')">${on(x.id)?'✔ ':''}${esc(x.name)}</button>`;
+  const opts=store.activeStaff().filter(u=>!staff.some(x=>x.id===u.id)).map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join('');
+  const people=(k==='cliente'&&!isDailySub(t,s))?(c.people||[]):[]; const nC=A.filter(a=>a.tipo==='c').length;
+  return `<div class="modal active" style="z-index:150" onclick="if(event.target===this)mnPreClose()"><div class="modal-card" style="max-width:520px"><div class="m-head"><div class="m-top"><div><div class="pill ${k==='cliente'?'green':'yellow'}">${k==='cliente'?'con cliente':'interna'}</div><h3 style="margin:6px 0 0">📝 ${esc(s.name)}</h3><div class="muted" style="font-size:.8rem">${esc(c.name)} · ${esc(p.name)}${s.date?' · '+esc(dLabel(s.date)):''} ${esc(s.time||'')}</div></div><span style="display:flex;gap:6px;align-items:center"><button class="btn ghost sm" title="Copiar el link de la sesión" onclick="copySessionLink('${t.id}','${s.id}')">🔗</button><button class="x" onclick="mnPreClose()">×</button></span></div></div><div class="m-body">
+    <div class="mn-sec" style="margin-top:0">¿Quién está?</div><div class="mn-chips">${staff.map(x=>chip(x,'n')).join('')}${opts?`<select class="mn-addp" onchange="mnPreAdd(this,'n');this.value=''"><option value="">＋ Equipo Nuwek</option>${opts}</select>`:''}</div>
+    ${(k==='cliente'&&!isDailySub(t,s))?`<details class="mn-det" ${mnPreM.cliOpen?'open':''} ontoggle="if(mnPreM)mnPreM.cliOpen=this.open"><summary>Por parte de ${esc(c.name)} · ${nC} de ${people.length}</summary>
+      <div class="mn-cfind"><input id="mnp-q" class="filter-val" placeholder="🔎 Escribe para buscar…" value="${esc(mnPreM.q||'')}" oninput="mnPreQ(this.value)" autocomplete="off"><button class="btn ghost sm" onclick="mnPreNewOpen()">＋ Añadir</button></div>
+      ${mnPreM.adding?`<div class="mn-cnew"><input id="mnp-nn" placeholder="Nombre" autocomplete="off" onkeydown="if(event.key==='Enter')mnPreNewSave()"><input id="mnp-nr" placeholder="Cargo (opcional)" autocomplete="off" onkeydown="if(event.key==='Enter')mnPreNewSave()"><button class="btn sm" onclick="mnPreNewSave()">Guardar</button><button class="btn ghost sm" onclick="mnPreNewClose()">Cancelar</button></div>`:''}
+      <div id="mnp-list" class="mn-chips mn-clist">${mnPreRows()}</div></details>`:''}
+    <button class="mn-play" style="margin-top:16px" onclick="mnPreGo()">▶ Iniciar</button><div class="muted" style="text-align:center;font-size:.74rem;margin-top:8px">Al iniciar te pedimos tu código</div></div></div></div>`; }
+function mnMenuTog(e){ if(e) e.stopPropagation(); mnMenu=!mnMenu; mnRender(); }
+function mnMenuGo(k){ mnMenu=false; const g=mnGet();
+  if(k==='links'&&g){ mnSec='links'; mnTimeEd=false; mnLkD=(g.m.links||[]).map(x=>Object.assign({},x)); mnLk={t:'',u:''}; mnRender(); }
+  else if(k==='time'&&g){ mnSec='time'; mnTimeEd=true; mnRender(); }
+  else if(k==='close') mnClose(); else mnRender(); }
+/* [MINUTA · SECCIONES 2026-12-14] Enlaces y Tiempos ocupan el lugar de las notas; solo «Guardar» o «Cancelar» regresan */
+function mnSecBack(){ mnSec=null; mnTimeEd=false; mnLkD=null; mnLk={t:'',u:''}; mnRender(); }
+function mnLkUrl(u){ u=String(u||'').trim(); return /^https?:\/\//i.test(u)?u:'https://'+u; }
+function mnLkPush(){ const u=(mnLk.u||'').trim(); if(!u||!mnLkD) return false; const url=mnLkUrl(u); mnLkD.push({t:(mnLk.t||'').trim()||url.replace(/^https?:\/\//,'').slice(0,40),u:url}); mnLk={t:'',u:''}; return true; }
+function mnLkAdd(){ if(mnLkPush()){ mnRender(); setTimeout(()=>{ const e=document.getElementById('mn-lt'); if(e) e.focus(); },20); } }
+function mnLkDel(i){ if(mnLkD){ mnLkD.splice(i,1); mnRender(); } }
+function mnLkSave(){ const g=mnGet(); if(!g||!mnLkD) return; mnLkPush(); const links=mnLkD.slice(); mnSec=null; mnLkD=null; mnSave(m=>{ m.links=links; return m; },'enlaces'); mnSyncLinks(g.t.id,links); render(); mnRender(); }
+function mnSecHtml(g){ const esc=mnEsc; const m=g.m;
+  if(mnSec==='time') return `<div class="mn-body">${mnTimeHtml(m)||'<div class="muted">Solo Dirección puede cambiar los tiempos de una minuta terminada.</div><div class="mn-btns"><button class="mn-b ghost" onclick="mnSecBack()">Regresar a las notas</button></div>'}</div>`;
+  return `<div class="mn-body"><div class="mn-sec" style="margin-top:2px">🔗 Enlaces</div>
+    ${(mnLkD||[]).map((x,i)=>`<div class="mn-lkrow"><a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(x.t)}</a><a class="mn-del" onclick="mnLkDel(${i})">✕</a></div>`).join('')||'<div class="muted" style="padding:4px 0 8px">Todavía no hay enlaces.</div>'}
+    <div class="mn-add"><input id="mn-lt" placeholder="Título (Notion, documento…)" value="${esc(mnLk.t)}" oninput="mnLk.t=this.value"><input id="mn-lu" placeholder="https://…" value="${esc(mnLk.u)}" oninput="mnLk.u=this.value" onkeydown="if(event.key==='Enter')mnLkAdd()"><button class="mn-b" onclick="mnLkAdd()">＋</button></div>
+    <div class="mn-btns" style="margin-top:12px"><button class="mn-b" onclick="mnLkSave()">Guardar</button><button class="mn-b ghost" onclick="mnSecBack()">Cancelar</button></div></div>`; }
+document.addEventListener('click',e=>{ if(mnMenu&&!(e.target.closest&&e.target.closest('.mn-menu'))){ mnMenu=false; mnRender(); } });
+function mnView(tid,sid,mid){ mnPre=null; mnAsistEd=false; mnMenu=false; mnSec=null; mnTimeEd=false; mnV={tid,sid,mid}; mnOpen=true; mnRev=null; { const g=mnGet(); mnEdSnap=(g&&g.m.estado!=='curso')?{mid:g.m.id,s:mnSnapStr(g.m)}:null; } mnRender(); }
 let mnEdSnap=null;
 function mnSnapStr(m){ return JSON.stringify({lines:m.lines||[],links:m.links||[],asist:m.asist||[]}); }
 function mnEdOk(){ const g=mnGet(); if(!g) return; mnEdSnap={mid:g.m.id,s:mnSnapStr(g.m)}; logEvent(g.t.id,'Actualizó la minuta cerrada de «'+g.s.name+'»'); shareToast('Minuta actualizada.'); mnEdBack(g); }
@@ -4282,7 +4397,7 @@ function mnBigTog(){ mnBig=!mnBig; mnRender(); }
 function mnToggle(){ mnOpen=!mnOpen; mnRender(); }
 function mnGoCita(tid,sid){ mnPrompt=null; mnRender(); visitSession(tid,sid); }
 function mnStopNow(silent){ const g=mnGet(); if(!g) return; mnSyncLinks(g.t.id,g.m.links); mnSave(m=>Object.assign(m,{end:new Date().toISOString(),estado:'cerrada'})); try{ localStorage.removeItem(MN_KEY); }catch(_){} logEvent(g.t.id,'Cerró la minuta de «'+g.s.name+'»'); if(!silent){ mnRev={}; mnOpen=true; mnRender(); } }
-function mnClose(){ mnRev=null; mnV=null; mnOpen=false; try{ localStorage.removeItem(MN_KEY); }catch(_){} mnRender(); }
+function mnClose(){ mnRev=null; mnV=null; mnOpen=false; mnMenu=false; mnSec=null; mnTimeEd=false; try{ localStorage.removeItem(MN_KEY); }catch(_){} mnRender(); }
 function mnAsistToggle(id,tipo,name){ mnSave(m=>{ const i=m.asist.findIndex(a=>a.id===id); if(i>=0) m.asist.splice(i,1); else m.asist.push({id,name,tipo,at:new Date().toISOString()}); return m; }); }
 function mnAsistAddC(sel){ const id=sel.value; if(!id) return; const g=mnGet(); if(!g) return; const p=store.project(g.t.projectId)||{}; const c=store.client(p.clientId)||{people:[]}; const q=(c.people||[]).find(x=>x.id===id); if(!q) return; mnAsistToggle(id,'c',q.name); }
 function mnAsistAdd(sel){ const id=sel.value; if(!id) return; const u=store.person(id); mnAsistToggle(id,'n',u.name); }
@@ -4443,15 +4558,33 @@ function mnPickGo(){ const P=mnRev&&mnRev.pick; if(!P) return; const g=mnGet(); 
     const pr=store.project(P.pid); const et=store.etapasOf(P.pid).find(e=>e.id===P.eid); const nt=store.addTask({projectId:P.pid,frenteId:P.fid,name:nm,subtitle:(store.client(pr.clientId)||{}).name||'',description:'',tags:[],workLink:'',deliverables:[],responsibleId:P.resp,status:'to-do',dueDate:(et&&et.end)||P.date,viaticos:0,subtasks:[]}); tid=nt.id; logEvent(tid,'Creó la tarea «'+nm+'» desde la minuta de «'+g.s.name+'»'); }
   const t=store.task(tid); if(!t) return;
   const st={name:l.txt,personId:P.resp,date:P.date,time:P.time||'',durMin:+P.dur||null,invitados:[]}; store.addSubtask(tid,st); logEvent(tid,'Creó la subtarea «'+st.name+'» desde la minuta de «'+g.s.name+'»'); mnLinkTo(P.lid,tid,st.id); }
+/* [MINUTA · BUSCAR CLIENTE 2026-12-14] en la minuta abierta: escribir para filtrar a las personas del cliente y añadir una nueva */
+let mnPc={open:false,q:'',adding:false,nn:'',nr:''};
+function mnPcTog(){ mnPc={open:!mnPc.open,q:'',adding:false,nn:'',nr:''}; mnRender(); if(mnPc.open) setTimeout(()=>{ const e=document.getElementById('mnc-q'); if(e) e.focus(); },30); }
+function mnPcCli(g){ const p=store.project(g.t.projectId)||{}; return store.client(p.clientId)||{name:'',people:[]}; }
+function mnPcRows(g){ const c=mnPcCli(g); const q=impNz(mnPc.q||''); const here=new Set((g.m.asist||[]).map(a=>a.id)); const planned=new Set(g.s.invitados||[]);
+  const list=(c.people||[]).filter(x=>!here.has(x.id)&&!planned.has(x.id)&&(!q||impNz((x.name||'')+' '+(x.role||'')).includes(q)));
+  return list.map(x=>`<button class="mn-chip cli" title="${mnEsc(x.role||'')}" onclick="mnPcAdd('${x.id}')">${mnEsc(x.name)}</button>`).join('')||'<span class="muted" style="font-size:.76rem">Nadie más coincide. Puedes añadirlo con ＋ Añadir.</span>'; }
+function mnPcHtml(g){ const esc=mnEsc; return `<div class="mn-pc"><div class="mn-cfind"><input id="mnc-q" placeholder="🔎 Escribe para buscar…" value="${esc(mnPc.q)}" oninput="mnPcQ(this.value)" autocomplete="off"><button class="mn-b ghost" onclick="mnPcNew()">＋ Añadir</button></div>
+  ${mnPc.adding?`<div class="mn-cnew"><input id="mnc-nn" placeholder="Nombre" value="${esc(mnPc.nn)}" oninput="mnPc.nn=this.value" onkeydown="if(event.key==='Enter')mnPcSave()" autocomplete="off"><input id="mnc-nr" placeholder="Cargo (opcional)" value="${esc(mnPc.nr)}" oninput="mnPc.nr=this.value" onkeydown="if(event.key==='Enter')mnPcSave()" autocomplete="off"><button class="mn-b" onclick="mnPcSave()">Guardar</button></div>`:''}
+  <div id="mnc-list" class="mn-chips mn-clist">${mnPcRows(g)}</div></div>`; }
+function mnPcQ(v){ mnPc.q=v; const g=mnGet(), e=document.getElementById('mnc-list'); if(g&&e) e.innerHTML=mnPcRows(g); }
+function mnPcRefocus(){ setTimeout(()=>{ const e=document.getElementById('mnc-q'); if(e){ e.focus(); try{ e.setSelectionRange(e.value.length,e.value.length); }catch(_){} } },30); }
+function mnPcAdd(id){ const g=mnGet(); if(!g) return; const x=(mnPcCli(g).people||[]).find(p=>p.id===id); if(!x||(g.m.asist||[]).some(a=>a.id===id)) return; mnPc.q=''; mnAsistEd=true; mnAsistToggle(id,'c',x.name); mnPcRefocus(); }
+function mnPcNew(){ mnPc.adding=!mnPc.adding; mnPc.nn=mnPc.q; mnPc.nr=''; mnRender(); if(mnPc.adding) setTimeout(()=>{ const e=document.getElementById('mnc-nn'); if(e) e.focus(); },30); }
+function mnPcSave(){ const g=mnGet(); if(!g) return; const n=(mnPc.nn||'').trim(), r=(mnPc.nr||'').trim(); if(!n){ shareToast('Escribe el nombre de la persona.'); return; }
+  const c=mnPcCli(g); let per=(c.people||[]).find(x=>impNz(x.name)===impNz(n));
+  if(!per){ per=store.addClientPerson(c.id,{name:n,role:r,phone:'',email:'',portal:null}); if(!per){ shareToast('No se pudo añadir a la persona.'); return; } shareToast('Añadí a '+n+' como contacto de '+c.name+'.'); }
+  mnPc.adding=false; mnPc.nn=''; mnPc.nr=''; mnPc.q=''; mnAsistEd=true;
+  if((g.m.asist||[]).some(a=>a.id===per.id)) mnRender(); else mnAsistToggle(per.id,'c',per.name); mnPcRefocus(); }
 function mnPanelHtml(g){ const {t,s,m}=g; const rec=m.estado==='curso'; if(!mnCanEdit(m)) return mnPanelRO(g); const p=store.project(t.projectId)||{}; const c=store.client(p.clientId)||{name:''}; const kind=m.kind==='cliente'?'Con cliente':'Interna';
   const planned=[]; if(s.personId) planned.push({id:s.personId,tipo:'n'}); (s.team||[]).forEach(id=>planned.push({id,tipo:'n'})); (s.invitados||[]).forEach(id=>planned.push({id,tipo:'c'}));
   const here=new Set(m.asist.map(a=>a.id)); const names=(id,tipo)=>tipo==='c'?(((c.people||[]).find(x=>x.id===id)||{}).name||'Cliente'):(store.person(id).name||'—');
   const chips=[...planned.map(x=>({id:x.id,tipo:x.tipo,name:names(x.id,x.tipo)})),...m.asist.filter(a=>!planned.some(x=>x.id===a.id)).map(a=>({id:a.id,tipo:a.tipo,name:a.name}))];
   const staffOpts=store.activeStaff().filter(u=>!chips.some(x=>x.id===u.id)).map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join('');
-  const cliOpts=(c.people||[]).filter(q=>!chips.some(x=>x.id===q.id)).map(q=>`<option value="${q.id}">${esc(q.name)}${q.role?' · '+esc(q.role):''}</option>`).join('');
   const acts=m.lines.filter(l=>l.kind==='a'); const unl=acts.filter(l=>!l.link).length;
   const dur=(m.end?new Date(m.end):new Date())-new Date(m.start);
-  const head=`<div class="mn-h"><div><div class="mn-t"><a class="mn-tl" href="${taskShareUrl(t.id)}/${s.id}" target="_blank" rel="noopener" title="Abrir la tarea en el Gestor (otra pestaña)">${esc(s.name)} ↗</a></div><div class="mn-m">${kind} · ${esc(c.name)} · ${esc(t.name)}</div></div><div class="mn-hr"><div class="mn-clk" data-start="${m.start}" data-end="${m.end||''}">${mnClockTxt(dur)}</div>${rec?'<button class="mn-stop" title="Detener y revisar" onclick="mnStopNow()">■ Stop</button>':'<span class="mn-fin">terminada</span>'}<button class="mn-x" title="${mnBig?'Reducir':'Ver en pantalla completa'}" onclick="mnBigTog()">${mnBig?'⤡':'⛶'}</button><button class="mn-x" title="Minimizar" onclick="mnToggle()">–</button></div></div>`;
+  const head=`<div class="mn-h"><div><div class="mn-t"><a class="mn-tl" href="${taskShareUrl(t.id)}/${s.id}" target="_blank" rel="noopener" title="Abrir la tarea en el Gestor (otra pestaña)">${esc(s.name)} ↗</a></div><div class="mn-m">${kind} · ${esc(c.name)} · ${esc(t.name)}</div></div><div class="mn-hr"><div class="mn-clk" data-start="${m.start}" data-end="${m.end||''}">${mnClockTxt(dur)}</div>${rec?'<button class="mn-stop" title="Detener y revisar" onclick="mnStopNow()">■ Stop</button>':'<span class="mn-fin">terminada</span>'}<button class="mn-x" title="${mnBig?'Reducir':'Ver en pantalla completa'}" onclick="mnBigTog()">${mnBig?'⤡':'⛶'}</button><button class="mn-x" title="Minimizar" onclick="mnToggle()">–</button><button class="mn-x mn-dots" title="Más opciones" onclick="mnMenuTog(event)">⋯</button>${mnMenu?`<div class="mn-menu"><a onclick="mnMenuGo('links')">🔗 Enlaces (${m.links.length})</a>${isDireccion()&&m.estado!=='curso'?`<a onclick="mnMenuGo('time')">🕒 Cambiar tiempos</a>`:''}<a onclick="mnMenuGo('close')">✕ Cerrar la nota</a></div>`:''}</div></div>`;
   if(mnRev){ return head+`<div class="mn-body"><div class="mn-sec">Revisión de acuerdos <span class="muted">· ${acts.length} actividad(es), ${unl} sin ligar</span></div>
     ${acts.map(l=>`<div class="mn-rv"><div class="mn-rt">○ ${esc(l.txt)} <span class="muted">${l.resp?'· '+esc(store.person(l.resp).name):''}${l.date?' · '+esc(dLabel(l.date)):''}</span></div>
       <div class="mn-opt"><select onchange="mnLineResp('${l.id}',this.value)"><option value="">Responsable…</option>${store.activeStaff().map(u=>`<option value="${u.id}" ${l.resp===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select><input type="date" value="${l.date||''}" onchange="mnLineDate('${l.id}',this.value)"></div>${mnLinkHtml(g,l)}</div>`).join('')||'<div class="muted" style="padding:8px">No marcaste actividades en esta minuta.</div>'}
@@ -4459,14 +4592,13 @@ function mnPanelHtml(g){ const {t,s,m}=g; const rec=m.estado==='curso'; if(!mnCa
     <div class="mn-add"><input id="mn-lt" placeholder="Título (Notion, documento…)"><input id="mn-lu" placeholder="https://…" onkeydown="if(event.key==='Enter')mnLinkAdd()"><button class="mn-b" onclick="mnLinkAdd()">＋</button></div>
     ${m.kind==='cliente'?`<label class="mn-chk"><input type="checkbox" ${m.share?'checked':''} onchange="mnShareSet(this.checked)"> Marcar para compartir con el cliente <span class="muted">(próximamente en su portal)</span></label>`:''}
     <div class="mn-btns" style="margin-top:8px"><button class="mn-b ghost" title="Abre la minuta lista para imprimir o guardar como PDF" onclick="mnPrintCur()">🖨️ Ver PDF / imprimir</button><button class="mn-b" onclick="mnReviewClose()">Listo</button></div></div>`; }
-  return head+`<div class="mn-body"><div class="mn-sec">¿Quién está?</div><div class="mn-chips">${chips.map(x=>`<button class="mn-chip ${here.has(x.id)?'on':''} ${x.tipo==='c'?'cli':''}" onclick="mnAsistToggle('${x.id}','${x.tipo}','${esc(x.name)}')">${here.has(x.id)?'✔ ':''}${esc(x.name)}</button>`).join('')}${staffOpts?`<select class="mn-addp" onchange="mnAsistAdd(this);this.value=''"><option value="">＋ Equipo Nuwek</option>${staffOpts}</select>`:''}${(cliOpts&&!isDailySub(t,s))?`<select class="mn-addp cli" onchange="mnAsistAddC(this);this.value=''"><option value="">＋ Cliente</option>${cliOpts}</select>`:''}</div>
-    <div class="mn-sec">Notas y actividades <span class="muted">· ○ actividad · • nota</span></div>
-    <div class="mn-lines">${(()=>{ window.PROG=mnProg(m.lines); return ''; })()}${m.lines.map(l=>`<div class="mn-ln ${l.kind==='a'?'act':''} ${l.done?'done':''} ${l.lvl&&l.kind==='n'?'lv1':''}" data-lid="${l.id}" ondragover="mnDragOver(event)" ondragleave="this.classList.remove('over')" ondrop="mnDrop(event,'${l.id}')"><span class="mn-hd" title="Arrastra para cambiar de lugar" draggable="true" ondragstart="mnDragStart(event,'${l.id}')" ondragend="mnDragEnd()">⠿</span>${(l.kind==='n'&&l.chk)?`<button class="mn-mk ck${l.done?' on':''}" title="${mnCanTick(l,m)?'Palomear':'Solo '+esc(store.person(l.resp).name||'su responsable')+' o Dirección'}" onclick="mnTickRaw('${m.id}','${l.id}')">${l.done?'☑':'☐'}</button>`:`<button class="mn-mk" title="${l.kind==='a'?'Marcar hecha':'Es una nota'}" onclick="${l.kind==='a'?`mnLineDone('${l.id}')`:`mnLineKind('${l.id}')`}">${l.kind==='a'?(l.done?'◉':'○'):(l.lvl?'◦':'•')}</button>`}<input class="mn-tx" value="${esc(l.txt)}" onchange="mnLineTxt('${l.id}',this.value)">${(!l.lvl&&PROG[l.id])?`<span class="mn-pg" title="Avance de sus viñetas">${PROG[l.id].d}/${PROG[l.id].t}</span>`:''}${(l.kind==='n'&&l.chk&&!l.done)?`<span class="dl-st ${mnHeadLinked(m.lines,l)?'ag':'no'}" title="${mnHeadLinked(m.lines,l)?'Agendado: su actividad ya está ligada a una subsubtarea':'Sin agendar: liga su actividad ○ a una subsubtarea (Revisar acuerdos)'}">${mnHeadLinked(m.lines,l)?'🔗':'⚠'}</span>`:''}${(l.kind==='n'&&l.chk)?`<input type="date" class="mn-dt" title="${l.date&&!can('posponer')?'Solo PM o Gerencia pueden cambiar la fecha del compromiso':'Fecha del compromiso'}" value="${l.date||''}" ${l.date&&!can('posponer')?'disabled':''} onchange="mnLineDateChk('${l.id}',this.value)">`:''}${(l.kind==='n'&&l.chk)?`<select class="mn-rs" title="Responsable de este pendiente" onchange="mnLineResp('${l.id}',this.value)">${mnRespOpts(l.resp,c)}</select>`:''}${l.kind==='n'?`${l.lvl?`<button class="mn-sw" title="${l.chk?'Quitar la casilla':'Hacer pendiente: casilla con responsable (dentro de la actividad)'}" onclick="mnLineChk('${l.id}')">${l.chk?'☒':'☐'}</button>`:''}<button class="mn-sw" title="${l.lvl?'Sacar de la sub-viñeta':'Hacer sub-viñeta (cuelga de la nota de arriba)'}" onclick="mnLineLvl('${l.id}')">${l.lvl?'⇤':'⇥'}</button>`:''}<button class="mn-sw" title="${l.kind==='a'?'Convertir en nota':'Convertir en actividad'}" onclick="mnLineKind('${l.id}')">${l.kind==='a'?'•':'○'}</button><button class="mn-del" onclick="mnLineDel('${l.id}')">✕</button>${l.link?'<span class="mn-ok" title="Ligada">🔗</span>':''}</div>`).join('')||'<div class="muted" style="padding:6px 2px">Escribe abajo. Enter agrega la línea.</div>'}</div>
-    <div class="mn-inrow"><div class="mn-kd"><button class="${mnKind==='n'?'on':''}" onclick="mnKindSet('n')">• Nota</button><button class="${mnKind==='a'?'on':''}" onclick="mnKindSet('a')">○ Actividad</button></div>${mnKind==='n'?`<button class="mn-ind ${mnIndent?'on':''}" title="Sub-viñeta: la nota cuelga de la anterior (Tab)" onclick="mnIndentSet(${mnIndent?0:1})">↳</button>`:''}<textarea id="mn-in" rows="1" autocomplete="off" onpaste="mnPaste(event)" placeholder="${mnKind==='a'?'Nueva actividad…':(mnIndent?'Nueva sub-nota… (Shift+Tab para salir)':'Nueva nota… (Tab = sub-viñeta)')}" onkeydown="if(event.key==='Enter'){event.preventDefault();mnAdd()}else if(event.key==='Tab'&&mnKind==='n'){event.preventDefault();mnIndentSet(!event.shiftKey)}"></textarea><button class="mn-b" onclick="mnAdd()">↵</button></div>
+  if(mnSec) return head+mnSecHtml(g);
+  return head+`<div class="mn-body">${(mnAsistEd||!m.asist.length)?`<div class="mn-sec" style="margin-top:2px">¿Quién está? ${m.asist.length?'<a class="mn-lk2" onclick="mnAsistEd=false;mnRender()">listo</a>':''}</div><div class="mn-chips">${chips.map(x=>`<button class="mn-chip ${here.has(x.id)?'on':''} ${x.tipo==='c'?'cli':''}" onclick="mnAsistToggle('${x.id}','${x.tipo}','${esc(x.name)}')">${here.has(x.id)?'✔ ':''}${esc(x.name)}</button>`).join('')}${staffOpts?`<select class="mn-addp" onchange="mnAsistAdd(this);this.value=''"><option value="">＋ Equipo Nuwek</option>${staffOpts}</select>`:''}${(kind==='Con cliente'&&!isDailySub(t,s))?`<button class="mn-addp cli" onclick="mnPcTog()">${mnPc.open?'▴':'＋'} Cliente</button>`:''}</div>${mnPc.open&&kind==='Con cliente'&&!isDailySub(t,s)?mnPcHtml(g):''}`:`<div class="mn-who">👥 <span>${m.asist.map(a=>esc(String(a.name||'').split(' ')[0])).join(', ')}</span> <a onclick="mnAsistEd=true;mnRender()">Agregar asistentes</a></div>`}
+    <div class="mn-inrow"><div class="mn-kd"><button class="${mnKind==='n'?'on':''}" onclick="mnKindSet('n')">• Nota</button><button class="${mnKind==='a'?'on':''}" onclick="mnKindSet('a')">○ Actividad</button></div><textarea id="mn-in" rows="1" autocomplete="off" onpaste="mnPaste(event)" placeholder="${mnKind==='a'?'Nueva actividad…':(mnIndent?'Nueva sub-nota… (Shift+Tab para salir)':'Nueva nota… (Tab = sub-viñeta)')}" onkeydown="if(event.key==='Enter'){event.preventDefault();mnAdd()}else if(event.key==='Tab'&&mnKind==='n'){event.preventDefault();mnIndentSet(!event.shiftKey)}"></textarea><button class="mn-b" onclick="mnAdd()">↵</button></div>
+    <div class="mn-lines">${(()=>{ window.PROG=mnProg(m.lines); return ''; })()}${m.lines.map(l=>`<div class="mn-ln ${l.kind==='a'?'act':''} ${l.done?'done':''} ${l.lvl&&l.kind==='n'?'lv1':''}" data-lid="${l.id}" ondragover="mnDragOver(event)" ondragleave="this.classList.remove('over')" ondrop="mnDrop(event,'${l.id}')"><span class="mn-hd" title="Arrastra para cambiar de lugar" draggable="true" ondragstart="mnDragStart(event,'${l.id}')" ondragend="mnDragEnd()">⠿</span>${(l.kind==='n'&&l.chk)?`<button class="mn-mk ck${l.done?' on':''}" title="${mnCanTick(l,m)?'Palomear':'Solo '+esc(store.person(l.resp).name||'su responsable')+' o Dirección'}" onclick="mnTickRaw('${m.id}','${l.id}')">${l.done?'☑':'☐'}</button>`:`<button class="mn-mk" title="${l.kind==='a'?'Marcar hecha':'Es una nota'}" onclick="${l.kind==='a'?`mnLineDone('${l.id}')`:`mnLineKind('${l.id}')`}">${l.kind==='a'?(l.done?'◉':'○'):(l.lvl?'◦':'•')}</button>`}<input class="mn-tx" value="${esc(l.txt)}" onchange="mnLineTxt('${l.id}',this.value)">${(!l.lvl&&PROG[l.id])?`<span class="mn-pg" title="Avance de sus viñetas">${PROG[l.id].d}/${PROG[l.id].t}</span>`:''}${(l.kind==='n'&&l.chk&&!l.done)?`<span class="dl-st ${mnHeadLinked(m.lines,l)?'ag':'no'}" title="${mnHeadLinked(m.lines,l)?'Agendado: su actividad ya está ligada a una subsubtarea':'Sin agendar: liga su actividad ○ a una subsubtarea (Revisar acuerdos)'}">${mnHeadLinked(m.lines,l)?'🔗':'⚠'}</span>`:''}${(l.kind==='n'&&l.chk)?`<input type="date" class="mn-dt" title="${l.date&&!can('posponer')?'Solo PM o Gerencia pueden cambiar la fecha del compromiso':'Fecha del compromiso'}" value="${l.date||''}" ${l.date&&!can('posponer')?'disabled':''} onchange="mnLineDateChk('${l.id}',this.value)">`:''}${(l.kind==='n'&&l.chk)?`<select class="mn-rs" title="Responsable de este pendiente" onchange="mnLineResp('${l.id}',this.value)">${mnRespOpts(l.resp,c)}</select>`:''}${l.kind==='n'?`${l.lvl?`<button class="mn-sw" title="${l.chk?'Quitar la casilla':'Hacer pendiente: casilla con responsable (dentro de la actividad)'}" onclick="mnLineChk('${l.id}')">${l.chk?'☒':'☐'}</button>`:''}<button class="mn-sw" title="${l.lvl?'Sacar de la sub-viñeta':'Hacer sub-viñeta (cuelga de la nota de arriba)'}" onclick="mnLineLvl('${l.id}')">${l.lvl?'⇤':'⇥'}</button>`:''}<button class="mn-sw" title="${l.kind==='a'?'Convertir en nota':'Convertir en actividad'}" onclick="mnLineKind('${l.id}')">${l.kind==='a'?'•':'○'}</button><button class="mn-del" onclick="mnLineDel('${l.id}')">✕</button>${l.link?'<span class="mn-ok" title="Ligada">🔗</span>':''}</div>`).join('')||'<div class="muted" style="padding:6px 2px">Aquí se irán colocando las notas</div>'}</div>
     ${mnInhHtml(g,mnEsc)}
-    <div class="mn-foot"><a onclick="mnLinksOpen=!mnLinksOpen;mnRender()">🔗 Enlaces (${m.links.length})</a><a onclick="mnReviewOpen()">Revisar acuerdos${unl?` (${unl} sin ligar)`:''}</a><a onclick="mnClose()">Cerrar panel</a></div>
-    ${(m.estado!=='curso'&&mnEdSnap&&mnEdSnap.mid===m.id)?(()=>{ const dirty=!!(mnEdSnap&&mnEdSnap.mid===m.id&&mnSnapStr(m)!==mnEdSnap.s); return `<div class="mn-edbar${dirty?' dirty':''}"><span class="muted" style="font-size:.76rem;margin-right:auto">${dirty?'Hay cambios en esta minuta. Confirma o cancela:':'Sin cambios pendientes.'}</span><button class="mn-b" onclick="mnEdOk()">✔ Actualizar</button><button class="mn-b ghost" onclick="mnEdCancel()">Cancelar</button></div>${mnTimeHtml(m)}`; })():(m.estado!=='curso'?mnTimeHtml(m):'')}
-    ${mnLinksOpen?`<div class="mn-sec">Enlaces</div>${m.links.map((x,i)=>`<div class="mn-lkrow"><a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(x.t)}</a><a class="mn-del" onclick="mnLinkDel(${i})">✕</a></div>`).join('')}<div class="mn-add"><input id="mn-lt" placeholder="Título"><input id="mn-lu" placeholder="https://…" onkeydown="if(event.key==='Enter')mnLinkAdd()"><button class="mn-b" onclick="mnLinkAdd()">＋</button></div>`:''}</div>`; }
+    ${(m.estado!=='curso'&&mnEdSnap&&mnEdSnap.mid===m.id)?(()=>{ const dirty=!!(mnEdSnap&&mnEdSnap.mid===m.id&&mnSnapStr(m)!==mnEdSnap.s); return `<div class="mn-edbar${dirty?' dirty':''}"><span class="muted" style="font-size:.76rem;margin-right:auto">${dirty?'Hay cambios en esta minuta. Confirma o cancela:':'Sin cambios pendientes.'}</span><button class="mn-b" onclick="mnEdOk()">✔ Actualizar</button><button class="mn-b ghost" onclick="mnEdCancel()">Cancelar</button></div>`; })():''}
+    </div>`; }
 function mnPanelRO(g){ const esc=mnEsc; const {t,s,m}=g; const p=store.project(t.projectId)||{}; const c=store.client(p.clientId)||{name:''};
   return `<div class="mn-h"><div><div class="mn-t"><a class="mn-tl" href="${taskShareUrl(t.id)}/${s.id}" target="_blank" rel="noopener" title="Abrir la tarea en el Gestor (otra pestaña)">${esc(s.name)} ↗</a></div><div class="mn-m">${m.kind==='cliente'?'Con cliente':'Interna'} · ${esc(c.name)} · solo lectura</div></div><div class="mn-hr"><button class="mn-x" title="${mnBig?'Reducir':'Ver en pantalla completa'}" onclick="mnBigTog()">${mnBig?'⤡':'⛶'}</button><button class="mn-x" title="Minimizar" onclick="mnToggle()">–</button></div></div><div class="mn-body">${mnSumBody(g)}<div class="mn-btns" style="margin-top:8px"><button class="mn-b" onclick="mnSumOpen('${t.id}','${s.id}','${m.id}')">Ver resumen / imprimir</button></div><div class="muted" style="font-size:.74rem;margin-top:6px">Tu perfil no puede editar una minuta cerrada.</div></div>`; }
 function mnRender(){ if(!session){ const r=document.getElementById('mn-root'); if(r) r.innerHTML=''; return; } const r=mnRoot(); if(!mnV){ try{ const o=JSON.parse(localStorage.getItem(MN_KEY)||'null'); if(o) mnV=o; }catch(_){} }
@@ -4503,7 +4635,7 @@ function mnDel(){ const g=mnSumGet(); if(!g||!g.m) return; if(!can('minutaElimin
   if(mnV&&mnV.mid===g.m.id){ mnV=null; try{ localStorage.removeItem(MN_KEY); }catch(_){} } mnSum=null; mnRender(); render(); shareToast('Minuta eliminada.'); }
 function mnDelNo(){ if(mnSum){ mnSum.askDel=false; render(); } }
 function mnSumGoCita(){ if(!mnSum) return; const {tid,sid}=mnSum; mnSum=null; render(); visitSession(tid,sid); }
-function mnSumStart(){ const {tid,sid}=mnSum; mnSum=null; mnStart(tid,sid); render(); }
+function mnSumStart(){ const {tid,sid}=mnSum; mnSum=null; mnPreOpen(tid,sid); }
 function mnSumEdit(){ const g=mnSumGet(); if(!g||!g.m) return; mnSum=null; mnView(g.t.id,g.s.id,g.m.id); render(); }
 function mnSumGet(){ if(!mnSum) return null; const t=store.task(mnSum.tid); const s=t&&(t.subtasks||[]).find(x=>x.id===mnSum.sid); if(!s) return null; const ms=(s.minutas||[]).slice().sort((a,b)=>a.start<b.start?1:-1); const m=mnSum.mid?ms.find(x=>x.id===mnSum.mid):ms[0]; return {t,s,ms,m:m||null}; }
 function mnLinkTxt(l){ const k=l.link; const tt=k&&store.task(k.tid); const ss=k&&k.sid&&tt&&(tt.subtasks||[]).find(x=>x.id===k.sid); return tt?(tt.name+(ss?' › '+ss.name:'')):''; }
@@ -4538,7 +4670,7 @@ function mnPrint(){ const g=mnSumGet(); if(!g||!g.m) return; const {t,s,m}=g; co
   <div class="foot">Generada por el portal de Grupo Nuwek el ${hx(dLabel(todayISO()))} ${new Date().getFullYear()}.</div></body></html>`;
   const w=window.open('','_blank'); if(!w){ alert('El navegador bloqueó la ventana. Permite las ventanas emergentes de este sitio.'); return; } w.document.open(); w.document.write(html); w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(_){} },700); }
 /* acceso del equipo desde el link público de la sesión: pide el código de un PM, Gerencia o Dirección */
-function mnAuthOpen(){ mnAuth={err:'',opts:null}; render(); setTimeout(()=>{ const e=document.getElementById('au-code'); if(e) e.focus(); },60); }
+function mnAuthOpen(start){ mnAuth={err:'',opts:null,start:start||null}; render(); setTimeout(()=>{ const e=document.getElementById('au-code'); if(e) e.focus(); },60); }
 function mnAuthClose(){ mnAuth=null; render(); }
 function mnAuthModal(){ const esc=mnEsc; return `<div class="modal active" style="z-index:150" onclick="if(event.target===this)mnAuthClose()"><div class="modal-card" style="max-width:380px"><div class="m-head"><div class="m-top"><h3 style="margin:0">🔐 Acceso del equipo Nuwek</h3><button class="x" onclick="mnAuthClose()">×</button></div></div><div class="m-body">
   ${mnAuth.opts?`<p class="muted" style="margin-top:0">Ese código coincide con más de una persona. ¿Quién eres?</p><div class="mn-chips">${mnAuth.opts.map(u=>`<button class="mn-chip" onclick="mnAuthLogin('${u.id}')">${esc(u.name)}</button>`).join('')}</div>`
@@ -4547,7 +4679,7 @@ function mnAuthSubmit(){ const code=((document.getElementById('au-code')||{}).va
   const el=store.activeStaff().filter(u=>canFor(u.id,'minuta')&&String(u.password||'')===code&&code);
   if(!el.length){ const a=mnFails.x||{fails:0,until:0}; a.fails++; if(a.fails>=3){ a.until=Date.now()+5*60*1000; a.fails=0; mnAuth.err='Demasiados intentos. Espera 5 minutos.'; } else mnAuth.err='Código incorrecto o sin permiso (solo PM, Gerencia o Dirección).'; mnFails.x=a; render(); return; }
   mnFails.x=null; if(el.length>1){ mnAuth.opts=el; render(); return; } mnAuthLogin(el[0].id); }
-function mnAuthLogin(uid){ const u=store.person(uid); const ps=publicSes; if(!canFor(u.id,'minuta')) return; session=u.id; currentUser=u.id; role=profileBase(u.id)||u.perm||'colab'; kbPerson=u.id; agPerson=u.id; modalTask=null; opSelTask=null; mnAuth=null; saveSession(); render(); if(ps) mnSumOpen(ps.tid,ps.sid); }
+function mnAuthLogin(uid){ const u=store.person(uid); const ps=publicSes; if(!canFor(u.id,'minuta')) return; session=u.id; currentUser=u.id; role=profileBase(u.id)||u.perm||'colab'; kbPerson=u.id; agPerson=u.id; modalTask=null; opSelTask=null; const st=mnAuth&&mnAuth.start; mnAuth=null; saveSession(); render(); if(st){ mnPreM=null; mnStart(st.tid,st.sid,st.asist); render(); return; } if(ps) mnSumOpen(ps.tid,ps.sid); }
 
 /* aviso a la hora de una cita */
 function mnTodayCitas(){ const td=todayISO(); const out=[]; store.d.tasks.forEach(t=>{ if(!store.project(t.projectId)) return; (t.subtasks||[]).forEach(s=>{ if(s.isSeries||s.unida||s.done||s.date!==td) return; const k=citaKind(s)||(subHasCita(s)&&s.time?'cliente':null); if(!k) return; if(role==='colab'&&!subInvolves(s,currentUser)) return; out.push({t,s,k}); }); }); return out.sort((a,b)=>(a.s.time||'99')<(b.s.time||'99')?-1:1); }
@@ -4904,7 +5036,7 @@ function viewMcp(){
   const banner=(mcpDbState==='rls'||mcpDbState==='err')?`<div class="ses-resp" style="background:#fff7e0;color:#7a5a00;margin-bottom:12px"><b>⚠ ${mcpDbState==='rls'?'Supabase no deja leer/guardar en «mcp_accesos» (falta su permiso).':'No se pudo leer/guardar «mcp_accesos» en Supabase (falta la tabla o la columna «acciones»).'}</b> Mientras tanto los permisos solo viven en este navegador y Claude NO los aplica. Entra a Supabase → SQL Editor, pega esto y dale Run (se puede correr aunque ya tengas la tabla):<pre style="white-space:pre-wrap;background:#fff;border-radius:8px;padding:8px;margin:8px 0;font-size:.74rem">${esc(MCP_SQL)}</pre><button class="btn ghost sm" onclick="mcpCopySql()">Copiar SQL</button> <span class="muted" style="font-size:.72rem">${esc(mcpErr)}</span></div>`:'';
   return `<div class="sec-title"><h2 style="font-size:1.1rem">🤖 MCP · Permisos por persona</h2></div>
     <p class="muted" style="margin-top:-4px">Elige a cada persona y marca qué información del portal puede <b>consultar</b> con Claude. Claude solo consulta: no cambia nada.</p>${banner}
-    <div class="lib-split"><div class="lib-side">${list}</div><div class="lib-det">${det}</div></div>`;
+    <div class="lib-split"><div class="lib-side mcp-list">${list}</div><div class="lib-det">${det}</div></div>`;
 }
 
 /* ================== MODAL DE EDICIÓN DE SUBTAREA + PARTICIPACIÓN DEL CLIENTE ================== */
@@ -5282,7 +5414,7 @@ function sesProvider(url){ try{ const h=new URL(/^https?:\/\//i.test(url)?url:'h
 function sesAv(person,size){ person=person||{}; const st=`width:${size}px;height:${size}px`; return person.photo?`<span class="ps-av" style="${st};background-image:url('${person.photo}')"></span>`:`<span class="ps-av" style="${st};background:${person.color||'#3f7d6e'}">${mdEsc((person.name||'?')[0])}</span>`; }
 function sesClientLogo(c,size){ const st=`width:${size}px;height:${size}px`; return c.logo?`<span class="ps-av ps-logo" style="${st};background-image:url('${c.logo}')"></span>`:`<span class="ps-av" style="${st};background:#8a9a93">${mdEsc((c.name||'?')[0])}</span>`; }
 function viewPublicSession(){
-  const f=sesFind(); const _mt=session&&f&&f.ok&&mnRoleOk()?`<button class="pub-back pub-min" onclick="mnAuthOpen()">📝 ${(f.s.minutas||[]).length?'Ver minuta':'Minuta'}</button>`:''; const _au=(!session&&!clientSess&&f&&f.ok)?`<button class="pub-back pub-min" onclick="mnAuthOpen()">🔐 Acceso Nuwek</button>`:''; const top=`<div class="pub-top"><div class="brand"><span class="mark">N</span> Gestión Nuwek</div>${(session||clientSess)?`<div class="pub-acts">${_mt}<button class="pub-back" onclick="closePublicSes()">← Volver a Gestión Nuwek</button></div>`:(_au?`<div class="pub-acts">${_au}</div>`:'')}</div>`;
+  const f=sesFind(); const _mt=session&&f&&f.ok&&mnRoleOk()?`<button class="pub-back pub-min" onclick="mnMinBtn('${f.t.id}','${f.s.id}')">📝 ${mnCitaTieneMin(f.t,f.s)?'Ver minuta':'Minuta'}</button>`:''; const _nt=session&&!clientSess&&f&&f.ok&&typeof notionGrabar==='function'&&!notionSt.off?`<button class="pub-back pub-min" onclick="notionGrabar('${f.s.id}',this)" title="Abre la nota de reunión de Notion de esta cita, lista para grabar">🎙 Grabar con Notion</button>`:''; const _au=(!session&&!clientSess&&f&&f.ok)?`<button class="pub-back pub-min" onclick="mnAuthOpen()">🔐 Acceso Nuwek</button>`:''; const top=`<div class="pub-top"><div class="brand"><span class="mark">N</span> Gestión Nuwek</div>${(session||clientSess)?`<div class="pub-acts">${_nt}${_mt}<button class="pub-back" onclick="closePublicSes()">← Volver a Gestión Nuwek</button></div>`:(_au?`<div class="pub-acts">${_au}</div>`:'')}</div>`;
   if(!f||!f.ok) return `<div class="pub-wrap">${top}<div class="pub-card"><h2>Este link no es válido</h2><p class="muted">Pudo haber cambiado o estar incompleto. Pídele a tu contacto en Nuwek que te lo vuelva a enviar.</p></div></div>`;
   const {t,s,c}=f; const ses=sesOf(s); const last=sesLast(s); const staffIds=[...new Set([s.personId,...(s.team||[])].filter(Boolean))].filter(id=>store.d.staff.some(u=>u.id===id));
   const nuwek=staffIds.map(id=>{ const u=store.person(id); return `<button class="ps-p" onclick="openSesContact('${id}')" title="${esc(u.name)} · clic para contactar">${sesAv(u,64)}<span class="ps-pn">${mdEsc((u.name||'').split(' ')[0])}</span></button>`; }).join('')||'<span class="muted">Por definir</span>';
@@ -5643,19 +5775,19 @@ let ppOpen=false, ppMin='', ppPer='', ppShut={}, ppGeo=(()=>{ try{ return JSON.p
 let ppTeam=false;   // el PM solo ve lo suyo; con «Ver equipo» ve también lo de los demás (de sus proyectos)
 function ppTeamOn(){ return isPM()&&ppTeam; }
 function ppTeamTog(){ ppTeam=!ppTeam; ppPer=''; ppMin=''; ppRender(); }
-function ppMine(){ const mine=[]; mnAllPuntos().forEach(g=>{ const lk=g.head&&g.head.link; const lt=lk&&store.task(lk.tid); if(!pmSeesProject((lt||g.t).projectId)) return; g.items.forEach(l=>{ if(projVoid((lt||g.t).projectId,l.date)) return; if(!l.done&&(l.resp===currentUser||ppTeamOn())) mine.push({g,l}); }); }); return mine; }
+function ppMine(){ const mine=[]; mnAllPuntos().forEach(g=>{ const lk=g.head&&g.head.link; const lt=lk&&store.task(lk.tid); const ver=pmSeesProject((lt||g.t).projectId); g.items.forEach(l=>{ if(projVoid((lt||g.t).projectId,l.date)) return; if(!l.done&&(l.resp===currentUser||(ppTeamOn()&&ver))) mine.push({g,l}); }); }); return mine; }
 function ppGoMin(tid,sid,mid){ ppOpen=false; ppRender(); mnView(tid,sid,mid); }
-function ppToggle(){ ppOpen=!ppOpen; ppRender(); }
+function ppToggle(){ ppOpen=!ppOpen; if(ppOpen) fabFront('pp'); ppRender(); }
 function ppSetPer(v){ ppPer=v||''; ppRender(); }
 function ppSetMin(v){ ppMin=(ppMin===v)?'':v; ppRender(); }
 function ppCli(k){ ppShut[k]=!ppShut[k]; ppRender(); }
 function ppRoot(){ let r=document.getElementById('pp-root'); if(!r){ r=document.createElement('div'); r.id='pp-root'; document.body.appendChild(r); } return r; }
-function ppRender(){ const r=ppRoot(); if(!session){ r.innerHTML=''; return; } const esc=mnEsc; const all=ppMine(); const me=store.person(currentUser)||{}; const mins=[]; all.filter(x=>!ppPer||(x.l.resp||'')===ppPer).forEach(x=>{ let m=mins.find(y=>y.id===x.g.m.id); if(!m){ m={id:x.g.m.id,s:x.g.s.name,d:dLabel(mnDay(x.g.m.start)),n:0,c:(SUBCOL[subTipo(x.g.s,x.g.t)]||SUBCOL.gris)[0]}; mins.push(m); } m.n++; }); if(ppMin&&!mins.some(m=>m.id===ppMin)) ppMin=''; const pers=[]; if(ppTeamOn()) all.forEach(x=>{ const id=x.l.resp||''; let p=pers.find(y=>y.id===id); if(!p){ p={id,n:0,name:id?(store.person(id).name||'—'):'Sin responsable'}; pers.push(p); } p.n++; }); if(ppPer&&!pers.some(p=>p.id===ppPer)) ppPer=''; if(ppMin&&ppPer&&!mins.some(m=>m.id===ppMin)) ppMin=''; const mine=all.filter(x=>(!ppMin||x.g.m.id===ppMin)&&(!ppPer||(x.l.resp||'')===ppPer));
+function ppRender(){ const r=ppRoot(); if(!session){ r.innerHTML=''; r.dataset.sig=''; return; } const esc=mnEsc; const all=ppMine(); const me=store.person(currentUser)||{}; const mins=[]; all.filter(x=>!ppPer||(x.l.resp||'')===ppPer).forEach(x=>{ let m=mins.find(y=>y.id===x.g.m.id); if(!m){ m={id:x.g.m.id,s:x.g.s.name,d:dLabel(mnDay(x.g.m.start)),n:0,c:(SUBCOL[subTipo(x.g.s,x.g.t)]||SUBCOL.gris)[0]}; mins.push(m); } m.n++; }); if(ppMin&&!mins.some(m=>m.id===ppMin)) ppMin=''; const pers=[]; if(ppTeamOn()) all.forEach(x=>{ const id=x.l.resp||''; let p=pers.find(y=>y.id===id); if(!p){ p={id,n:0,name:id?(store.person(id).name||'—'):'Sin responsable'}; pers.push(p); } p.n++; }); if(ppPer&&!pers.some(p=>p.id===ppPer)) ppPer=''; if(ppMin&&ppPer&&!mins.some(m=>m.id===ppMin)) ppMin=''; const mine=all.filter(x=>(!ppMin||x.g.m.id===ppMin)&&(!ppPer||(x.l.resp||'')===ppPer));
   const cl=[]; mine.forEach(x=>{ const ci=mnCliOf(x.g.head,x.g.t); const key=ci.c||'Sin cliente'; let c=cl.find(y=>y.k===key); if(!c){ c={k:key,n:0,acts:[]}; cl.push(c); } c.n++; let a=c.acts.find(y=>y.g.m.id===x.g.m.id&&y.g.head.id===x.g.head.id); if(!a){ a={g:x.g,p:ci.p,items:[]}; c.acts.push(a); } a.items.push(x.l); });
   cl.sort((a,b)=>b.n-a.n||a.k.localeCompare(b.k));
   const body=!mine.length?'<div class="pp-empty">🎉 No tienes pendientes de minuta.</div>':cl.map(c=>{ const shut=!!ppShut[c.k]; return `<div class="pp-cli"><div class="pp-ch" onclick="ppCli(${JSON.stringify(c.k).replace(/"/g,'&quot;')})"><span class="acc-arw" style="display:inline-block;width:14px;transform:rotate(${shut?-90:0}deg)">▾</span><b>${esc(c.k)}</b><span class="pp-n">${c.n}</span></div>${shut?'':c.acts.map(a=>`<div class="pp-act"><div class="pp-ah">${esc(a.g.head.txt)}<span class="muted"> · ${a.p?esc(a.p)+' · ':''}minuta del ${esc(dLabel(mnDay(a.g.m.start)))}</span><button class="pp-go" title="Abrir esta minuta para trabajarla" onclick="ppGoMin('${a.g.t.id}','${a.g.s.id}','${a.g.m.id}')">Ir a minuta ›</button></div>${a.items.map(l=>`<div class="pp-it"><button class="mn-mk ck" title="Palomear" onclick="mnTickRaw('${a.g.m.id}','${l.id}')">☐</button><span class="pp-tx">${esc(l.txt)}${ppTeamOn()?` <small class="pp-who">— ${esc(l.resp?respFirst(l.resp):'sin responsable')}</small>`:''}</span>${l.date?`<span class="pp-dt">${esc(dLabel(l.date))}</span>`:''}</div>`).join('')}</div>`).join('')}</div>`; }).join('');
   const h=`${ppOpen?`<div class="pp-panel"><div class="pp-h"><div><b>☐ Mis pendientes de minuta</b><div class="muted" style="font-size:.74rem">${mine.length} por atender · ${cl.length} cliente(s) · F8 para cerrar${ppTeamOn()?' · viendo a todo el equipo':''}</div></div>${isPM()?`<button class="mn-x" style="width:auto;padding:0 8px;margin-right:4px" title="${ppTeam?'Volver a solo mis pendientes':'Ver también los pendientes del equipo'}" onclick="ppTeamTog()">${ppTeam?'👤 Solo míos':'👥 Ver equipo'}</button>`:''}<button class="mn-x" title="Cerrar" onclick="ppToggle()">–</button></div>${pers.length>1?`<div class="pp-mins"><select onchange="ppSetPer(this.value)" title="Filtrar por responsable"><option value="">Todo el equipo · ${all.length}</option>${pers.sort((a,b)=>b.n-a.n).map(p=>`<option value="${p.id}" ${ppPer===p.id?'selected':''}>${esc(p.id==='nuwek'?p.name:p.name.split(' ')[0])} · ${p.n}</option>`).join('')}</select></div>`:''}${mins.length>1?`<div class="pp-mins"><button class="${ppMin?'':'on'}" onclick="ppSetMin('')">Todas · ${all.length}</button>${mins.map(m=>`<button class="pp-mc ${ppMin===m.id?'on':''}" style="--pc:${m.c}" title="${esc(m.s)}" onclick="ppSetMin('${m.id}')">${esc(m.s.length>22?m.s.slice(0,21)+'…':m.s)} · ${esc(m.d)} · ${m.n}</button>`).join('')}</div>`:''}<div class="pp-body">${body}</div></div>`:''}<button class="pp-fab" title="Mis pendientes de minuta (F8)" onclick="ppToggle()"><span class="pp-ic">📋</span>${all.length?`<span class="pp-badge">${all.length}</span>`:''}</button>`;
-  if(r.dataset.sig===h) return; const pb=r.querySelector('.pp-body'); const st=pb?pb.scrollTop:0; r.dataset.sig=h; r.innerHTML=h; const nb=r.querySelector('.pp-body'); if(nb) nb.scrollTop=st; ppGeoApply(); }
+  if(r.dataset.sig===h&&r.firstChild) return; const pb=r.querySelector('.pp-body'); const st=pb?pb.scrollTop:0; r.dataset.sig=h; r.innerHTML=h; const nb=r.querySelector('.pp-body'); if(nb) nb.scrollTop=st; ppGeoApply(); }
 function ppGeoApply(){ const r=document.getElementById('pp-root'); if(!r) return; if(ppGeo.x!=null){ const x=Math.max(0,Math.min(ppGeo.x,window.innerWidth-64)), y=Math.max(0,Math.min(ppGeo.y,window.innerHeight-64)); r.style.left=x+'px'; r.style.top=y+'px'; r.style.right='auto'; r.style.bottom='auto'; const left=x<window.innerWidth/2, up=y>window.innerHeight/2; r.classList.toggle('pl',left); r.classList.toggle('pd',!up); } else { r.classList.remove('pl','pd'); } }
 (function(){ let d=null;
   document.addEventListener('pointerdown',e=>{ const f=e.target.closest&&e.target.closest('#pp-root .pp-fab'); if(!f) return; const r=document.getElementById('pp-root'); const b=r.getBoundingClientRect(); d={sx:e.clientX,sy:e.clientY,ox:b.left,oy:b.top,moved:false}; });
@@ -5765,13 +5897,13 @@ function delAskNoEntr(){ const a=delAsk; delAsk=null; const t=store.task(a.tid);
 let mnTimeEd=false;
 function mnLocalInp(iso){ const d=new Date(iso); if(isNaN(d)) return ''; const z=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes()); }
 function mnDot(kind,sb,t){ const dy=isDailySub(t,sb); const col=dy?'#7d4fd1':(kind==='cliente'?'#2f9e5b':'#2f6fd6'); const tt=dy?'Daily':(kind==='cliente'?'Con cliente':'Interna'); return `<i class="cita-dot" style="background:${col};margin-right:7px" title="${tt}"></i>`; }
-function mnTimeTog(v){ mnTimeEd=v; render(); mnRender(); }
+function mnTimeTog(v){ mnTimeEd=v; if(!v) mnSec=null; render(); mnRender(); }
 function mnTimeHtml(m){ if(!isDireccion()||!m||m.estado==='curso') return ''; const esc=mnEsc;
   if(!mnTimeEd) return `<div style="margin-top:8px"><button class="btn ghost sm" onclick="mnTimeTog(true)" title="Solo Dirección puede editar el horario de una minuta">🕒 Editar horario (Dirección)</button></div>`;
   return `<div class="mp-pub" style="background:#f4f6f3;border-radius:10px;padding:10px"><b style="font-size:.84rem">🕒 Horario de la minuta</b> <span class="muted" style="font-size:.74rem">· solo Dirección</span><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><label style="font-size:.78rem">Inicio<br><input type="datetime-local" id="mt-s" value="${mnLocalInp(m.start)}"></label><label style="font-size:.78rem">Fin<br><input type="datetime-local" id="mt-e" value="${mnLocalInp(m.end||m.start)}"></label></div><div style="margin-top:8px;display:flex;gap:8px"><button class="btn sm" onclick="mnTimeSave('${m.id}')">Guardar horario</button><button class="btn ghost sm" onclick="mnTimeTog(false)">Cancelar</button></div></div>`; }
 function mnTimeSave(mid){ if(!isDireccion()){ shareToast('Solo Dirección puede editar el horario de una minuta.'); return; } const f=mnFindMin(mid); if(!f) return; const a=(document.getElementById('mt-s')||{}).value, b=(document.getElementById('mt-e')||{}).value; if(!a||!b){ alert('Pon la fecha y hora de inicio y de fin.'); return; } const st=new Date(a), en=new Date(b); if(isNaN(st)||isNaN(en)||en<=st){ alert('La hora de fin debe ser posterior a la de inicio.'); return; }
   const old=mnClockTxt(new Date(f.m.end||f.m.start)-new Date(f.m.start)); const arr=(f.s.minutas||[]).map(x=>x.id===mid?Object.assign(JSON.parse(JSON.stringify(x)),{start:st.toISOString(),end:en.toISOString()}):x); store.updateSubtask(f.t.id,f.s.id,{minutas:arr});
-  logEvent(f.t.id,'Dirección editó el horario de la minuta de «'+f.s.name+'»: de '+old+' a '+mnClockTxt(en-st)); mnTimeEd=false; shareToast('Horario actualizado.'); render(); mnRender(); }
+  logEvent(f.t.id,'Dirección editó el horario de la minuta de «'+f.s.name+'»: de '+old+' a '+mnClockTxt(en-st)); mnTimeEd=false; mnSec=null; shareToast('Horario actualizado.'); render(); mnRender(); }
 
 
 /* ===== Responsable de un pendiente de minuta: equipo Nuwek, «Grupo Nuwek» (todos) o las personas dadas de alta del cliente ===== */
