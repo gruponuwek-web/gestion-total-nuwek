@@ -29,6 +29,7 @@ function gasMesLbl(mes){ const d=cDate((mes||gasMes)+'-01'); return d?d.toLocale
 function gasId(){ return 'gas_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 
 /* ---------- permisos (los de Cobranza + autorización de Estrella/Carlos) ---------- */
+function gasGuard(){ if(!cobEsFinanzas()){ alert('Solo Carlos, Estrella y Karen tienen acceso a Finanzas.'); return false; } return true; }
 function gasCanAutorizar(){ return /^(estrella|carlos)\b/i.test((cobMe().name||'').trim()); }
 function gasCanEdit(g){ if(!cobEsFinanzas()) return false; if(!g) return true; return gasCanAutorizar()||g.registradoPor===currentUser; }
 
@@ -68,6 +69,7 @@ async function gastosLoad(){
   render();
 }
 function cobToggleGastos(){
+  if(!cobGastosOpen&&!cobEsFinanzas()){ alert('Solo Carlos, Estrella y Karen tienen acceso a Finanzas.'); return; }
   cobGastosOpen=!cobGastosOpen;
   if(cobGastosOpen){ cobBanksOpen=false; if(typeof cobBankLiveStop==='function') cobBankLiveStop(); gasForm=null; gasPresForm=false; gastosLoad(); }
   render();
@@ -75,6 +77,7 @@ function cobToggleGastos(){
 
 /* ---------- acciones ---------- */
 function gasFormOpen(id){
+  if(!gasGuard()) return;
   const g=id?gasAll().find(z=>z.id===id):null;
   if(g&&!gasCanEdit(g)){ alert('Solo Estrella o Carlos pueden editar gastos registrados por otra persona.'); return; }
   gasPresForm=false;
@@ -88,7 +91,7 @@ function gasIvaCalc(){
   if(el) el.innerHTML=m>0?`Subtotal ${cMoney(m-iva)} + IVA 16% ${cMoney(iva)} = <b>${cMoney(m)}</b>`:'Monto con IVA incluido.';
 }
 function gasFormSave(){
-  if(!gasForm) return;
+  if(!gasGuard()||!gasForm) return;
   const conc=(val('gas-f-conc')||'').trim(), monto=+val('gas-f-monto')||0, fecha=val('gas-f-fecha')||todayISO();
   if(!conc){ alert('Escribe el concepto del gasto.'); return; }
   if(!(monto>0)){ alert('El monto debe ser mayor a cero.'); return; }
@@ -110,6 +113,7 @@ function gasFormSave(){
   render();
 }
 function gasRemove(id){
+  if(!gasGuard()) return;
   const g=gasAll().find(z=>z.id===id); if(!g) return;
   if(!gasCanEdit(g)){ alert('Solo Estrella o Carlos pueden eliminar gastos de otra persona.'); return; }
   if(!confirm('¿Eliminar el gasto «'+g.concepto+'» de '+cMoney(g.monto)+'?')) return;
@@ -119,6 +123,7 @@ function gasRemove(id){
   shareToast('Gasto eliminado.'); render();
 }
 function gasAuth(id,ok){
+  if(!gasGuard()) return;
   if(!gasCanAutorizar()){ alert('Solo Estrella y Carlos pueden autorizar gastos.'); return; }
   const g=gasAll().find(z=>z.id===id); if(!g) return;
   if(!ok&&!confirm('¿Rechazar el gasto «'+g.concepto+'» de '+cMoney(g.monto)+'?')) return;
@@ -129,10 +134,10 @@ function gasAuth(id,ok){
 }
 
 /* ---------- presupuesto ---------- */
-function gasPresOpen(){ if(!gasCanAutorizar()){ alert('Solo Estrella y Carlos pueden definir el presupuesto.'); return; } gasForm=null; gasPresForm=true; render(); }
+function gasPresOpen(){ if(!gasGuard()) return; if(!gasCanAutorizar()){ alert('Solo Estrella y Carlos pueden definir el presupuesto.'); return; } gasForm=null; gasPresForm=true; render(); }
 function gasPresClose(){ gasPresForm=false; render(); }
 async function gasPresSave(){
-  if(!gasCanAutorizar()) return;
+  if(!gasGuard()||!gasCanAutorizar()) return;
   const mes=gasMes, arr=gasPresAll().slice();
   for(const k of Object.keys(GAS_CATS)){
     const monto=+val('gas-p-'+k)||0;
@@ -148,6 +153,7 @@ async function gasPresSave(){
 /* ---------- exportar ---------- */
 function gasCsvCell(v){ const s=String(v==null?'':v); return /[",;\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }
 function gasExportCsv(){
+  if(!gasGuard()) return;
   const list=gasFiltered(gasMes);
   if(!list.length){ shareToast('No hay gastos que exportar con este filtro.'); return; }
   const head=['Fecha','Hora','Categoría','Concepto','Monto','IVA','Persona','Método','Referencia','Comprobante','UUID','Estado','Registró','Nota'];

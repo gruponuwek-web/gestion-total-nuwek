@@ -3353,7 +3353,7 @@ async function syncTables(set){
     if(want('clientes')&&typeof dbLoadClientes==='function') jobs.clients=dbLoadClientes();
     if(want('personal')&&typeof dbLoadPersonal==='function') jobs.staff=dbLoadPersonal();
     if(want('etiquetas')&&typeof dbLoadTags==='function') jobs.tags=dbLoadTags();
-    if(want('gastos')&&typeof dbLoadGastos==='function') jobs.gastos=dbLoadGastos();
+    if(want('gastos')&&typeof dbLoadGastos==='function'&&typeof cobGastosOpen!=='undefined'&&cobGastosOpen) jobs.gastos=dbLoadGastos();
     if(set.has('all')){ jobs.perfiles=dbLoadPerfiles(); perfRetry(); if(typeof dbLoadMcpAccesos==='function') jobs.mcpAccesos=dbLoadMcpAccesos(); }
     const keys=Object.keys(jobs); const vals=await Promise.all(keys.map(k=>jobs[k])); const got={}; keys.forEach((k,i)=>got[k]=vals[i]);
     if(lastLocalWrite>t0-1500) return;          // acabas de guardar algo: no lo pises, el siguiente ciclo lo trae
