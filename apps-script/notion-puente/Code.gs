@@ -12,6 +12,9 @@
 //   - action "cita":   crea o actualiza la página de UNA cita (nunca borra, nunca toca otras tablas)
 //   - action "minutas": busca la nota de reunión con IA de Notion (AI Meeting Notes) de cada cita ya pasada y
 //                       devuelve su link, estado y resumen (solo lee; la grabación se inicia en Notion)
+//   - acciones "rec*": grabación HECHA EN el portal (pestaña + micrófono): el portal sube el audio por partes
+//                       (recInit/recPart/recComplete → File Upload API), crea la nota (recCreate) y consulta
+//                       su estado/resumen/transcripción (recStatus). REC:<sid> guarda fu/block para no duplicar.
 //   - minutas del portal: con «cita» pueden venir las minutas cerradas del portal (c.minutasPortal); cada una se escribe
 //     como subpágina «📝 Minuta · fecha [id]» dentro de la página de la cita. Al editarla en el portal, la subpágina se
 //     reemplaza (solo las que creó el portal, reconocidas por su [id]; lo demás de la página no se toca).
@@ -269,6 +272,104 @@ function minutas_(list) {
   return { minutas: out };
 }
 
+/* ---------- grabación desde el portal → AI Meeting Notes desde archivo subido ----------
+   El portal graba (pestaña + micrófono), convierte a mp3/m4a y manda el archivo por partes;
+   aquí se sube a Notion (File Upload API), se crea la nota y se consulta su estado.
+   REC:<sid> en propiedades guarda {fu, block, page} para no duplicar al reintentar. */
+const REC_CHUNK = 5 * 1024 * 1024;
+function recGet_(sid) { try { return JSON.parse(prop_('REC:' + sid) || 'null'); } catch (_) { return null; } }
+function recSet_(sid, o) { PropertiesService.getScriptProperties().setProperty('REC:' + sid, JSON.stringify(o)); }
+function recResolvePage_(sid, pageIdParam) {
+  const fromParam = notionId_(pageIdParam || '');
+  if (fromParam) return fromParam;
+  const s = ensureId_(), idp = s.map.id;
+  if (!idp) throw err_('Falta la columna «ID portal» en la tabla de citas.', 'noid', 400);
+  const q = notion_('/databases/' + db_() + '/query', 'post', { filter: { property: idp.name, rich_text: { equals: sid } }, page_size: 1 });
+  const hit = (q.results || [])[0];
+  if (!hit) throw err_('La cita aún no tiene página en Notion: ábrela una vez en el portal para sincronizarla y reintenta.', 'noid', 400);
+  return hit.id;
+}
+function recInit_(b) {
+  const sid = String(b.sid || ''); if (!sid) throw err_('Falta la cita.', 'rec', 400);
+  const prev = recGet_(sid);
+  if (prev && prev.fu && !b.fresh) return { fu: prev.fu, reusa: true };
+  const parts = Math.max(1, +b.parts || 1);
+  const body = { filename: String(b.name || 'grabacion.mp3'), content_type: String(b.contentType || 'audio/mpeg'), mode: parts > 1 ? 'multi_part' : 'single_part' };
+  if (parts > 1) body.number_of_parts = parts;
+  const fu = notion_('/file_uploads', 'post', body, MEET_VERSION);
+  recSet_(sid, { fu: fu.id, block: null, page: null, ts: Date.now(), name: body.filename, ct: body.content_type, parts });
+  return { fu: fu.id, reusa: false };
+}
+function recPart_(b) {
+  const sid = String(b.sid || ''), rec = recGet_(sid);
+  if (!rec || !rec.fu) throw err_('Primero inicia la subida de la grabación.', 'rec', 400);
+  const partNumber = Math.max(1, +b.partNumber || 1);
+  const bytes = Utilities.base64Decode(String(b.dataB64 || ''));
+  const fileBlob = Utilities.newBlob(bytes, rec.ct || 'audio/mpeg', rec.name || 'grabacion.mp3');
+  const payload = { file: fileBlob };
+  if (rec.parts > 1) payload.part_number = String(partNumber);
+  for (let intento = 0; ; intento++) {
+    let r;
+    try { r = UrlFetchApp.fetch(NOTION + '/file_uploads/' + rec.fu + '/send', { method: 'post', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token_(), 'Notion-Version': MEET_VERSION }, payload }); }
+    catch (e) { throw err_('No se pudo enviar una parte de la grabación: ' + e.message, 'rec', 502); }
+    const code = r.getResponseCode();
+    let data = {}; try { data = JSON.parse(r.getContentText()); } catch (_) {}
+    if (code === 429 && intento < 3) { Utilities.sleep(1500 * (intento + 1)); continue; }
+    if (code < 200 || code >= 300) throw err_(data.message || ('Notion rechazó la parte ' + partNumber + ' (' + code + ')'), data.code || 'notion', code);
+    return { fu: rec.fu, parte: partNumber, status: data.status || '' };
+  }
+}
+function recComplete_(b) {
+  const sid = String(b.sid || ''), rec = recGet_(sid);
+  if (!rec || !rec.fu) throw err_('Primero sube la grabación.', 'rec', 400);
+  if (rec.parts > 1) notion_('/file_uploads/' + rec.fu + '/complete', 'post', null, MEET_VERSION);
+  let st = null;
+  for (let i = 0; i < 24; i++) {
+    const fu = notion_('/file_uploads/' + rec.fu, 'get', null, MEET_VERSION);
+    st = fu && fu.status;
+    if (st === 'uploaded') break;
+    if (st === 'failed' || st === 'expired') throw err_('La subida del audio falló en Notion (' + st + ').', 'rec', 400);
+    Utilities.sleep(5000);
+  }
+  if (st !== 'uploaded') throw err_('Notion no terminó de recibir el audio a tiempo. Inténtalo de nuevo.', 'rec', 408);
+  return { fu: rec.fu, status: st };
+}
+function recCreate_(b) {
+  const sid = String(b.sid || ''), rec = recGet_(sid);
+  if (rec && rec.block) return { block: rec.block, reusa: true };   // nunca crear dos veces la misma grabación
+  if (!rec || !rec.fu) throw err_('Primero sube la grabación.', 'rec', 400);
+  const pageId = recResolvePage_(sid, b.pageId);
+  let blk;
+  try {
+    blk = notion_('/blocks/meeting_notes', 'post', {
+      source: { type: 'file_upload', file_upload_id: rec.fu },
+      parent: { type: 'page_id', page_id: pageId },
+      title: String(b.title || 'Reunión').slice(0, 200),
+      language: 'es',
+      options: { kickoff_summary: true },
+    }, MEET_VERSION);
+  } catch (e) {
+    if (/plan|upgrade|meeting notes/i.test(e.message || '') || e.status === 400)
+      throw err_('El espacio de Notion no tiene notas de reunión con IA (AI Meeting Notes) para esta integración: ' + e.message, 'meet_off', 400);
+    throw e;
+  }
+  rec.block = blk.id; rec.page = pageId; recSet_(sid, rec);
+  return { block: blk.id, reusa: false };
+}
+function recStatus_(b) {
+  const sid = String(b.sid || ''), rec = recGet_(sid);
+  if (!rec || !rec.block) return { status: 'no_block' };
+  const blk = notion_('/blocks/' + rec.block, 'get', null, MEET_VERSION);
+  const m = (blk && blk.meeting_notes) || {};
+  const out = { block: rec.block, status: m.status || '', url: blockUrl_(blk) };
+  if (m.status === 'notes_ready') {
+    const ch = m.children || {};
+    if (ch.summary_block_id) { try { out.resumen = blockText_(ch.summary_block_id, 0).slice(0, 4000); } catch (_) {} }
+    if (ch.transcript_block_id) { try { out.transcripcion = blockText_(ch.transcript_block_id, 0).slice(0, 60000); }catch (_) {} }
+  }
+  return out;
+}
+
 // estado del portal → nombres que puede tener la opción en Notion
 const ESTADOS = {
   pendiente: ['Pendiente', ['pendiente', 'sinrespuesta', 'porconfirmar', 'agendada', 'agendado', 'programada', 'notstarted', 'sinempezar', 'porhacer', 'nuevo']],
@@ -464,6 +565,11 @@ function handle_(b) {
   }
   if (b.action === 'cita') return Object.assign({ ok: true, db: dbTag_() }, upsertCita_(b.cita));
   if (b.action === 'minutas') return Object.assign({ ok: true, db: dbTag_() }, minutas_(b.citas));
+  if (b.action === 'recInit') return Object.assign({ ok: true, db: dbTag_() }, recInit_(b));
+  if (b.action === 'recPart') return Object.assign({ ok: true, db: dbTag_() }, recPart_(b));
+  if (b.action === 'recComplete') return Object.assign({ ok: true, db: dbTag_() }, recComplete_(b));
+  if (b.action === 'recCreate') return Object.assign({ ok: true, db: dbTag_() }, recCreate_(b));
+  if (b.action === 'recStatus') return Object.assign({ ok: true, db: dbTag_() }, recStatus_(b));
   if (b.action === 'notaReunion') return notaReunion_(b, checkPass_(b.st));
   throw err_('Acción no permitida', 'accion', 400);
 }
