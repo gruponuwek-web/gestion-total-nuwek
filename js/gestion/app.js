@@ -3353,6 +3353,7 @@ async function syncTables(set){
     if(want('clientes')&&typeof dbLoadClientes==='function') jobs.clients=dbLoadClientes();
     if(want('personal')&&typeof dbLoadPersonal==='function') jobs.staff=dbLoadPersonal();
     if(want('etiquetas')&&typeof dbLoadTags==='function') jobs.tags=dbLoadTags();
+    if(want('gastos')&&typeof dbLoadGastos==='function') jobs.gastos=dbLoadGastos();
     if(set.has('all')){ jobs.perfiles=dbLoadPerfiles(); perfRetry(); if(typeof dbLoadMcpAccesos==='function') jobs.mcpAccesos=dbLoadMcpAccesos(); }
     const keys=Object.keys(jobs); const vals=await Promise.all(keys.map(k=>jobs[k])); const got={}; keys.forEach((k,i)=>got[k]=vals[i]);
     if(lastLocalWrite>t0-1500) return;          // acabas de guardar algo: no lo pises, el siguiente ciclo lo trae
@@ -3361,7 +3362,7 @@ async function syncTables(set){
     if(got.comments){ const prev={}; (store.d.comments||[]).forEach(c=>{ if(c.attachments!==undefined) prev[c.id]=c.attachments; }); got.comments.forEach(c=>{ if(c.attachments===undefined&&prev[c.id]!==undefined) c.attachments=prev[c.id]; }); }
     if(got.tasks) put('tasks',got.tasks); if(got.comments) put('comments',got.comments); if(got.payments) put('payments',got.payments);
     if(got.pr){ put('projects',got.pr.projects); put('frentes',got.pr.frentes); put('etapas',got.pr.etapas); }
-    if(got.clients) put('clients',got.clients); if(got.staff) put('staff',got.staff); if(got.tags) put('tags',got.tags); if(got.perfiles&&!perfDirty){ const b=JSON.stringify(store.d.perfiles||[]); put('perfiles',got.perfiles); if(b!==JSON.stringify(got.perfiles)) perfVer++; } if(got.mcpAccesos) put('mcpAccesos',got.mcpAccesos);
+    if(got.clients) put('clients',got.clients); if(got.staff) put('staff',got.staff); if(got.tags) put('tags',got.tags); if(got.gastos) put('gastos',got.gastos); if(got.perfiles&&!perfDirty){ const b=JSON.stringify(store.d.perfiles||[]); put('perfiles',got.perfiles); if(b!==JSON.stringify(got.perfiles)) perfVer++; } if(got.mcpAccesos) put('mcpAccesos',got.mcpAccesos);
     if(!changed) return;
     if((got.tasks||got.pr)&&typeof gcalPushSoon==='function') gcalPushSoon();   // [GOOGLE · SYNC 2026-11-26] sesiones que te registró otra persona (u otro navegador) salen a tu Google Calendar
     if(modalTask&&!store.task(modalTask)){ modalTask=null; editingTask=null; }
@@ -3370,7 +3371,7 @@ async function syncTables(set){
     /* Cobranza en vivo sin parpadeo: si lo que cambió no se muestra en Cobranza
        (tareas, comentarios, etiquetas…), no se repinta la pantalla completa. */
     if(view==='cobranza'&&session){
-      const cobKeys=['payments','clients','projects','frentes','etapas','staff','perfiles'];
+      const cobKeys=['payments','clients','projects','frentes','etapas','staff','perfiles','gastos'];
       const relevant=[...changedKeys].some(k=>cobKeys.indexOf(k)>=0);
       if(!relevant){ setTimeout(()=>{ try{ notifUpdate(); }catch(_){} },0); return; }
     }
@@ -3388,7 +3389,7 @@ function startSync(){
     syncFlush(); },SYNC_FAST_MS);
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) syncTables(new Set(['all'])); });
   // Realtime (acelera la entrega si la publicación está activada en Supabase; el sondeo de arriba garantiza el máximo de 3 s)
-  try{ if(sb.channel){ rtChannel=sb.channel('nuwek-live'); ['tareas','comentarios','proyectos','frentes','etapas','pagos','clientes','personal','etiquetas'].forEach(tb=>{
+  try{ if(sb.channel){ rtChannel=sb.channel('nuwek-live'); ['tareas','comentarios','proyectos','frentes','etapas','pagos','clientes','personal','etiquetas','gastos'].forEach(tb=>{
       rtChannel.on('postgres_changes',{event:'*',schema:'public',table:tb},()=>{ clearTimeout(rtDebounce); rtDebounce=setTimeout(()=>syncTables(new Set([tb==='frentes'||tb==='etapas'?'proyectos':tb])),350); }); });
     rtChannel.subscribe(st=>{ if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){ try{ sb.removeChannel(rtChannel); }catch(_){} } }); } }catch(e){ console.warn('Realtime no disponible:',e&&e.message||e); }
 }

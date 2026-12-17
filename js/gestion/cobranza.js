@@ -337,7 +337,7 @@ function cobranzaBody(){
   cobRemindDaily(cRows());
   if(cobSelClient && !store.client(cobSelClient)) cobSelClient='';
   /* La animación de entrada corre al abrir Cobranza o Bancos, no al cambiar de cliente (evita parpadeos). */
-  const key=cobBanksOpen?'banks':'main';
+  const key=cobBanksOpen?'banks':cobGastosOpen?'gastos':'main';
   if(key!==cobAnimKey){
     cobAnimKey=key; cobEntering=true; cobEnterUsed=false;
     if(typeof clearTimeout==='function') clearTimeout(cobEnterTimer);
@@ -347,7 +347,7 @@ function cobranzaBody(){
      primer segundo no debe reiniciar las animaciones (eso era el parpadeo). */
   const useEnter=cobEntering&&!cobEnterUsed;
   cobEnterUsed=true;
-  const html='<div class="cob'+(useEnter?' cob-enter':'')+'">'+cobHeader()+(cobBanksOpen?cobBancosView():(cobSelClient?cobClientView(cobSelClient):cobGlobalView()))+cobModals()+'</div>';
+  const html='<div class="cob'+(useEnter?' cob-enter':'')+'">'+cobHeader()+(cobBanksOpen?cobBancosView():(cobGastosOpen&&typeof gastosView==='function'?gastosView():(cobSelClient?cobClientView(cobSelClient):cobGlobalView())))+cobModals()+'</div>';
   const animateKpis=useEnter;   // solo al entrar a la vista: las actualizaciones en vivo no reinician los números
   cobEntering=false;   // la entrada ya se incluyó en este render: no se repite al redibujar
   const sig=(html.match(/data-cobn="\d+"/g)||[]).join('|');
@@ -383,6 +383,9 @@ function cobHeader(){
       <button type="button" class="cob-remind${cobBanksOpen?' has':''}" onclick="cobToggleBancos()" title="Bancos, cuentas y tarjetas" aria-label="Bancos, cuentas y tarjetas">
         <span class="cob-remind-bell" aria-hidden="true">🏦</span><span class="cob-remind-txt">Bancos</span>
       </button>
+      ${typeof cobToggleGastos==='function'?`<button type="button" class="cob-remind${cobGastosOpen?' has':''}" onclick="cobToggleGastos()" title="Gastos diarios" aria-label="Gastos diarios">
+        <span class="cob-remind-bell" aria-hidden="true">💸</span><span class="cob-remind-txt">Gastos</span>
+      </button>`:''}
       <button type="button" class="cob-remind${R.criticos?' has':''}" onclick="cobShowReminders()" title="${tip}" aria-label="${tip}">
         <span class="cob-remind-bell" aria-hidden="true">🔔</span><span class="cob-remind-txt">Recordatorios</span>${R.criticos?`<span class="cob-remind-n">${R.criticos}</span>`:''}
       </button>
@@ -1082,12 +1085,12 @@ function cobCliOutside(e){
   if(cobCliOpen){ cobCliOpen=false; render(); }
 }
 function cobPickClient(v){
-  cobCliOpen=false;
+  cobCliOpen=false; cobGastosOpen=false;
   if(v==='__global'){ cobSelClient=''; }
   else { cobSelClient=v||''; cobProjId=''; }
   cobOpenMenu=''; cobHl=''; cobFilter=''; cobStatus='todas'; render();
 }
-function cobToggleGlobal(on){ cobCliOpen=false; if(on){ cobSelClient=''; } else { const cs=(store.d.clients||[]).filter(c=>c.activo!==false); cobSelClient=cs.length?cs[0].id:''; cobProjId=''; } cobOpenMenu=''; cobFilter=''; cobStatus='todas'; render(); }
+function cobToggleGlobal(on){ cobCliOpen=false; cobGastosOpen=false; if(on){ cobSelClient=''; } else { const cs=(store.d.clients||[]).filter(c=>c.activo!==false); cobSelClient=cs.length?cs[0].id:''; cobProjId=''; } cobOpenMenu=''; cobFilter=''; cobStatus='todas'; render(); }
 function cobPickProject(pid){ cobProjId=pid; render(); }
 function cobTabSet(t){ cobTab=t; if(t==='auditoria') cobLoadLog(); render(); }
 function cobCalModeSet(m){ cobCalMode=m; render(); }
@@ -1979,7 +1982,7 @@ function cobFacturaModal(){
 /* ================== ADMINISTRACIÓN BANCARIA ==================
    Apartado de Cobranza: bancos → cuentas → tarjetas.
    Solo datos identificativos: nunca NIP, CVV, contraseñas ni claves. */
-let cobBanksOpen=false, cobBankData=null, cobBankLocal=false, cobBankTab='bancos';
+let cobBanksOpen=false, cobGastosOpen=false, cobBankData=null, cobBankLocal=false, cobBankTab='bancos';
 let cobBankQ='', cobBankEstado='', cobBankBancoId='', cobBankCuentaId='', cobBankForm=null;
 
 function cobBankEmpty(){ return {bancos:[],cuentas:[],tarjetas:[]}; }
@@ -2108,6 +2111,7 @@ function cobMaskNum(n){ n=String(n||''); if(!n) return '—'; return n.length>4?
 function cobToggleBancos(){
   cobBanksOpen=!cobBanksOpen; cobBankForm=null;
   if(cobBanksOpen){
+    cobGastosOpen=false;
     cobBankTab='bancos'; cobBankQ=''; cobBankEstado=''; cobBankBancoId=''; cobBankCuentaId='';
     cobBankLiveStart();
     /* se pinta de inmediato con lo que ya hay guardado y luego se refresca sin parpadeo */
