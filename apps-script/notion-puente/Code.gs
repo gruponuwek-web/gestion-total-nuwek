@@ -310,7 +310,7 @@ function recPart_(b) {
   if (rec.parts > 1) payload.part_number = String(partNumber);
   for (let intento = 0; ; intento++) {
     let r;
-    try { r = UrlFetchApp.fetch(NOTION + '/file_uploads/' + rec.fu + '/send', { method: 'post', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token_() }, payload }); }
+    try { r = UrlFetchApp.fetch(NOTION + '/file_uploads/' + rec.fu + '/send', { method: 'post', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token_(), 'Notion-Version': MEET_VERSION }, payload }); }
     catch (e) { throw err_('No se pudo enviar una parte de la grabación: ' + e.message, 'rec', 502); }
     const code = r.getResponseCode();
     let data = {}; try { data = JSON.parse(r.getContentText()); } catch (_) {}
