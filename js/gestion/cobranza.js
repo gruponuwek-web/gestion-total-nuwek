@@ -2302,7 +2302,6 @@ function cobBankAccRow(b,a){
       ${cardsTxt}</button></td>
     <td>${cobBankBadge(est,'ACTIVA','INACTIVA')}</td>
     <td><div class="cob-rowacts">
-      <button class="cob-mini" onclick="cobBankToggleCards('${a.id}')">👁 Ver tarjetas</button>
       ${canEdit?`<button class="cob-mini" onclick="cobBankMenuOpen(event,'${b.id}','${a.id}')" title="Más acciones" aria-haspopup="true">⋯</button>`:''}
     </div></td>
   </tr>`+

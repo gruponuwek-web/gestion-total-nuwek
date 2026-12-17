@@ -663,7 +663,7 @@
 .cob-acc-tbl td{padding:8px}
 .cob-acc-num{font-family:'Space Grotesk';font-size:.78rem;color:var(--cob-ink);margin-right:4px}
 .cob-icon.xs{width:22px;height:22px;font-size:.68rem;border-radius:6px}
-.cob-mini-chip{display:inline-block;padding:3px 8px;border-radius:7px;background:#F4F1E7;border:1px solid var(--cob-line2);font-size:.68rem;font-weight:600;color:#4a564f;white-space:nowrap}
+.cob-mini-chip{display:inline-block;font-size:.72rem;font-weight:600;color:var(--cob-mut);white-space:nowrap}
 .cob-cardcount{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--cob-line2);background:#F4F1E7;color:#3d4a43;border-radius:8px;padding:4px 9px;font:700 .7rem 'Inter',system-ui,sans-serif;cursor:pointer;transition:background .18s,border-color .18s,transform .18s;white-space:nowrap}
 .cob-cardcount:hover{background:var(--cob-goldbg);border-color:var(--cob-gold);transform:translateY(-1px)}
 .cob-bmenu-wrap{position:relative;display:inline-block}
