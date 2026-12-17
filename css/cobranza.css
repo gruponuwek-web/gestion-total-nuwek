@@ -100,7 +100,7 @@
 .cob-views button.on{background:#fff;color:var(--cob-green);box-shadow:0 1px 3px rgba(34,60,54,.18)}
 
 /* ---------------------------------------------------------------- KPIs */
-.cob-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.cob-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .cob-kpi{
   position:relative; overflow:hidden; padding:15px 16px 14px;
   background:#fff; border:1px solid var(--cob-line); border-radius:16px;
@@ -610,6 +610,10 @@ details.cob-ag-sec>summary::-webkit-details-marker{display:none}
 .cob-cal-head{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start}
 .cob-cal-sumcards{display:flex;gap:8px;flex-wrap:wrap}
 .cob-cal-sumcard{border:1px solid var(--cob-line2);border-radius:11px;background:#fff;padding:7px 12px;min-width:104px}
+.cob-venc-crumbs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.cob-venc-crumb{flex:1;min-width:0;border:1px solid var(--cob-line2);border-radius:10px;background:#FBFAF6;padding:7px 9px}
+.cob-venc-crumb small{display:block;font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--cob-mut)}
+.cob-venc-crumb b{display:block;font-size:.86rem;color:#B84A33;margin-top:2px;white-space:nowrap}
 .cob-cal-sumone{display:flex;gap:12px;align-items:center}
 .cob-cal-summini{display:grid;gap:1px}
 .cob-cal-sumsep{width:1px;align-self:stretch;background:var(--cob-line2)}
