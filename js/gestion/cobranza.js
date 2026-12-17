@@ -2264,7 +2264,44 @@ function cobBankFormHTML(){
 }
 
 /* ---------- vista: bancos con sus cuentas y tarjetas ---------- */
-let cobBankCollapsed={}, cobBankCards={}, cobBankRevealed={};
+let cobBankCollapsed={}, cobBankCards={}, cobBankRevealed={}, cobCardOpen={};
+/* candado de datos bancarios: pide el PIN del usuario del portal antes de mostrar
+   números completos (cuenta/CLABE) o los datos de una tarjeta. Se recuerda solo en esta sesión. */
+let cobBankPin=null, cobBankPinErr='', cobBankPinTries=0, cobBankPinLock=0;
+function cobBankPinAsk(kind,id,accId){
+  if(Date.now()<cobBankPinLock){ cobBankPin={kind,id,accId}; cobBankPinErr='Demasiados intentos: espera 2 minutos.'; render(); return; }
+  cobBankPin={kind,id,accId}; cobBankPinErr=''; render();
+  setTimeout(()=>{ const el=document.getElementById('cob-pin'); if(el) el.focus(); },30);
+}
+function cobBankPinCancel(){ cobBankPin=null; cobBankPinErr=''; render(); }
+function cobBankPinOk(){
+  if(!cobBankPin) return;
+  if(Date.now()<cobBankPinLock){ cobBankPinErr='Demasiados intentos: espera 2 minutos.'; render(); return; }
+  const pin=String(val('cob-pin')||'').trim();
+  let pass=''; try{ pass=String(((store.person&&store.person(currentUser))||{}).password||''); }catch(_){ pass=''; }
+  if(pin&&pass&&pin===pass){
+    cobBankPinTries=0;
+    if(cobBankPin.kind==='acc') cobBankRevealed[cobBankPin.id]=true;
+    else cobCardOpen[cobBankPin.id]=true;
+    cobBankPin=null; cobBankPinErr=''; render();
+  } else {
+    cobBankPinTries++;
+    if(cobBankPinTries>=5){ cobBankPinLock=Date.now()+120000; cobBankPinTries=0; cobBankPinErr='Demasiados intentos: espera 2 minutos.'; }
+    else cobBankPinErr='PIN incorrecto ('+(5-cobBankPinTries)+' intento(s) antes de bloquear).';
+    render();
+  }
+}
+function cobBankPinBox(){
+  if(!cobBankPin) return '';
+  return `<div class="cob-pinbox"><div class="cob-pinbox-h">🔐 Verifica tu identidad</div>
+    <div class="cob-mut" style="font-size:.74rem;margin-bottom:8px">Escribe tu PIN de ingreso al portal (6 cifras) para ver los datos completos.</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input id="cob-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••" style="letter-spacing:4px;max-width:140px" onkeydown="if(event.key==='Enter')cobBankPinOk()">
+      <button class="cob-btn sm" onclick="cobBankPinOk()">Ver datos</button>
+      <button class="cob-btn ghost sm" onclick="cobBankPinCancel()">Cancelar</button>
+      ${cobBankPinErr?`<span style="color:var(--cob-red);font-size:.74rem;font-weight:600">${cE(cobBankPinErr)}</span>`:''}
+    </div></div>`;
+}
 function cobBankTree(){
   const d=cobBankDataGet();
   return d.bancos.map(b=>Object.assign({},b,{
@@ -2297,7 +2334,8 @@ function cobBankMenuOpen(ev,bankId,accId){
   if(r.bottom+4+mh>window.innerHeight-8) m.style.top=Math.max(8,Math.round(r.top-4-mh))+'px';
   setTimeout(()=>{ try{ document.addEventListener('click',cobBankMenuOutside,{once:true}); }catch(_){} },0);
 }
-function cobBankReveal(id){ cobBankRevealed[id]=!cobBankRevealed[id]; render(); }
+function cobBankReveal(id){ if(cobBankRevealed[id]){ delete cobBankRevealed[id]; render(); return; } cobBankPinAsk('acc',id); }
+function cobBankCardData(cardId,accId){ if(cobCardOpen[cardId]){ delete cobCardOpen[cardId]; render(); return; } cobBankPinAsk('card',cardId,accId); }
 function cobBankNum(n,id){
   const v=String(n||''); if(!v) return '—';
   if(cobBankRevealed[id]||v.length<=4) return cE(v);
@@ -2309,7 +2347,7 @@ function cobBankAccRow(b,a){
   return `<tr class="cob-acc-row">
     <td><b>${cE(a.titular||'Sin titular')}</b>${a.descripcion?`<div class="cob-tbl-sub">${cE(a.descripcion)}</div>`:''}</td>
     <td><span class="cob-acc-num">${cobBankNum(a.numero,a.id)}${a.clabe?' · CLABE '+cobBankNum(a.clabe,a.id):''}</span>
-      <button class="cob-icon xs" title="Mostrar u ocultar el número completo" onclick="cobBankReveal('${a.id}')">${cobBankRevealed[a.id]?'🙈':'👁'}</button></td>
+      <button class="cob-icon xs" title="Mostrar los datos completos (pide tu PIN)" onclick="cobBankReveal('${a.id}')">${cobBankRevealed[a.id]?'🙈':'👁'}</button></td>
     <td><span class="cob-mini-chip">${cE(a.tipo||'Cheques')} · ${cE(a.moneda||'MXN')}</span></td>
     <td><button class="cob-cardcount" onclick="cobBankToggleCards('${a.id}')" title="Ver las tarjetas de esta cuenta">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19"/></svg>
@@ -2320,13 +2358,23 @@ function cobBankAccRow(b,a){
     </div></td>
   </tr>`+
   (open?`<tr class="cob-acc-cards"><td colspan="6"><div class="cob-cards-wrap">
-      ${cards.length?cards.map(t=>`<div class="cob-cardv" style="--cc:${cE(t.color||'#4F46E5')}">
+      ${cards.length?cards.map(t=>{ const abierta=!!cobCardOpen[t.id]; return `<div class="cob-cardv" style="--cc:${cE(t.color||'#4F46E5')}">
         <div class="cob-cardv-top"><span class="cob-cardv-brand">${cE(t.marca||'Tarjeta')}</span><span class="cob-cardv-tipo">${cE(t.tipo||'')}</span></div>
         <div class="cob-cardv-num">•••• •••• •••• ${cE(t.last4||'')}</div>
         <div class="cob-cardv-bot"><span>${cE(t.alias||'')}</span><span>${cE(t.vence||'')}</span></div>
         ${t.titular?`<div class="cob-cardv-tit">${cE(t.titular)}</div>`:''}
+        <button type="button" class="cob-cardv-more" onclick="event.stopPropagation();cobBankCardData('${t.id}','${a.id}')">${abierta?'🙈 Ocultar datos':'🔓 Ver datos'}</button>
+        ${abierta?`<div class="cob-cardv-data">
+          <div><span>Titular</span><b>${cE(t.titular||'—')}</b></div>
+          <div><span>Marca · tipo</span><b>${cE(t.marca||'')} ${cE(t.tipo||'')}</b></div>
+          <div><span>Últimos 4</span><b>${cE(t.last4||'—')}</b></div>
+          <div><span>Vence</span><b>${cE(t.vence||'—')}</b></div>
+          <div><span>Cuenta</span><b>${cE(a.numero||'—')}</b></div>
+          <div><span>CLABE</span><b>${cE(a.clabe||'—')}</b></div>
+          <div class="cob-cardv-note">Por seguridad, el número completo de la tarjeta y el CVV nunca se guardan en el sistema.</div>
+        </div>`:''}
         ${canEdit?`<div class="cob-cardv-acts" style="opacity:1"><button onclick="cobBankFormOpen('tarjeta',{id:'${t.id}',bankId:'${b.id}',accountId:'${a.id}'})" title="Editar tarjeta">✏️</button><button onclick="cobBankRemove('tarjeta','${t.id}')" title="Eliminar tarjeta">🗑️</button></div>`:''}
-      </div>`).join(''):'<span class="cob-mut" style="font-size:.78rem">Esta cuenta no tiene tarjetas.</span>'}
+      </div>`; }).join(''):'<span class="cob-mut" style="font-size:.78rem">Esta cuenta no tiene tarjetas.</span>'}
       ${canEdit?`<button class="cob-add-card" onclick="cobBankFormOpen('tarjeta',{bankId:'${b.id}',accountId:'${a.id}'})">＋ Tarjeta</button>`:''}
     </div></td></tr>`:'');
 }
@@ -2379,6 +2427,7 @@ function cobBancosView(){
       ${canEdit?`<button class="cob-btn" style="margin-left:auto" onclick="cobBankFormOpen('banco')">＋ Nuevo banco</button>`:''}
     </div>
     ${cobBankFormHTML()}
+    ${cobBankPinBox()}
     ${list.length?list.map(cobBankSection).join(''):emptyMsg}
     <div class="cob-mut" style="font-size:.74rem">${all.length} banco(s) registrados · ${nAcc} cuenta(s) · ${nCard} tarjeta(s) · Los cambios quedan registrados en la bitácora de auditoría</div>
   </div>`;
