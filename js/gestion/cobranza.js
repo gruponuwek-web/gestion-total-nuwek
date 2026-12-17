@@ -463,12 +463,12 @@ function cobGlobalView(){
   const pctCobTotal=contratado?Math.min(100,Math.round(cobrado/contratado*100)):0;
   const pctVencTotal=porCobrar?Math.min(100,Math.round(v.total/porCobrar*100)):0;
 
-  const kpis=`<div class="cob-kpis">
-    <div class="cob-kpi"><div class="lab">Total por cobrar</div><div class="big">${cKpiNum(porCobrar)}</div><div class="sub">contratado <b>${cMoney(contratado)}</b></div>
+  const kpis=`<div class="cob-kpi-one">
+    <div class="cob-kpi-sec"><div class="lab">Total por cobrar</div><div class="big">${cKpiNum(porCobrar)}</div><div class="sub">contratado <b>${cMoney(contratado)}</b></div>
       <div class="cob-track"><i style="width:${contratado?Math.min(100,Math.round(cobrado/contratado*100)):0}%;background:var(--cob-green)"></i></div>
-      <div class="cob-leg"><span><i class="cob-dot" style="background:var(--cob-green)"></i>Cobrado ${cMoney(cobrado)} · ${pctCobTotal}%</span></div></div>
-    <div class="cob-kpi k-green"><div class="lab">Cobrado este mes</div><div class="big">${cKpiNum(cobMes)}</div><div class="sub">${cMesCorto(todayISO().slice(0,7))}</div></div>
-    <div class="cob-kpi k-red"><div class="lab">Vencido</div><div class="big">${cKpiNum(v.total)}</div><div class="sub">${v.n} factura(s) por cobrar · ${pctVencTotal}% del saldo</div>
+      <div class="cob-leg"><span><i class="cob-dot" style="background:var(--cob-green)"></i>Cobrado ${cMoney(cobrado)} · ${pctCobTotal}%</span><span>Cobrado este mes <b>${cMoney(cobMes)}</b> · ${cMesCorto(todayISO().slice(0,7))}</span></div></div>
+    <div class="cob-kpi-sep"></div>
+    <div class="cob-kpi-sec"><div class="lab">Vencido</div><div class="big red">${cKpiNum(v.total)}</div><div class="sub">${v.n} factura(s) por cobrar · ${pctVencTotal}% del saldo</div>
       <div class="cob-venc-crumbs"><div class="cob-venc-crumb"><small>1–30 días</small><b>${cMoney(v.d1)}</b></div><div class="cob-venc-crumb"><small>31–60 días</small><b>${cMoney(v.d2)}</b></div><div class="cob-venc-crumb"><small>+60 días</small><b>${cMoney(v.d3)}</b></div></div></div>
   </div>`;
 
