@@ -557,8 +557,8 @@ function cobGlobalView(){
 /* ---------------- vista por cliente ---------------- */
 /* ---------------- vista por cliente ---------------- */
 let cobCliTab='todos', cobPlanQ='', cobGlobalTab='panel';
-function cobCliTabSet(t){ cobCliTab=t||'todos'; render(); }
-function cobGlobalTabSet(t){ cobGlobalTab=t||'panel'; render(); }
+function cobCliTabSet(t){ cobCliTab=t||'todos'; render(); cobScrollTo('.cob-plan','start'); }
+function cobGlobalTabSet(t){ cobGlobalTab=t||'panel'; render(); cobScrollTop(); }
 function cobVerVencidos(){ cobCliFilter='vencidos'; cobGlobalTab='clientes'; render(); }
 function cobVerCalendario(){ const el=document.getElementById('cob-cal-panel'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }
 function cobPlanQSet(v){
@@ -1088,11 +1088,21 @@ function cobPickClient(v){
   cobCliOpen=false; cobGastosOpen=false;
   if(v==='__global'){ cobSelClient=''; }
   else { cobSelClient=v||''; cobProjId=''; }
-  cobOpenMenu=''; cobHl=''; cobFilter=''; cobStatus='todas'; render();
+  cobOpenMenu=''; cobHl=''; cobFilter=''; cobStatus='todas'; render(); cobScrollTop();
 }
-function cobToggleGlobal(on){ cobCliOpen=false; cobGastosOpen=false; if(on){ cobSelClient=''; } else { const cs=(store.d.clients||[]).filter(c=>c.activo!==false); cobSelClient=cs.length?cs[0].id:''; cobProjId=''; } cobOpenMenu=''; cobFilter=''; cobStatus='todas'; render(); }
+function cobToggleGlobal(on){ cobCliOpen=false; cobGastosOpen=false; if(on){ cobSelClient=''; } else { const cs=(store.d.clients||[]).filter(c=>c.activo!==false); cobSelClient=cs.length?cs[0].id:''; cobProjId=''; } cobOpenMenu=''; cobFilter=''; cobStatus='todas'; render(); cobScrollTop(); }
 function cobPickProject(pid){ cobProjId=pid; render(); }
-function cobTabSet(t){ cobTab=t; if(t==='auditoria') cobLoadLog(); render(); }
+/* direccionamiento: lleva la vista a lo recién abierto (formularios, apartados, secciones) */
+function cobScrollTo(sel,block,offset){
+  setTimeout(()=>{ try{
+    const el=typeof sel==='string'?document.querySelector(sel):sel; if(!el) return;
+    if(block==='nearest'){ el.scrollIntoView({behavior:'smooth',block:'nearest'}); return; }
+    const y=el.getBoundingClientRect().top+window.scrollY-(offset==null?80:offset);   // 80px: deja libre el topbar fijo
+    window.scrollTo({top:Math.max(0,y),behavior:'smooth'});
+  }catch(_){} },80);
+}
+function cobScrollTop(){ try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(_){ window.scrollTo(0,0); } }
+function cobTabSet(t){ cobTab=t; if(t==='auditoria') cobLoadLog(); render(); cobScrollTo('.cob-side','nearest'); }
 function cobCalModeSet(m){ cobCalMode=m; render(); }
 function cobCalNav(n){
   if(cobCalMode==='mes'){ cobCalMonth=cMonthAdd(cobCalMonth+'-01',n).slice(0,7); if(cobCalDay.slice(0,7)!==cobCalMonth) cobCalDay=cobCalMonth+'-01'; }
@@ -2115,9 +2125,10 @@ function cobToggleBancos(){
     cobBankTab='bancos'; cobBankQ=''; cobBankEstado=''; cobBankBancoId=''; cobBankCuentaId='';
     cobBankLiveStart();
     /* se pinta de inmediato con lo que ya hay guardado y luego se refresca sin parpadeo */
-    if(cobBankData===null){ cobBankData=cobBankNormalize(cobBankLocalGet()); render(); cobBankLoad().catch(()=>{}); return; }
+    if(cobBankData===null){ cobBankData=cobBankNormalize(cobBankLocalGet()); render(); cobScrollTop(); cobBankLoad().catch(()=>{}); return; }
   } else cobBankLiveStop();
   render();
+  if(cobBanksOpen) cobScrollTop();
 }
 /* datos en vivo: mientras el apartado está abierto se refresca desde Supabase */
 let cobBankLive=null;

@@ -98,6 +98,7 @@ function cobToggleGastos(){
   cobGastosOpen=!cobGastosOpen;
   if(cobGastosOpen){ cobBanksOpen=false; if(typeof cobBankLiveStop==='function') cobBankLiveStop(); gasForm=null; gasPresForm=false; gastosLoad(); }
   render();
+  if(cobGastosOpen) cobScrollTop();
 }
 
 /* ---------- acciones ---------- */
@@ -109,7 +110,8 @@ function gasFormOpen(id){
   gasPresForm=false; gasFormErr='';
   gasForm=g?JSON.parse(JSON.stringify(g)):{id:'',fecha:todayISO(),hora:new Date().toTimeString().slice(0,5),categoria:'operacion',concepto:'',monto:'',personaId:currentUser,metodo:'transferencia',referencia:'',comprobante:'pendiente',uuid:'',proyectoId:'',nota:'',estado:'registrado'};
   render();
-  setTimeout(()=>{ const el=document.getElementById('gas-f-conc'); if(el) el.focus(); },30);
+  cobScrollTo('#gas-form-panel','start');   // te lleva directo al formulario
+  setTimeout(()=>{ const el=document.getElementById('gas-f-conc'); if(el) el.focus({preventScroll:true}); },160);
 }
 function gasFormClose(){ gasForm=null; gasFormErr=''; render(); }
 /* guarda lo tecleado en el borrador: si hay un error, al redibujar no se pierde nada */
@@ -167,7 +169,7 @@ function gasAuth(id,ok){
 }
 
 /* ---------- presupuesto ---------- */
-function gasPresOpen(){ if(!gasGuard()) return; if(!gasCanAutorizar()){ alert('Solo Estrella y Carlos pueden definir el presupuesto.'); return; } gasForm=null; gasPresForm=true; render(); }
+function gasPresOpen(){ if(!gasGuard()) return; if(!gasCanAutorizar()){ alert('Solo Estrella y Carlos pueden definir el presupuesto.'); return; } gasForm=null; gasPresForm=true; render(); cobScrollTo('#gas-pres-panel','start'); }
 function gasPresClose(){ gasPresForm=false; render(); }
 async function gasPresSave(){
   if(!gasGuard()||!gasCanAutorizar()) return;
@@ -245,7 +247,7 @@ function gasFormHtml(){
   const optsProj=(store.d.projects||[]).filter(p=>p.status!=='cancelled').map(p=>`<option value="${p.id}" ${f.proyectoId===p.id?'selected':''}>${cE(p.name)} · ${cE((store.client(p.clientId)||{}).name||'')}</option>`).join('');
   const monto=+f.monto||0, iva=monto>0?Math.round((monto-monto/1.16)*100)/100:0;
   const hint=t=>`<div class="gas-hint">${t}</div>`;
-  return `<div class="gas-form">
+  return `<div class="gas-form" id="gas-form-panel">
     <div class="gas-form-h"><b>${edit?'✏️ Editar gasto':'💸 Registrar gasto'}</b><button class="x" onclick="gasFormClose()" title="Cerrar">×</button></div>
     <div class="gas-form-help">Solo <b>Concepto</b> y <b>Monto</b> son obligatorios (los que llevan ★). Lo demás es para saber <b>quién</b> gastó, <b>cómo</b> se pagó y si hay <b>comprobante</b>. Ejemplo: «Gasolina camioneta reparto» · $1,200 · Viáticos · TDC BBVA *4821.</div>
     ${gasFormErr?`<div class="gas-err">⚠ ${cE(gasFormErr)}</div>`:''}
@@ -279,7 +281,7 @@ function gasFormHtml(){
 }
 function gasPresHtml(){
   if(!gasPresForm) return '';
-  return `<div class="gas-form">
+  return `<div class="gas-form" id="gas-pres-panel">
     <div class="gas-form-h"><b>🎯 Presupuesto de ${gasMesLbl(gasMes)}</b><button class="x" onclick="gasPresClose()" title="Cerrar">×</button></div>
     <div class="cob-hint" style="margin:0 0 10px">Define cuánto piensa gastar por categoría. El total suma las categorías y alimenta la tarjeta «Presupuesto disponible».</div>
     <div class="gas-pres-grid">${Object.keys(GAS_CATS).map(k=>`<div class="cob-field"><label>${GAS_CATS[k]}</label><input id="gas-p-${k}" type="number" min="0" step="0.01" value="${gasCatPres(k)||''}" placeholder="0"></div>`).join('')}</div>
