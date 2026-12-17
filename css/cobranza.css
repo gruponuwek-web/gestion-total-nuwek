@@ -109,7 +109,8 @@
 .cob-kpi-sec .sub{font-size:.74rem;color:var(--cob-mut)}
 .cob-kpi-sec .sub b{color:var(--cob-ink)}
 @media(max-width:700px){.cob-kpi-one{grid-template-columns:1fr}.cob-kpi-sep{height:1px}}
-.cob-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.cob-kpis{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:12px;margin-bottom:16px}
+@media(max-width:900px){.cob-kpis{grid-template-columns:1fr}}
 .cob-kpi{
   position:relative; overflow:hidden; padding:15px 16px 14px;
   background:#fff; border:1px solid var(--cob-line); border-radius:16px;
@@ -623,11 +624,11 @@ details.cob-ag-sec>summary::-webkit-details-marker{display:none}
 .cob-venc-crumb{flex:1;min-width:0;border:1px solid var(--cob-line2);border-radius:10px;background:#FBFAF6;padding:7px 9px}
 .cob-venc-crumb small{display:block;font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--cob-mut)}
 .cob-venc-crumb b{display:block;font-size:.86rem;color:#B84A33;margin-top:2px;white-space:nowrap}
-.cob-kpi-minis{display:flex;gap:8px;margin-top:12px}
-.cob-kpi-mini{flex:1;min-width:0;border:1px solid var(--cob-line2);border-radius:11px;background:#FBFAF6;padding:9px 11px}
-.cob-kpi-mini small{display:block;font:700 .62rem 'Space Grotesk';text-transform:uppercase;letter-spacing:.07em;color:var(--cob-mut)}
-.cob-kpi-mini b{display:block;font-family:'Syne';font-size:1.18rem;font-weight:800;color:var(--cob-green);line-height:1.2;margin-top:2px;white-space:nowrap}
-.cob-kpi-mini span{font-size:.68rem;color:var(--cob-mut)}
+.cob-kpi-minis{display:flex;gap:6px;margin-top:12px}
+.cob-kpi-mini{flex:1 1 0;min-width:0;overflow:hidden;border:1px solid var(--cob-line2);border-radius:11px;background:#FBFAF6;padding:7px 8px}
+.cob-kpi-mini small{display:block;font:700 .62rem 'Space Grotesk';text-transform:uppercase;letter-spacing:.07em;color:var(--cob-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cob-kpi-mini b{display:block;font-family:'Syne';font-size:clamp(.68rem,.9vw,.85rem);font-weight:800;letter-spacing:-.02em;color:var(--cob-green);line-height:1.2;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cob-kpi-mini span{font-size:.68rem;color:var(--cob-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .cob-cal-sumone{display:flex;gap:12px;align-items:center}
 .cob-cal-summini{display:grid;gap:1px}
 .cob-cal-sumsep{width:1px;align-self:stretch;background:var(--cob-line2)}

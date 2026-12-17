@@ -467,7 +467,7 @@ function cobGlobalView(){
   const sHoyK=sumPerK(rows.filter(r=>r.x.dueDate===hoyK));
   const sSemK=sumPerK(rows.filter(r=>r.x.dueDate>=semK[0]&&r.x.dueDate<=semK[6]));
   const sMesK=sumPerK(rows.filter(r=>(r.x.dueDate||'').slice(0,7)===hoyK.slice(0,7)));
-  const miniK=(lab,o)=>`<div class="cob-kpi-mini"><small>${lab}</small><b>${cMoney(o.m)}</b><span>${o.n} cobro${o.n===1?'':'s'}</span></div>`;
+  const miniK=(lab,o)=>`<div class="cob-kpi-mini" title="${lab}: ${cMoney(o.m)} · ${o.n} cobro${o.n===1?'':'s'}"><small>${lab}</small><b>${cMoney(o.m)}</b><span>${o.n} cobro${o.n===1?'':'s'}</span></div>`;
 
   const kpis=`<div class="cob-kpis">
     <div class="cob-kpi"><div class="lab">Total por cobrar</div><div class="big">${cKpiNum(porCobrar)}</div><div class="sub">contratado <b>${cMoney(contratado)}</b></div>
