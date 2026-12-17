@@ -465,19 +465,32 @@ function cobGlobalView(){
   const hoyK=todayISO(), semK=cobWeekRange(hoyK);
   const sumPerK=list=>{ const p=list.filter(r=>cSaldo(r.x)>0.5); return {n:p.length,m:p.reduce((n,r)=>n+cSaldo(r.x),0)}; };
   const sHoyK=sumPerK(rows.filter(r=>r.x.dueDate===hoyK));
-  const sSemK=sumPerK(rows.filter(r=>r.x.dueDate>=semK[0]&&r.x.dueDate<=semK[6]));
+  const sSemK=sumPerK(rows.filter(r=>r.x.dueDate>hoyK&&r.x.dueDate<=semK[6]));
   const sMesK=sumPerK(rows.filter(r=>(r.x.dueDate||'').slice(0,7)===hoyK.slice(0,7)));
-  const segK=(lab,o,cls)=>`<div class="cob-seg-i ${cls||''}"><small>${lab}</small><b title="${cMoney(o.m)}">${cMoney(o.m)}</b><span>${o.n} cobro${o.n===1?'':'s'}</span></div>`;
-
+  const sRestoK={n:Math.max(0,sMesK.n-sHoyK.n-sSemK.n),m:Math.max(0,sMesK.m-sHoyK.m-sSemK.m)};   // lo demás del mes (antes y después de esta semana)
+  /* filas de detalle con punto de color, conteo, monto y barra proporcional */
+  const maxOf=a=>Math.max(1,...a.map(x=>+x||0));
+  const krow=(lab,cnt,amt,pct,cls)=>`<div class="cob-krow">
+    <span class="cob-kdot ${cls}"></span>
+    <div class="cob-klab"><b>${lab}</b><small>${cnt}</small></div>
+    <div class="cob-kright"><span class="cob-kamt">${cMoney(amt)}</span><div class="cob-kbar"><i class="${cls}" style="width:${amt>0?Math.max(3,Math.round(pct)):0}%"></i></div></div>
+  </div>`;
+  const mxVen=Math.max(v.d1,v.d2,v.d3,1);
   const kpis=`<div class="cob-kpis">
-    <div class="cob-kpi"><div class="lab">Total por cobrar</div><div class="big">${cKpiNum(porCobrar)}</div><div class="sub">contratado <b>${cMoney(contratado)}</b></div>
+    <div class="cob-kpi"><div class="lab">💰 Total por cobrar</div><div class="big">${cKpiNum(porCobrar)}</div><div class="sub">contratado <b>${cMoney(contratado)}</b></div>
       <div class="cob-track"><i style="width:${contratado?Math.min(100,Math.round(cobrado/contratado*100)):0}%;background:var(--cob-green)"></i></div>
       <div class="cob-leg"><span><i class="cob-dot" style="background:var(--cob-green)"></i>Cobrado ${cMoney(cobrado)} · ${pctCobTotal}%</span><span>Cobrado este mes <b>${cMoney(cobMes)}</b> · ${cMesCorto(todayISO().slice(0,7))}</span></div></div>
-    <div class="cob-kpi cob-kpi-cobros"><div class="lab">Cobros por vencer</div>
-      <div class="cob-seg">${segK('Hoy',sHoyK,'hoy')}${segK('Esta semana',sSemK)}${segK('Este mes',sMesK)}</div>
-      <div class="cob-seg-foot">Saldo pendiente de cobro por periodo · ${cMesCorto(todayISO().slice(0,7))}</div></div>
-    <div class="cob-kpi k-red"><div class="lab">Vencido</div><div class="big">${cKpiNum(v.total)}</div><div class="sub">${v.n} factura(s) por cobrar · ${pctVencTotal}% del saldo</div>
-      <div class="cob-venc-crumbs"><div class="cob-venc-crumb"><small>1–30 días</small><b>${cMoney(v.d1)}</b></div><div class="cob-venc-crumb"><small>31–60 días</small><b>${cMoney(v.d2)}</b></div><div class="cob-venc-crumb"><small>+60 días</small><b>${cMoney(v.d3)}</b></div></div></div>
+    <div class="cob-kpi cob-kpi-cobros"><div class="lab">🗓 Cobros por vencer</div>
+      <div class="big">${cKpiNum(sMesK.m)}</div><div class="sub">${sMesK.n} cobro(s) programado(s) para este mes</div>
+      ${krow('Hoy',sHoyK.n+' cobro'+(sHoyK.n===1?'':'s'),sHoyK.m,sHoyK.m/maxOf([sHoyK.m,sSemK.m,sRestoK.m])*100,'gold')}
+      ${krow('Esta semana',sSemK.n+' cobro'+(sSemK.n===1?'':'s'),sSemK.m,sSemK.m/maxOf([sHoyK.m,sSemK.m,sRestoK.m])*100,'gold')}
+      ${krow('Resto del mes',sRestoK.n+' cobro'+(sRestoK.n===1?'':'s'),sRestoK.m,sRestoK.m/maxOf([sHoyK.m,sSemK.m,sRestoK.m])*100,'gold2')}
+      <a class="cob-kfoot" onclick="cobVerCalendario()">Ver calendario de cobros →</a></div>
+    <div class="cob-kpi k-red"><div class="lab">⚠ Vencido</div><div class="big">${cKpiNum(v.total)}</div><div class="sub">${v.n} factura(s) vencida(s) · ${pctVencTotal}% del saldo total</div>
+      ${krow('1–30 días',v.n1+' factura(s)',v.d1,v.d1/mxVen*100,'red1')}
+      ${krow('31–60 días',v.n2+' factura(s)',v.d2,v.d2/mxVen*100,'red2')}
+      ${krow('+60 días',v.n3+' factura(s)',v.d3,v.d3/mxVen*100,'red3')}
+      <a class="cob-kfoot" onclick="cobVerVencidos()">Ver ${v.n} facturas vencidas →</a></div>
   </div>`;
 
   /* ---- resumen por cliente: búsqueda, filtros, totales y tabla ---- */
@@ -543,6 +556,8 @@ function cobGlobalView(){
 let cobCliTab='todos', cobPlanQ='', cobGlobalTab='panel';
 function cobCliTabSet(t){ cobCliTab=t||'todos'; render(); }
 function cobGlobalTabSet(t){ cobGlobalTab=t||'panel'; render(); }
+function cobVerVencidos(){ cobCliFilter='vencidos'; cobGlobalTab='clientes'; render(); }
+function cobVerCalendario(){ const el=document.getElementById('cob-cal-panel'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }
 function cobPlanQSet(v){
   cobPlanQ=v; render();
   const el=document.getElementById('cob-planq');
@@ -1020,7 +1035,7 @@ function cobCalendar(rows,scopeLabel){
   const d0=cDate(ym+'-01');
   const mesLbl=d0?(d0.toLocaleDateString('es-MX',{month:'long',year:'numeric'})):ym;
   const lbl=cobCalMode==='mes'?mesLbl.charAt(0).toUpperCase()+mesLbl.slice(1):cFechaCorta(semana[0])+' – '+cFechaCorta(semana[6]);
-  return `<div class="cob-panel cob-cal-panel">
+  return `<div class="cob-panel cob-cal-panel" id="cob-cal-panel">
     <div class="cob-panel-h cob-cal-head">
       <div><h3>🗓 Calendario de cobranza</h3><span class="cob-mut" style="font-size:.72rem">No fiscal · ${cE(scopeLabel)}</span></div>
     </div>
