@@ -25,7 +25,12 @@ function dbToAppClient(row){
     logo: row.logo || '',
     activo: row.activo !== false,
     ubicaciones: Array.isArray(row.ubicaciones) ? row.ubicaciones : [],
-    _ubCol: ('ubicaciones' in row)
+    _ubCol: ('ubicaciones' in row),
+    // --- esquema fiscal CFDI 4.0 (columnas de la migración "sql/cobranza.sql") ---
+    regimenFiscal: row.regimen_fiscal || '',
+    usoCFDI: row.uso_cfdi || 'G03',
+    metodoPago: row.metodo_pago || 'PPD',
+    formaPago: row.forma_pago || '03'
   };
 }
 
@@ -49,6 +54,10 @@ function appToDbClient(c){
     tipo: c.tipo === 'interno' ? 'interno' : 'externo',
     logo: c.logo || '',
     activo: c.activo !== false,
+    regimen_fiscal: c.regimenFiscal || '',
+    uso_cfdi: c.usoCFDI || 'G03',
+    metodo_pago: c.metodoPago || 'PPD',
+    forma_pago: c.formaPago || '03',
     // la columna "ubicaciones" se manda solo si ya existe en la base o si hay datos (así no truena antes del SQL)
     ...(((c.ubicaciones||[]).length || c._ubCol) ? { ubicaciones: c.ubicaciones || [] } : {})
   };
@@ -70,8 +79,8 @@ async function dbSaveClient(c){
     const row = appToDbClient(c);
     let { error } = await sb.from('clientes').upsert(row);
     // si alguna columna nueva ("tipo", "logo") aún no existe en la base, guardar sin ella
-    for (let i = 0; i < 3 && error; i++){
-      const m = (error.message||'').match(/\b(tipo|logo|activo)\b/i); const col = m && m[1].toLowerCase();
+    for (let i = 0; i < 6 && error; i++){
+      const m = (error.message||'').match(/\b(tipo|logo|activo|regimen_fiscal|uso_cfdi|metodo_pago|forma_pago)\b/i); const col = m && m[1].toLowerCase();
       if (!col || !(col in row)) break;
       delete row[col]; ({ error } = await sb.from('clientes').upsert(row));
     }

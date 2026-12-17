@@ -269,12 +269,251 @@ function notionMinutaHtml(s, full){
   const st = NOTION_MIN_ST[m.status] || [m.status || 'sin estado', '#6b7a73', '#eef0ec'];
   const dur = m.grabacion && m.grabacion.start && m.grabacion.end ? Math.round((Date.parse(m.grabacion.end) - Date.parse(m.grabacion.start)) / 60000) : 0;
   const res = m.resumen ? `<details style="margin-top:4px"${full ? ' open' : ''}><summary style="cursor:pointer;font-size:.76rem;color:#3b5b8c">Resumen de la reunión (Notion)</summary><div style="white-space:pre-wrap;font-size:.78rem;line-height:1.4;margin-top:4px;padding:6px 8px;background:#f6f7fb;border-radius:6px">${esc(m.resumen)}</div></details>` : '';
-  return `<div class="cita-prop" style="display:block"><a href="${esc(m.url)}" target="_blank" rel="noopener" style="font-weight:600;color:#3b5b8c" onclick="event.stopPropagation()">🎙 Minuta de Notion</a> <span class="pill" style="font-size:.68rem;background:${st[2]};color:${st[1]}">${st[0]}</span>${dur ? ` <span class="muted" style="font-size:.72rem">· ${dur} min grabados</span>` : ''}${res}</div>`;
+  const trx = m.transcripcion ? `<details style="margin-top:4px"><summary style="cursor:pointer;font-size:.76rem;color:#3b5b8c">Transcripción (Notion)</summary><div style="white-space:pre-wrap;font-size:.78rem;line-height:1.4;margin-top:4px;padding:6px 8px;background:#f6f7fb;border-radius:6px;max-height:320px;overflow:auto">${esc(m.transcripcion)}</div></details>` : '';
+  return `<div class="cita-prop" style="display:block"><a href="${esc(m.url)}" target="_blank" rel="noopener" style="font-weight:600;color:#3b5b8c" onclick="event.stopPropagation()">🎙 Minuta de Notion</a> <span class="pill" style="font-size:.68rem;background:${st[2]};color:${st[1]}">${st[0]}</span>${dur ? ` <span class="muted" style="font-size:.72rem">· ${dur} min grabados</span>` : ''}${res}${trx}</div>`;
 }
 
 /* ---------- aviso «🎙 ¿Grabar con Notion?» a la hora de cada videollamada ----------
    de 5 min antes a 20 min después del inicio; una vez por reunión. Para citas/videollamadas del portal y eventos de tu
    Google Calendar con Meet. «Entrar y grabar» abre el Meet y la página de esa reunión en la app de Notion. */
+/* ---------- grabación desde el portal: pestaña (Meet) + micrófono → mp3/m4a → puente → AI Meeting Notes ----------
+   El usuario NO entra a Notion: consiente, graba, detiene; el puente sube el archivo (File Upload API),
+   crea la nota (POST /blocks/meeting_notes, language es) y el portal consulta hasta notes_ready
+   para mostrar resumen y transcripción. La grabación vive en variables de esta página: no cerrarla. */
+let notionRec = { st: 'idle' }, notionRecSid = '', notionRecMr = null, notionRecStream = null, notionRecCtx = null, notionRecChunks = [], notionRecTimer = null, notionRecPollT = null, notionRecEnc = null;
+function notionFindSub(sid){
+  try{ for (const t of (store.d.tasks || [])){ const s = (t.subtasks || []).find(z => z.id === sid); if (s) return { t, s }; } }catch(_){}
+  return null;
+}
+function notionRecElapsed(){
+  const ms = Date.now() - (notionRec.startedAt || Date.now());
+  const mm = String(Math.floor(ms / 60000)).padStart(2, '0'), ss = String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+  return mm + ':' + ss;
+}
+function notionRecConsent(el){
+  const w = el && el.closest ? el.closest('.notion-rec') : null;
+  const b = w && w.querySelector('.notion-rec-start');
+  if (b) b.disabled = !el.checked;
+}
+function notionRecHtml(s){
+  if (window.CLIENT_ONLY || !s || !s.id) return '';
+  const m = s.notionMinuta || {};
+  const mine = notionRecSid === s.id && ['recording', 'stopping', 'uploading', 'processing'].indexOf(notionRec.st) >= 0;
+  const procesando = ['transcription_in_progress', 'summary_in_progress', 'transcription_not_started', 'transcription_paused'].indexOf(m.status) >= 0;
+  if (procesando && notionRecSid !== s.id && !notionRecPollT) setTimeout(() => notionRecPoll(s.id), 0);
+  const head = `<label style="display:block;margin-top:8px">🎙 Grabar reunión desde el portal</label>`;
+  if (mine && (notionRec.st === 'recording' || notionRec.st === 'stopping'))
+    return `<div class="notion-rec">${head}<div class="hint">🔴 Grabando… <span class="notion-rec-time">${notionRecElapsed()}</span> · audio de la pestaña (Meet) + tu micrófono. No cierres esta pestaña.</div><button type="button" class="btn sm" onclick="notionRecStop()">⏹ Detener y enviar a Notion</button></div>`;
+  if (mine)
+    return `<div class="notion-rec">${head}<div class="hint">⏳ ${esc(notionRec.prog || 'Procesando…')}</div></div>`;
+  if (procesando)
+    return `<div class="notion-rec">${head}<div class="hint">⏳ Minuta en proceso en Notion (${esc((NOTION_MIN_ST[m.status] || [])[0] || m.status)}) — se ligará sola al terminar. No necesitas abrir Notion.</div></div>`;
+  const errTxt = notionRecSid === s.id && notionRec.st === 'error'
+    ? `<div class="hint" style="color:#a3341f">⚠ ${esc(notionRec.err || 'Algo salió mal.')}</div>${notionRecEnc ? `<button type="button" class="btn sm ghost" onclick="notionRecRetry()">↻ Reintentar envío</button> ` : ''}` : '';
+  return `<div class="notion-rec">${head}
+    <label style="display:flex;gap:6px;align-items:flex-start;font-size:.76rem;color:#3d4a43;margin:4px 0 6px"><input type="checkbox" class="notion-rec-consent" onchange="notionRecConsent(this)"><span>Los participantes fueron avisados y están de acuerdo con grabar/transcribir esta reunión.</span></label>
+    ${errTxt}<button type="button" class="btn sm notion-rec-start" onclick="notionRecStart('${s.id}')" disabled>🎙 Grabar reunión (audio)</button>
+    ${notionPass() ? '<div class="hint" style="margin-top:6px">Graba el audio de la pestaña del Meet + tu micrófono. Al compartir la pestaña marca «Compartir audio». No necesitas abrir Notion.</div>' : '<div class="hint" style="margin-top:6px">Activa el puente de Notion entrando con tu usuario y código del portal.</div>'}
+  </div>`;
+}
+async function notionRecStart(sid){
+  if (notionRec.st === 'recording') return;
+  if (!notionPass()){ alert('Falta activar el puente de Notion en este navegador: sal y vuelve a entrar al portal con tu usuario y código.'); return; }
+  let disp = null, mic = null;
+  try { disp = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); }
+  catch(e){ alert('Para grabar la llamada, comparte la pestaña del Meet y marca «Compartir audio». Sin eso no puedo grabar a los demás participantes.'); return; }
+  const tabAudio = (disp.getAudioTracks && disp.getAudioTracks()[0]) || null;
+  if (!tabAudio){ disp.getTracks().forEach(t => { try { t.stop(); } catch(_){} }); alert('La pantalla compartida no trajo audio. Vuelve a intentarlo y marca «Compartir audio» al compartir la pestaña del Meet.'); return; }
+  try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch(e){ mic = null; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  const dest = ctx.createMediaStreamDestination();
+  ctx.createMediaStreamSource(new MediaStream([tabAudio])).connect(dest);
+  if (mic && mic.getAudioTracks().length) ctx.createMediaStreamSource(mic).connect(dest);
+  const mime = ['audio/mp4', 'audio/aac', 'audio/mpeg', 'audio/webm;codecs=opus', 'audio/webm'].find(mt => window.MediaRecorder && MediaRecorder.isTypeSupported(mt)) || '';
+  const mr = new MediaRecorder(dest.stream, mime ? { mimeType: mime } : undefined);
+  notionRecChunks = [];
+  mr.ondataavailable = e => { if (e.data && e.data.size) notionRecChunks.push(e.data); };
+  mr.start(1000);
+  notionRecSid = sid;
+  notionRec = { st: 'recording', sid, startedAt: Date.now(), fresh: true, consentAt: new Date().toISOString(), prog: '' };
+  notionRecEnc = null;
+  notionRecMr = mr;
+  notionRecStream = new MediaStream([...disp.getTracks(), ...(mic ? mic.getTracks() : [])]);
+  notionRecCtx = ctx;
+  const xf = notionFindSub(sid);
+  if (xf){ try { store.updateSubtask(xf.t.id, sid, { notionRecConsent: { by: notionWho(), at: notionRec.consentAt } }); } catch(_){} }
+  renderKeepScroll();
+  clearInterval(notionRecTimer);
+  notionRecTimer = setInterval(() => { document.querySelectorAll('.notion-rec-time').forEach(el => { el.textContent = notionRecElapsed(); }); }, 500);
+}
+async function notionRecStop(){
+  if (notionRec.st !== 'recording' || !notionRecMr) return;
+  const sid = notionRecSid;
+  notionRec.st = 'stopping';
+  clearInterval(notionRecTimer);
+  const mr = notionRecMr;
+  try { mr.stop(); } catch(_){}
+  await new Promise(res => { if (mr.state === 'inactive') res(); else { mr.onstop = res; setTimeout(res, 4000); } });
+  notionRecMr = null;
+  if (notionRecStream) notionRecStream.getTracks().forEach(t => { try { t.stop(); } catch(_){} });
+  notionRecStream = null;
+  if (notionRecCtx){ try { notionRecCtx.close(); } catch(_){} notionRecCtx = null; }
+  const raw = new Blob(notionRecChunks, { type: mr.mimeType || 'audio/webm' });
+  notionRecChunks = [];
+  notionRec.st = 'uploading'; notionRec.prog = 'Convirtiendo el audio…'; renderKeepScroll();
+  try {
+    const enc = await notionRecEncode(raw);
+    notionRecEnc = enc;
+    const x = notionFindSub(sid);
+    await notionRecUpload(sid, enc, x);
+    notionRec.st = 'processing'; notionRec.prog = 'Procesando la minuta en Notion…';
+    renderKeepScroll();
+    notionRecPoll(sid);
+  } catch(e){
+    notionRec.st = 'error'; notionRec.err = e.message || String(e);
+    renderKeepScroll();
+  }
+}
+async function notionRecRetry(){
+  if (!notionRecSid || !notionRecEnc) return;
+  notionRec.st = 'uploading'; notionRec.prog = 'Reintentando el envío…'; renderKeepScroll();
+  try {
+    const x = notionFindSub(notionRecSid);
+    await notionRecUpload(notionRecSid, notionRecEnc, x);
+    notionRec.st = 'processing'; notionRec.prog = 'Procesando la minuta en Notion…';
+    renderKeepScroll();
+    notionRecPoll(notionRecSid);
+  } catch(e){
+    notionRec.st = 'error'; notionRec.err = e.message || String(e);
+    renderKeepScroll();
+  }
+}
+function notionLoadLame(){
+  return new Promise(res => {
+    if (window.lamejs) return res(true);
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js';
+    sc.onload = () => res(true); sc.onerror = () => res(false);
+    document.head.appendChild(sc);
+  });
+}
+/* mp4 nativo se usa tal cual; webm/ogg se decodifica y se convierte a mp3 (lamejs) o wav */
+async function notionRecEncode(blob){
+  const t = (blob.type || '').toLowerCase();
+  if (t.indexOf('mp4') >= 0) return { blob, name: 'reunion.m4a', ct: 'audio/mp4' };
+  if (t.indexOf('mpeg') >= 0) return { blob, name: 'reunion.mp3', ct: 'audio/mpeg' };
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  let audio;
+  try { audio = await ctx.decodeAudioData(await blob.arrayBuffer()); }
+  catch(e){ try { ctx.close(); } catch(_){} throw new Error('Tu navegador grabó en un formato que Notion no acepta y no se pudo convertir (' + (blob.type || 'sin formato') + ').'); }
+  try { ctx.close(); } catch(_){}
+  try {
+    if (await notionLoadLame()){
+      const mp3 = notionToMp3(audio);
+      if (mp3) return { blob: mp3, name: 'reunion.mp3', ct: 'audio/mpeg' };
+    }
+  } catch(_){}
+  return { blob: notionToWav(audio), name: 'reunion.wav', ct: 'audio/wav' };
+}
+function notionToMp3(audio){
+  try {
+    const L = window.lamejs; if (!L || !L.Mp3Encoder) return null;
+    const enc = new L.Mp3Encoder(1, audio.sampleRate, 128);
+    const ch = audio.getChannelData(0), out = [], BS = 1152;
+    for (let i = 0; i < ch.length; i += BS){
+      const seg = new Int16Array(Math.min(BS, ch.length - i));
+      for (let j = 0; j < seg.length; j++){ const s = Math.max(-1, Math.min(1, ch[i + j])); seg[j] = s < 0 ? s * 32768 : s * 32767; }
+      const mp = enc.encodeBuffer(seg);
+      if (mp.length) out.push(new Blob([mp], { type: 'audio/mpeg' }));
+    }
+    const end = enc.flush();
+    if (end.length) out.push(new Blob([end], { type: 'audio/mpeg' }));
+    return out.length ? new Blob(out, { type: 'audio/mpeg' }) : null;
+  } catch(_){ return null; }
+}
+function notionToWav(audio){
+  const sr = audio.sampleRate, ch = audio.getChannelData(0), n = ch.length;
+  const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const wstr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  wstr(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); wstr(8, 'WAVE'); wstr(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  wstr(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++){ const s = Math.max(-1, Math.min(1, ch[i])); v.setInt16(44 + i * 2, s < 0 ? s * 32768 : s * 32767, true); }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+function notionBlobB64(blob){
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result || '').split(',')[1] || '');
+    r.onerror = rej;
+    r.readAsDataURL(blob);
+  });
+}
+async function notionRecUpload(sid, enc, x){
+  const CH = 5 * 1024 * 1024;
+  const parts = Math.max(1, Math.ceil(enc.blob.size / CH));
+  const init = await notionCall({ action: 'recInit', sid, name: enc.name, contentType: enc.ct, size: enc.blob.size, parts, fresh: !!notionRec.fresh });
+  const fu = init && init.fu;
+  if (!fu) throw new Error('El puente no inició la subida a Notion.');
+  notionRec.fresh = false;
+  for (let i = 0; i < parts; i++){
+    notionRec.prog = 'Subiendo el audio a Notion… ' + Math.round(i / parts * 100) + '%';
+    if (typeof renderKeepScroll === 'function') renderKeepScroll();
+    const b64 = await notionBlobB64(enc.blob.slice(i * CH, (i + 1) * CH));
+    await notionCall({ action: 'recPart', sid, partNumber: i + 1, dataB64: b64 });
+  }
+  notionRec.prog = 'Terminando la subida…';
+  if (typeof renderKeepScroll === 'function') renderKeepScroll();
+  const comp = await notionCall({ action: 'recComplete', sid });
+  if (comp.status && comp.status !== 'uploaded') throw new Error('Notion no terminó de recibir el audio (' + comp.status + ').');
+  const pageId = notionLocal('page:' + sid) || '';
+  const cre = await notionCall({ action: 'recCreate', sid, title: x ? (x.s.name || 'Reunión') : 'Reunión', pageId });
+  return { block: cre && cre.block };
+}
+function notionRecPoll(sid){
+  clearTimeout(notionRecPollT);
+  const t0 = Date.now();
+  const tick = async () => {
+    try {
+      const r = await notionCall({ action: 'recStatus', sid });
+      const x = notionFindSub(sid);
+      if (x && r && r.status){
+        const prev = x.s.notionMinuta || {};
+        const upd = { url: r.url || prev.url || '', status: r.status, titulo: prev.titulo || '', resumen: r.resumen || prev.resumen || '', transcripcion: r.transcripcion || prev.transcripcion || '', grabacion: prev.grabacion || null, at: new Date().toISOString() };
+        if (JSON.stringify(upd) !== JSON.stringify(prev)) store.updateSubtask(x.t.id, sid, { notionMinuta: upd });
+      }
+      if (r && r.status === 'notes_ready'){
+        notionRec.st = 'ready'; notionRec.prog = ''; notionRecEnc = null;
+        if (typeof shareToast === 'function') shareToast('🎙 Minuta de Notion lista en la cita.');
+        renderKeepScroll();
+        return;
+      }
+      if (r && r.status === 'transcription_failed'){
+        notionRec.st = 'error'; notionRec.err = 'La transcripción falló en Notion. Puedes grabar de nuevo.';
+        renderKeepScroll();
+        return;
+      }
+      if (Date.now() - t0 > 60 * 60000){
+        notionRec.st = 'error'; notionRec.err = 'Notion tardó más de 60 min en procesar. Si la nota aparece en Notion, el puente la ligará sola en la próxima revisión.';
+        renderKeepScroll();
+        return;
+      }
+      notionRecPollT = setTimeout(tick, 20000);
+    } catch(e){
+      if (Date.now() - t0 > 60 * 60000){
+        notionRec.st = 'error'; notionRec.err = 'No se pudo consultar el estado en Notion: ' + (e.message || e);
+        renderKeepScroll();
+        return;
+      }
+      notionRecPollT = setTimeout(tick, 30000);
+    }
+  };
+  notionRecPollT = setTimeout(tick, 5000);
+}
+
 const notionAvisoVisto = new Set(); let notionAvisoCur = null;
 function notionAvisoCands(){
   const now = Date.now(), out = [];

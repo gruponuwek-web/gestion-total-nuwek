@@ -16,7 +16,12 @@ function dbToAppPago(row){
     factura: (row.detalle && row.detalle.factura) || null,
     cobro: (row.detalle && row.detalle.cobro) || null,
     conciliadoFecha: (row.detalle && row.detalle.conciliadoFecha) || null,
-    nota: (row.detalle && row.detalle.nota) || ''
+    nota: (row.detalle && row.detalle.nota) || '',
+    // --- cobranza CFDI 4.0 (todo vive dentro del jsonb "detalle", sin columnas nuevas) ---
+    abonos: (row.detalle && Array.isArray(row.detalle.abonos)) ? row.detalle.abonos : [],
+    cancelacion: (row.detalle && row.detalle.cancelacion) || null,
+    arrastre: (row.detalle && (+row.detalle.arrastre || 0)) || 0,
+    rep: (row.detalle && Array.isArray(row.detalle.rep)) ? row.detalle.rep : []
   };
 }
 function appToDbPago(x){
@@ -29,7 +34,14 @@ function appToDbPago(x){
     amount: +x.amount || 0,
     paid: pagado,
     paid_date: pagado ? ((x.cobro && x.cobro.fecha) || x.paidDate || null) : null,
-    detalle: { estado: est, factura: x.factura || null, cobro: x.cobro || null, conciliadoFecha: x.conciliadoFecha || null, nota: x.nota || '' }
+    detalle: {
+      estado: est, factura: x.factura || null, cobro: x.cobro || null,
+      conciliadoFecha: x.conciliadoFecha || null, nota: x.nota || '',
+      abonos: Array.isArray(x.abonos) ? x.abonos : [],
+      cancelacion: x.cancelacion || null,
+      arrastre: +x.arrastre || 0,
+      rep: Array.isArray(x.rep) ? x.rep : []
+    }
   };
 }
 

@@ -1,0 +1,682 @@
+/* ============================================================
+   Liquid Glass Pro · capa visual opcional del portal Nuwek
+   Solo aplica con <html data-ui-theme="liquid-glass">.
+   Sin ese atributo, este archivo no cambia ni un píxel del portal.
+   ============================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=Sora:wght@500;600;700;800&display=swap');
+
+@property --ang{ syntax:'<angle>'; initial-value:0deg; inherits:false }
+@keyframes lgAngSpin{ to{ --ang:360deg } }
+@keyframes lgDrift{ 0%{transform:translate(0,0) scale(1)} 50%{transform:translate(-60px,40px) scale(1.15)} 100%{transform:translate(40px,-30px) scale(.95)} }
+@keyframes lgSheen{ 0%,55%{transform:translateX(-130%)} 100%{transform:translateX(130%)} }
+@keyframes lgPinIn{ from{opacity:0;transform:translateY(26px) scale(.88)} to{opacity:1;transform:none} }
+@keyframes lgDotPing{ to{transform:scale(2.6);opacity:0} }
+@keyframes lgRipple{ to{transform:scale(1);opacity:0} }
+@keyframes lgPop{ from{opacity:0;transform:translateY(14px) scale(.96)} to{opacity:1;transform:none} }
+@keyframes lgFade{ from{opacity:0} to{opacity:1} }
+@keyframes lgToastIn{ from{opacity:0;transform:translateY(16px) scale(.96)} to{opacity:1;transform:none} }
+@keyframes lgShine{ 0%{background-position:120% 0} 100%{background-position:-60% 0} }
+@keyframes lgPulse{ to{box-shadow:0 0 0 36px rgba(247,220,141,0)} }
+@keyframes lgTick{ from{transform:scaleX(0)} to{transform:scaleX(1)} }
+@keyframes lgViewIn{ from{opacity:0;filter:blur(6px)} to{opacity:1;filter:blur(0)} }
+@keyframes lgSectionIn{ from{opacity:0;transform:translateY(18px) scale(.995)} to{opacity:1;transform:none} }
+@keyframes lgAvatarIn{ from{opacity:0;transform:translateY(34px) scale(.6);filter:blur(8px)} to{opacity:1;transform:none;filter:blur(0)} }
+@keyframes lgHeadIn{ from{opacity:0;transform:translateY(-16px)} to{opacity:1;transform:none} }
+@keyframes lgSplashLogo{ 0%{opacity:0;transform:scale(.35) rotate(-14deg)} 70%{opacity:1;transform:scale(1.08) rotate(3deg)} 100%{opacity:1;transform:none} }
+@keyframes lgSplashTitle{ from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:none} }
+@keyframes lgSplashBar{ from{transform:scaleX(0)} to{transform:scaleX(1)} }
+
+html[data-ui-theme="liquid-glass"]{
+  --emerald-950:#0f1d17;
+  --emerald-900:#172b22;
+  --emerald-800:#1f3a2e;
+  --emerald-glass:rgba(20,38,30,.84);
+  --gold-grad:linear-gradient(135deg,#f7dc8d 0%,#d4a63a 100%);
+  --gold-solid:#e4bc58;
+  --gold-ink:#1e1706;
+  --glass-surface:rgba(255,255,255,.56);
+  --glass-elevated:rgba(255,255,255,.82);
+  --glass-border-top:rgba(255,255,255,.92);
+  --glass-border-side:rgba(255,255,255,.55);
+  --ink-primary:#14201b;
+  --ink-secondary:#52615a;
+  --ink-muted:#7c8a83;
+  --radius-xl:26px;
+  --radius-lg:18px;
+  --radius-md:13px;
+  --ang:0deg;
+  color-scheme:light;
+}
+
+html[data-ui-theme="liquid-glass"] body{
+  background:#f2efe7;
+  color:var(--ink-primary);
+  font-family:'Inter',system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+html[data-ui-theme="liquid-glass"] ::selection{ background:#e4bc58;color:#1e1706 }
+html[data-ui-theme="liquid-glass"] #app,
+html[data-ui-theme="liquid-glass"] #modal-root{ position:relative;z-index:2 }
+html[data-ui-theme="liquid-glass"] :focus-visible{ outline:2px solid var(--gold-solid);outline-offset:2px }
+
+/* ---------- fondo vivo ---------- */
+html[data-ui-theme="liquid-glass"] .lg-bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+html[data-ui-theme="liquid-glass"] .lg-bg::after{
+  content:"";position:absolute;inset:0;opacity:.028;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+html[data-ui-theme="liquid-glass"] .lg-orb{position:absolute;border-radius:50%;filter:blur(70px);opacity:.34;animation:lgDrift 18s ease-in-out infinite}
+html[data-ui-theme="liquid-glass"] .lg-orb.a{width:520px;height:520px;left:-160px;top:-180px;background:#f7dc8d}
+html[data-ui-theme="liquid-glass"] .lg-orb.b{width:620px;height:620px;right:-220px;top:8%;background:#8fc4a8;animation-duration:23s}
+html[data-ui-theme="liquid-glass"] .lg-orb.c{width:460px;height:460px;left:28%;bottom:-260px;background:#d8e7b8;animation-duration:27s}
+html[data-ui-theme="liquid-glass"] .lg-particles{position:fixed;inset:0;z-index:1;pointer-events:none}
+html[data-ui-theme="liquid-glass"] .lg-cursor{
+  position:fixed;left:0;top:0;width:620px;height:620px;margin:-310px 0 0 -310px;border-radius:50%;
+  background:radial-gradient(circle,rgba(228,188,88,.28),transparent 65%);pointer-events:none;z-index:1;will-change:transform;
+}
+
+/* ---------- superficie especular ---------- */
+html[data-ui-theme="liquid-glass"] .card,
+html[data-ui-theme="liquid-glass"] .cob-panel,
+html[data-ui-theme="liquid-glass"] .cob-inv,
+html[data-ui-theme="liquid-glass"] .kpi,
+html[data-ui-theme="liquid-glass"] .cob-kpi,
+html[data-ui-theme="liquid-glass"] .liquid-glass,
+html[data-ui-theme="liquid-glass"] .lg-cat-card,
+html[data-ui-theme="liquid-glass"] .lg-confirm-card,
+html[data-ui-theme="liquid-glass"] .lg-preview-modal .lg-modal-card{
+  position:relative;
+  background:linear-gradient(150deg,var(--glass-elevated),var(--glass-surface));
+  border:1px solid var(--glass-border-top);
+  border-top-color:var(--glass-border-top);
+  border-left-color:var(--glass-border-side);
+  border-radius:var(--radius-lg);
+  box-shadow:0 1px 1px rgba(255,255,255,.9) inset,0 18px 44px -30px rgba(18,33,26,.5);
+  -webkit-backdrop-filter:blur(20px) saturate(150%);
+  backdrop-filter:blur(20px) saturate(150%);
+  overflow:hidden;
+}
+html[data-ui-theme="liquid-glass"] .card::before,
+html[data-ui-theme="liquid-glass"] .cob-panel::before,
+html[data-ui-theme="liquid-glass"] .cob-inv::before,
+html[data-ui-theme="liquid-glass"] .liquid-glass::before,
+html[data-ui-theme="liquid-glass"] .lg-cat-card::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;z-index:2;pointer-events:none;opacity:0;transition:opacity .3s;
+  background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),rgba(212,166,58,.85),transparent 70%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+html[data-ui-theme="liquid-glass"] .card:hover::before,
+html[data-ui-theme="liquid-glass"] .cob-inv:hover::before,
+html[data-ui-theme="liquid-glass"] .liquid-glass:hover::before,
+html[data-ui-theme="liquid-glass"] .lg-cat-card:hover::before{ opacity:1 }
+
+/* ---------- tipografía y encabezados ---------- */
+html[data-ui-theme="liquid-glass"] .page-title,
+html[data-ui-theme="liquid-glass"] .lg-login-title{
+  font-family:'Instrument Serif',Georgia,serif;font-weight:400;letter-spacing:-.025em;line-height:1.05;
+}
+html[data-ui-theme="liquid-glass"] .page-title{font-size:2.4rem}
+html[data-ui-theme="liquid-glass"] .sec-title h2,
+html[data-ui-theme="liquid-glass"] h2,
+html[data-ui-theme="liquid-glass"] h3,
+html[data-ui-theme="liquid-glass"] h4,
+html[data-ui-theme="liquid-glass"] .kpi .big,
+html[data-ui-theme="liquid-glass"] .cob-kpi .big{ font-family:'Sora','Inter',sans-serif }
+html[data-ui-theme="liquid-glass"] .eyebrow{
+  font-family:'Space Grotesk','Inter',sans-serif;text-transform:uppercase;letter-spacing:.16em;
+  font-size:.66rem;font-weight:700;color:var(--ink-muted)
+}
+
+/* ---------- login editorial ---------- */
+html[data-ui-theme="liquid-glass"] .login-wrap{ z-index:5;overflow:hidden }
+html[data-ui-theme="liquid-glass"] .lg-login-overlay{
+  position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:linear-gradient(150deg,rgba(15,29,23,.82),rgba(15,29,23,.92));
+}
+html[data-ui-theme="liquid-glass"] .lg-login-rings{position:absolute;inset:0;z-index:0;display:grid;place-items:center;overflow:hidden;pointer-events:none}
+html[data-ui-theme="liquid-glass"] .lg-login-rings svg{width:min(980px,110vw);opacity:.9}
+html[data-ui-theme="liquid-glass"] .lg-login-rings circle{fill:none;stroke:rgba(247,220,141,.2);stroke-width:1}
+html[data-ui-theme="liquid-glass"] .lg-login-rings .r1{stroke-dasharray:2 10;transform-origin:400px 400px;animation:lgAngSpin 80s linear infinite}
+html[data-ui-theme="liquid-glass"] .lg-login-rings .r2{stroke-dasharray:60 14;stroke:rgba(255,255,255,.1);transform-origin:400px 400px;animation:lgAngSpin 55s linear infinite reverse}
+html[data-ui-theme="liquid-glass"] .lg-login-rings .r3{stroke:rgba(247,220,141,.12)}
+html[data-ui-theme="liquid-glass"] .lg-login-rings .sat{transform-origin:400px 400px;animation:lgAngSpin 24s linear infinite}
+html[data-ui-theme="liquid-glass"] .lg-login-rings .sat circle{fill:#f7dc8d;stroke:none;filter:drop-shadow(0 0 8px #f7dc8d)}
+/* el login sigue la maqueta: marca, título, avatares y acceso de clientes en columna */
+html[data-ui-theme="liquid-glass"] .login-wrap{
+  flex-direction:column;gap:0;align-items:center;justify-content:center;justify-content:safe center;
+  padding:40px 20px;overflow-y:auto;
+}
+html[data-ui-theme="liquid-glass"] .lg-login-head{
+  position:static;margin:0 0 30px;padding:0 18px;text-align:center;color:#fff;pointer-events:none;
+  animation:lgHeadIn .8s cubic-bezier(.22,1,.36,1) both;
+}
+html[data-ui-theme="liquid-glass"] .lg-login-brand{
+  display:inline-flex;align-items:center;gap:10px;margin-bottom:18px;
+  padding:8px 18px;border-radius:999px;background:rgba(255,255,255,.1);
+  border:1px solid rgba(255,255,255,.24);color:#fff;
+  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  box-shadow:0 10px 25px rgba(0,0,0,.2);
+  font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:600;letter-spacing:.3em;
+}
+html[data-ui-theme="liquid-glass"] .lg-logo{
+  width:30px;height:30px;border-radius:9px;display:inline-grid;place-items:center;
+  background:var(--gold-grad);color:var(--gold-ink);font-family:'Sora',sans-serif;font-weight:800;font-size:15px;
+  box-shadow:0 6px 18px -6px rgba(247,220,141,.65);position:relative;overflow:hidden;flex:none;
+}
+html[data-ui-theme="liquid-glass"] .lg-logo::after{
+  content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.65) 50%,transparent 65%);
+  transform:translateX(-130%);animation:lgSheen 4.5s ease-in-out infinite;
+}
+html[data-ui-theme="liquid-glass"] .lg-login-title{
+  font-size:clamp(2.4rem,7vw,3.75rem);color:#fff;margin:0;
+  background:linear-gradient(100deg,#fff 20%,#f7dc8d 45%,#fff 70%);background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:lgShine 6s ease-in-out infinite;
+}
+html[data-ui-theme="liquid-glass"] .lg-login-sub{font-size:.9rem;color:rgba(255,255,255,.72);margin-top:8px}
+html[data-ui-theme="liquid-glass"] .login-grid{
+  position:relative;z-index:2;grid-template-columns:repeat(4,124px);justify-content:center;
+  gap:22px;max-width:none;max-height:none;overflow:visible;padding:0;margin:0 0 30px;perspective:none;
+}
+/* rejilla tenue de fondo, como el tablero de la referencia */
+html[data-ui-theme="liquid-glass"] .login-wrap::after{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);
+  background-size:56px 56px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 10%,transparent 72%);
+  mask-image:radial-gradient(ellipse at 50% 40%,#000 10%,transparent 72%);
+}
+/* nodo de avatar: círculo de cristal con la profundidad de la maqueta */
+html[data-ui-theme="liquid-glass"] .login-pill{
+  position:relative;width:124px;height:124px;display:grid;place-items:center;border-radius:50%;
+  background:linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,.06));
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  border-top:2px solid rgba(255,255,255,.85);border-left:2px solid rgba(255,255,255,.75);
+  border-right:1px solid rgba(255,255,255,.25);border-bottom:1px solid rgba(255,255,255,.2);
+  box-shadow:0 18px 36px rgba(0,0,0,.3),inset 0 2px 8px rgba(255,255,255,.45);
+  color:#fff;cursor:pointer;will-change:transform;padding:0;
+  transition:transform .32s cubic-bezier(.22,1,.36,1),opacity .3s,filter .3s,box-shadow .3s,border-color .3s;
+  animation:lgAvatarIn .75s cubic-bezier(.34,1.4,.64,1) backwards;
+  animation-delay:calc(120ms + var(--lg-i,0)*55ms);
+}
+html[data-ui-theme="liquid-glass"] .login-pill:nth-child(odd),
+html[data-ui-theme="liquid-glass"] .login-pill:nth-child(3n){transform:none}
+/* al pasar el mouse, los demás se atenúan como en la maqueta */
+html[data-ui-theme="liquid-glass"] .login-grid:hover .login-pill:not(:hover):not(:focus-visible){
+  opacity:.58;filter:blur(1px);transform:scale(.95);
+}
+html[data-ui-theme="liquid-glass"] .login-pill:hover,
+html[data-ui-theme="liquid-glass"] .login-pill:focus-visible{
+  transform:scale(1.1) translateY(-5px);border-color:#f7dc8d;z-index:3;
+  box-shadow:0 24px 48px rgba(0,0,0,.45),0 0 28px rgba(247,220,141,.45);
+}
+/* anillo giratorio dorado + luz que sigue al cursor */
+html[data-ui-theme="liquid-glass"] .login-pill::before{
+  content:"";position:absolute;inset:-6px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .3s;
+  background:conic-gradient(from var(--ang),transparent 0 55%,#f7dc8d 80%,transparent);animation:lgAngSpin 3s linear infinite;
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+}
+html[data-ui-theme="liquid-glass"] .login-pill::after{
+  content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .25s;
+  background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.38),transparent 55%);
+}
+html[data-ui-theme="liquid-glass"] .login-pill:hover::before,
+html[data-ui-theme="liquid-glass"] .login-pill:hover::after,
+html[data-ui-theme="liquid-glass"] .login-pill:focus-visible::before{opacity:1}
+html[data-ui-theme="liquid-glass"] .login-av{
+  width:calc(100% - 14px);height:calc(100% - 14px);border-radius:50%;display:grid;place-items:center;overflow:hidden;
+  border:1px solid rgba(255,255,255,.5);color:#fff;
+  background:radial-gradient(circle at 35% 28%,hsla(var(--lg-hue,160),42%,62%,.9),hsla(var(--lg-hue,160),46%,26%,.92) 72%);
+  font-family:'Sora',sans-serif;font-weight:700;font-size:clamp(1.3rem,3.4vw,1.9rem);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.5),0 8px 20px -10px rgba(0,0,0,.6);
+  transition:transform .35s cubic-bezier(.34,1.56,.64,1);
+}
+html[data-ui-theme="liquid-glass"] .login-av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+html[data-ui-theme="liquid-glass"] .login-pill:hover .login-av,
+html[data-ui-theme="liquid-glass"] .login-pill:focus-visible .login-av{transform:scale(1.06)}
+/* nombre dentro del nodo, como la maqueta */
+html[data-ui-theme="liquid-glass"] .lg-av-name{
+  position:absolute;left:50%;bottom:9px;transform:translateX(-50%);
+  max-width:86%;padding:3px 11px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font:600 .72rem/1.2 'Inter',sans-serif;color:#fff;background:rgba(15,29,23,.72);
+  border:1px solid rgba(255,255,255,.14);
+  transition:background .25s,color .25s,border-color .25s;
+}
+html[data-ui-theme="liquid-glass"] .login-pill:hover .lg-av-name,
+html[data-ui-theme="liquid-glass"] .login-pill:focus-visible .lg-av-name{
+  background:#0f1d17;border-color:rgba(247,220,141,.55);
+}
+html[data-ui-theme="liquid-glass"] .login-client-link{
+  position:static;transform:none;z-index:2;margin-top:6px;color:#f7dc8d!important;font-weight:600;
+  animation:lgHeadIn .8s .25s cubic-bezier(.22,1,.36,1) backwards;
+}
+
+/* ---------- PIN ---------- */
+html[data-ui-theme="liquid-glass"] .modal.active{
+  background:rgba(15,29,23,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+}
+html[data-ui-theme="liquid-glass"] .modal-card.pin-card,
+html[data-ui-theme="liquid-glass"] .pin-modal{
+  max-width:380px;padding:30px 26px 26px;color:#fff;
+  background:var(--emerald-glass)!important;border:1px solid rgba(255,255,255,.55);
+  border-radius:var(--radius-xl);
+  box-shadow:0 40px 90px -28px rgba(0,0,0,.7),inset 0 1px 1px rgba(255,255,255,.28);
+  -webkit-backdrop-filter:blur(28px) saturate(150%);backdrop-filter:blur(28px) saturate(150%);
+  animation:lgPinIn .26s cubic-bezier(.34,1.4,.64,1) both;
+}
+html[data-ui-theme="liquid-glass"] .pin-modal::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;
+  background:conic-gradient(from var(--ang),transparent 0 62%,rgba(247,220,141,.95) 82%,transparent);
+  animation:lgAngSpin 6s linear infinite;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+}
+html[data-ui-theme="liquid-glass"] .lg-pin-brand{
+  position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:18px;
+  font-family:'Space Grotesk',sans-serif;font-size:.72rem;font-weight:700;letter-spacing:.32em;color:#f7dc8d;
+}
+html[data-ui-theme="liquid-glass"] .pin-head,
+html[data-ui-theme="liquid-glass"] .pin-dots,
+html[data-ui-theme="liquid-glass"] .pin-pad,
+html[data-ui-theme="liquid-glass"] .pin-cancel,
+html[data-ui-theme="liquid-glass"] .pin-err{ position:relative;z-index:1 }
+html[data-ui-theme="liquid-glass"] .pin-dot{width:13px;height:13px;border-color:rgba(255,255,255,.85)}
+html[data-ui-theme="liquid-glass"] .pin-dot.on{background:#f7dc8d;border-color:#f7dc8d;box-shadow:0 0 14px rgba(247,220,141,.85);transform:scale(1.15)}
+html[data-ui-theme="liquid-glass"] .pin-dot.on::after{
+  content:"";position:absolute;inset:-3px;border-radius:50%;border:1.5px solid #f7dc8d;animation:lgDotPing .6s ease-out forwards;
+}
+html[data-ui-theme="liquid-glass"] .pin-key{
+  position:relative;overflow:hidden;height:56px;border-radius:var(--radius-md);
+  border:1px solid rgba(255,255,255,.42);background:rgba(255,255,255,.1);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  font-family:'Sora',sans-serif;color:#fff;transition:transform .16s,background .2s,box-shadow .2s;
+}
+html[data-ui-theme="liquid-glass"] .pin-key:hover{background:rgba(247,220,141,.18);transform:translateY(-1px);box-shadow:0 8px 18px -10px rgba(247,220,141,.6)}
+html[data-ui-theme="liquid-glass"] .pin-key:active{transform:scale(.94);background:rgba(247,220,141,.28)}
+html[data-ui-theme="liquid-glass"] .lg-ripple{position:absolute;border-radius:50%;background:currentColor;opacity:.22;transform:scale(0);animation:lgRipple .65s ease-out forwards;pointer-events:none}
+html[data-ui-theme="liquid-glass"] .pin-cancel{border-color:rgba(255,255,255,.45);border-radius:999px;transition:background .2s,color .2s}
+html[data-ui-theme="liquid-glass"] .pin-cancel:hover{background:#f7dc8d;color:var(--gold-ink)}
+
+/* ---------- splash ---------- */
+html[data-ui-theme="liquid-glass"] .lg-splash{
+  position:fixed;inset:0;z-index:7000;display:grid;place-items:center;color:#fff;overflow:hidden;
+  background:radial-gradient(circle at 50% 45%,#34503f,#0f1d17 72%);
+  opacity:0;clip-path:circle(140% at 50% 50%);
+  transition:opacity .22s ease,clip-path .42s cubic-bezier(.7,0,.2,1);
+}
+html[data-ui-theme="liquid-glass"] .lg-splash.lg-splash-in{opacity:1}
+html[data-ui-theme="liquid-glass"] .lg-splash.lg-splash-out{clip-path:circle(0% at 50% 50%)}
+html[data-ui-theme="liquid-glass"] .lg-splash::before{
+  content:"";position:absolute;width:min(520px,80vw);aspect-ratio:1;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(247,220,141,.16),transparent 62%);transform:translateY(-40px);
+}
+html[data-ui-theme="liquid-glass"] .lg-splash-core{position:relative;text-align:center;padding:20px}
+html[data-ui-theme="liquid-glass"] .lg-splash-logo{
+  width:86px;height:86px;margin:0 auto 22px;border-radius:26px;display:grid;place-items:center;
+  font:800 40px 'Sora',sans-serif;background:var(--gold-grad);color:var(--gold-ink);
+  box-shadow:0 0 0 0 rgba(247,220,141,.6),0 22px 50px -20px rgba(247,220,141,.55);
+  animation:lgSplashLogo .62s cubic-bezier(.34,1.4,.64,1) both,lgPulse 1.3s ease-out infinite;
+}
+html[data-ui-theme="liquid-glass"] .lg-splash h2{
+  font:400 clamp(2.2rem,6vw,2.9rem)/1.1 'Instrument Serif',Georgia,serif;letter-spacing:-.02em;margin:0;
+  animation:lgSplashTitle .46s .09s cubic-bezier(.22,1,.36,1) both;
+}
+html[data-ui-theme="liquid-glass"] .lg-splash h2 span{color:#fff}
+html[data-ui-theme="liquid-glass"] .lg-splash h2 em{
+  color:#f7dc8d;font-style:italic;
+  background:linear-gradient(100deg,#f7dc8d 25%,#fff6d8 45%,#f7dc8d 65%);background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  animation:lgShine 4s ease-in-out infinite;
+}
+html[data-ui-theme="liquid-glass"] .lg-splash-bar{width:190px;height:3px;margin:26px auto 0;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+html[data-ui-theme="liquid-glass"] .lg-splash-bar i{display:block;height:100%;background:var(--gold-grad);transform-origin:left;animation:lgSplashBar .38s cubic-bezier(.6,0,.2,1) both}
+
+/* ---------- barra isla ---------- */
+html[data-ui-theme="liquid-glass"] .topbar{
+  top:10px;z-index:60;background:transparent;color:#fff;border:none;
+}
+html[data-ui-theme="liquid-glass"] .topbar-in{
+  max-width:1320px;margin:0 auto;padding:7px 12px;gap:12px;
+  background:var(--emerald-glass);border:1px solid rgba(255,255,255,.38);border-radius:999px;
+  -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);
+  box-shadow:0 18px 44px -24px rgba(15,29,23,.75),inset 0 1px 1px rgba(255,255,255,.26);
+}
+html[data-ui-theme="liquid-glass"] .topbar .brand{font-family:'Sora',sans-serif;letter-spacing:.01em}
+html[data-ui-theme="liquid-glass"] .topbar .mark{
+  background:var(--gold-grad);color:var(--gold-ink);border-radius:9px;
+  box-shadow:0 5px 16px -6px rgba(247,220,141,.7);
+  position:relative;overflow:hidden;
+}
+/* el mismo brillo que la N del login */
+html[data-ui-theme="liquid-glass"] .topbar .mark::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.65) 50%,transparent 65%);
+  transform:translateX(-130%);animation:lgSheen 4.5s ease-in-out infinite;
+}
+html[data-ui-theme="liquid-glass"] .topbar .nav,
+html[data-ui-theme="liquid-glass"] .cp-nav2{position:relative;display:flex;gap:3px;margin-left:6px}
+html[data-ui-theme="liquid-glass"] .lg-glider{
+  position:absolute;top:2px;left:0;bottom:2px;height:auto;border-radius:999px;background:var(--gold-grad);
+  box-shadow:0 4px 20px rgba(235,198,108,.5),inset 0 1px 1px rgba(255,255,255,.85);
+  transition:transform .34s cubic-bezier(.22,1,.36,1),width .34s cubic-bezier(.22,1,.36,1);
+  pointer-events:none;z-index:0;
+}
+html[data-ui-theme="liquid-glass"] .topbar .nav button,
+html[data-ui-theme="liquid-glass"] .cp-nav2 button{
+  position:relative;z-index:1;color:rgba(255,255,255,.82);font-family:'Inter',sans-serif;font-weight:600;
+  border-radius:999px;padding:8px 14px;transition:color .2s,transform .2s;
+}
+html[data-ui-theme="liquid-glass"] .topbar .nav button:hover,
+html[data-ui-theme="liquid-glass"] .cp-nav2 button:hover{color:#fff;transform:translateY(-1px)}
+html[data-ui-theme="liquid-glass"] .topbar .nav button.active,
+html[data-ui-theme="liquid-glass"] .cp-nav2 button.active{color:var(--gold-ink);background:transparent!important;box-shadow:none!important}
+html[data-ui-theme="liquid-glass"] .sessbar .sess-nm{font-family:'Sora',sans-serif}
+
+/* ---------- tarjetas, tablas, formularios, botones ---------- */
+html[data-ui-theme="liquid-glass"] .kpi .big,
+html[data-ui-theme="liquid-glass"] .cob-kpi .big{ letter-spacing:-.02em;color:var(--emerald-800) }
+html[data-ui-theme="liquid-glass"] table,
+html[data-ui-theme="liquid-glass"] .cob-tbl{
+  background:rgba(255,255,255,.72);border-radius:var(--radius-md);overflow:hidden;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+}
+html[data-ui-theme="liquid-glass"] th{background:rgba(20,38,30,.06);font-family:'Space Grotesk',sans-serif;text-transform:uppercase;letter-spacing:.06em;font-size:.68rem}
+html[data-ui-theme="liquid-glass"] input,
+html[data-ui-theme="liquid-glass"] textarea,
+html[data-ui-theme="liquid-glass"] select{
+  background:rgba(255,255,255,.82);border:1px solid rgba(255,255,255,.92);border-radius:12px;color:var(--ink-primary);
+  box-shadow:inset 0 1px 2px rgba(18,33,26,.05);transition:border-color .2s,box-shadow .2s;
+}
+html[data-ui-theme="liquid-glass"] input:focus,
+html[data-ui-theme="liquid-glass"] textarea:focus,
+html[data-ui-theme="liquid-glass"] select:focus{border-color:var(--gold-solid);box-shadow:0 0 0 3px rgba(228,188,88,.2)}
+html[data-ui-theme="liquid-glass"] .btn,
+html[data-ui-theme="liquid-glass"] .cob-btn,
+html[data-ui-theme="liquid-glass"] .glass-btn{
+  position:relative;overflow:hidden;border-radius:12px;font-family:'Inter',sans-serif;font-weight:700;
+  background:var(--emerald-800);border:1px solid rgba(255,255,255,.28);color:#fff;
+  box-shadow:0 10px 22px -14px rgba(20,38,30,.7),inset 0 1px 1px rgba(255,255,255,.18);
+  transition:transform .22s cubic-bezier(.22,1,.36,1),box-shadow .22s,background .2s;
+}
+html[data-ui-theme="liquid-glass"] .btn:hover,
+html[data-ui-theme="liquid-glass"] .cob-btn:hover,
+html[data-ui-theme="liquid-glass"] .glass-btn:hover{transform:translateY(-1px);box-shadow:0 16px 28px -14px rgba(20,38,30,.65)}
+html[data-ui-theme="liquid-glass"] .btn.ghost,
+html[data-ui-theme="liquid-glass"] .cob-btn.ghost{
+  background:var(--glass-surface);color:var(--ink-primary);border-color:rgba(255,255,255,.9);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+}
+html[data-ui-theme="liquid-glass"] .btn.yellow,
+html[data-ui-theme="liquid-glass"] .primary-emerald-btn,
+html[data-ui-theme="liquid-glass"] .lg-apply-btn{
+  background:var(--gold-grad);color:var(--gold-ink);border:1px solid rgba(255,255,255,.8);
+  box-shadow:0 12px 26px -12px rgba(212,166,58,.75),inset 0 1px 1px rgba(255,255,255,.85);
+}
+html[data-ui-theme="liquid-glass"] .primary-emerald-btn::after,
+html[data-ui-theme="liquid-glass"] .lg-apply-btn::after{
+  content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.6) 50%,transparent 65%);
+  transform:translateX(-130%);transition:transform .7s;pointer-events:none;
+}
+html[data-ui-theme="liquid-glass"] .primary-emerald-btn:hover::after,
+html[data-ui-theme="liquid-glass"] .lg-apply-btn:hover::after{transform:translateX(130%)}
+html[data-ui-theme="liquid-glass"] .pill-group{
+  display:inline-flex;gap:3px;padding:3px;border-radius:12px;background:var(--glass-surface);
+  border:1px solid rgba(255,255,255,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+}
+html[data-ui-theme="liquid-glass"] .pill-opt{border-radius:9px;padding:7px 12px;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
+html[data-ui-theme="liquid-glass"] .pill-opt.on{background:var(--gold-grad);color:var(--gold-ink)}
+html[data-ui-theme="liquid-glass"] .modal-card{
+  background:var(--glass-elevated);border:1px solid rgba(255,255,255,.92);border-radius:var(--radius-xl);
+  -webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%);
+  box-shadow:0 40px 90px -30px rgba(15,28,22,.65);animation:lgPop .32s cubic-bezier(.2,1.15,.3,1) both;
+}
+
+/* ---------- select personalizado .gsel ---------- */
+html[data-ui-theme="liquid-glass"] .lg-gsel{position:relative;display:inline-flex;vertical-align:middle;max-width:100%}
+html[data-ui-theme="liquid-glass"] .lg-gsel>select{
+  position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;left:0;top:0;
+}
+html[data-ui-theme="liquid-glass"] .lg-gsel-btn{
+  display:inline-flex;align-items:center;justify-content:space-between;gap:14px;min-width:190px;max-width:100%;
+  padding:9px 14px;border-radius:14px;cursor:pointer;font-family:'Inter',sans-serif;font-weight:600;
+  background:var(--glass-surface);border:1px solid rgba(255,255,255,.9);color:var(--ink-primary);position:relative;overflow:hidden;
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  transition:transform .25s cubic-bezier(.22,1,.36,1),box-shadow .25s,background .2s;
+}
+html[data-ui-theme="liquid-glass"] .lg-gsel-btn::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;opacity:0;transition:opacity .3s;pointer-events:none;
+  background:radial-gradient(160px circle at var(--mx,50%) var(--my,50%),rgba(212,166,58,.9),transparent 70%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+}
+html[data-ui-theme="liquid-glass"] .lg-gsel-btn:hover{transform:translateY(-1px);background:rgba(255,255,255,.95);box-shadow:0 10px 22px -8px rgba(18,33,26,.18)}
+html[data-ui-theme="liquid-glass"] .lg-gsel-btn:hover::before,
+html[data-ui-theme="liquid-glass"] .lg-gsel.open .lg-gsel-btn::before{opacity:1}
+html[data-ui-theme="liquid-glass"] .lg-gsel.open .lg-gsel-btn{box-shadow:0 12px 28px -8px rgba(212,166,58,.35)}
+html[data-ui-theme="liquid-glass"] .lg-gsel-chev{transition:transform .45s cubic-bezier(.34,1.56,.64,1);color:var(--ink-secondary);flex:none}
+html[data-ui-theme="liquid-glass"] .lg-gsel.open .lg-gsel-chev{transform:rotate(180deg);color:#b8892a}
+html[data-ui-theme="liquid-glass"] .lg-gsel-menu{
+  position:fixed;z-index:4200;padding:6px;border-radius:18px;min-width:180px;max-height:260px;overflow:auto;
+  background:rgba(255,255,255,.86);border:1px solid #fff;
+  -webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);
+  box-shadow:0 26px 50px -14px rgba(18,33,26,.3),0 2px 8px rgba(18,33,26,.06),inset 0 1px 1px #fff;
+}
+html[data-ui-theme="liquid-glass"] .lg-gsel-hl{
+  position:absolute;left:6px;right:6px;top:0;height:0;border-radius:12px;opacity:0;pointer-events:none;z-index:0;
+  background:linear-gradient(135deg,rgba(247,220,141,.6),rgba(212,166,58,.28));
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.85),0 4px 14px rgba(212,166,58,.2);
+  transition:transform .38s cubic-bezier(.34,1.35,.64,1),height .3s,opacity .2s;
+}
+html[data-ui-theme="liquid-glass"] .lg-gsel-item{
+  position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:18px;
+  padding:10px 12px 10px 14px;border-radius:12px;font-size:13px;font-weight:500;color:var(--ink-primary);cursor:pointer;white-space:nowrap;
+}
+html[data-ui-theme="liquid-glass"] .lg-gsel-item.hi{background:rgba(247,220,141,.28)}
+html[data-ui-theme="liquid-glass"] .lg-gsel-item.sel{font-weight:700}
+html[data-ui-theme="liquid-glass"] .lg-gsel-check{
+  width:20px;height:20px;padding:4px;border-radius:50%;background:var(--gold-grad);color:var(--gold-ink);
+  opacity:0;transform:scale(0) rotate(-40deg);transition:transform .45s cubic-bezier(.34,1.56,.64,1),opacity .2s;flex:none;
+}
+html[data-ui-theme="liquid-glass"] .lg-gsel-item.sel .lg-gsel-check{opacity:1;transform:none}
+
+/* ---------- Catálogos: tarjeta de vista previa ---------- */
+html[data-ui-theme="liquid-glass"] .lg-cat-card{padding:22px;margin-top:6px;border-radius:var(--radius-xl);animation:lgPop .45s cubic-bezier(.2,1.15,.3,1) both}
+html[data-ui-theme="liquid-glass"] .lg-cat-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+html[data-ui-theme="liquid-glass"] .lg-cat-head h3{font-family:'Sora',sans-serif;font-size:1.24rem;margin:2px 0 4px}
+html[data-ui-theme="liquid-glass"] .lg-cat-head p{margin:0;max-width:720px;color:var(--ink-secondary);font-size:.86rem;line-height:1.45}
+html[data-ui-theme="liquid-glass"] .lg-state{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(247,220,141,.34);color:#765a12;font-size:.72rem;font-weight:800;letter-spacing:.03em}
+html[data-ui-theme="liquid-glass"] .lg-preview-wrap{position:relative;margin:16px 0 14px;border-radius:var(--radius-xl);overflow:hidden;border:1px solid rgba(255,255,255,.9);background:#f2efe7;box-shadow:0 18px 40px -28px rgba(18,33,26,.6)}
+html[data-ui-theme="liquid-glass"] .lg-preview-frame{display:block;width:100%;aspect-ratio:16/10;border:0;background:#f2efe7}
+html[data-ui-theme="liquid-glass"] .lg-preview-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;background:rgba(20,38,30,.86);color:#fff;flex-wrap:wrap}
+html[data-ui-theme="liquid-glass"] .lg-preview-bar span{font-size:.74rem;color:rgba(255,255,255,.78)}
+html[data-ui-theme="liquid-glass"] .lg-preview-btn{
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:999px;
+  padding:6px 12px;font-size:.74rem;font-weight:700;cursor:pointer;transition:background .2s,transform .2s;
+}
+html[data-ui-theme="liquid-glass"] .lg-preview-btn:hover{background:#f7dc8d;color:var(--gold-ink);transform:translateY(-1px)}
+html[data-ui-theme="liquid-glass"] .lg-cat-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+html[data-ui-theme="liquid-glass"] .lg-apply-btn,
+html[data-ui-theme="liquid-glass"] .lg-secondary-btn{
+  position:relative;overflow:hidden;border-radius:12px;padding:10px 17px;font-weight:800;font-size:.84rem;cursor:pointer;
+  font-family:'Inter',sans-serif;transition:transform .22s,box-shadow .22s;
+}
+html[data-ui-theme="liquid-glass"] .lg-apply-btn{border:1px solid rgba(255,255,255,.8)}
+html[data-ui-theme="liquid-glass"] .lg-secondary-btn{background:var(--glass-surface);border:1px solid rgba(255,255,255,.9);color:var(--ink-primary)}
+html[data-ui-theme="liquid-glass"] .lg-secondary-btn:hover{transform:translateY(-1px);box-shadow:0 10px 20px -14px rgba(18,33,26,.5)}
+html[data-ui-theme="liquid-glass"] .lg-cat-note{margin:11px 0 0;color:var(--ink-muted);font-size:.74rem}
+
+/* ---------- paleta de comandos ---------- */
+html[data-ui-theme="liquid-glass"] .lg-cmd-overlay,
+html[data-ui-theme="liquid-glass"] .lg-confirm-overlay,
+html[data-ui-theme="liquid-glass"] .lg-preview-modal{
+  position:fixed;inset:0;z-index:5000;display:grid;place-items:center;padding:20px;
+  background:rgba(15,29,23,.56);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);animation:lgFade .2s both;
+}
+html[data-ui-theme="liquid-glass"] .lg-cmd-card,
+html[data-ui-theme="liquid-glass"] .lg-confirm-card,
+html[data-ui-theme="liquid-glass"] .lg-preview-modal .lg-modal-card{
+  width:100%;max-width:560px;padding:18px;border-radius:var(--radius-xl);
+  background:rgba(255,255,255,.9);border:1px solid #fff;
+  -webkit-backdrop-filter:blur(28px) saturate(170%);backdrop-filter:blur(28px) saturate(170%);
+  box-shadow:0 40px 90px -30px rgba(15,28,22,.65);animation:lgPop .32s cubic-bezier(.2,1.15,.3,1) both;
+}
+html[data-ui-theme="liquid-glass"] .lg-cmd-input{
+  width:100%;font-size:1rem;padding:13px 14px;border-radius:var(--radius-md);
+  background:rgba(255,255,255,.94);border:1px solid rgba(228,188,88,.65);
+}
+html[data-ui-theme="liquid-glass"] .lg-cmd-list{margin-top:10px;max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:4px}
+html[data-ui-theme="liquid-glass"] .lg-cmd-item{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;cursor:pointer;font-size:.87rem;font-weight:600;
+}
+html[data-ui-theme="liquid-glass"] .lg-cmd-item.hi,
+html[data-ui-theme="liquid-glass"] .lg-cmd-item:hover{background:rgba(247,220,141,.42)}
+html[data-ui-theme="liquid-glass"] .lg-cmd-kbd{margin-left:auto;font-family:'Space Grotesk',sans-serif;font-size:.66rem;color:var(--ink-muted);border:1px solid var(--glass-border-side);border-radius:6px;padding:2px 6px}
+html[data-ui-theme="liquid-glass"] .lg-confirm-card{max-width:480px}
+html[data-ui-theme="liquid-glass"] .lg-confirm-card h3{font-family:'Sora',sans-serif;font-size:1.15rem;margin:0 0 8px}
+html[data-ui-theme="liquid-glass"] .lg-confirm-card p{font-size:.86rem;line-height:1.5;color:var(--ink-secondary);margin:0 0 16px}
+html[data-ui-theme="liquid-glass"] .lg-preview-modal .lg-modal-card{max-width:min(1120px,96vw);max-height:92vh;display:flex;flex-direction:column;padding:14px;overflow:hidden}
+html[data-ui-theme="liquid-glass"] .lg-preview-modal .lg-preview-frame{flex:1;min-height:0;aspect-ratio:auto;border-radius:var(--radius-lg)}
+html[data-ui-theme="liquid-glass"] .lg-preview-modal .lg-preview-bar{border-radius:var(--radius-md);margin-bottom:10px}
+
+/* ---------- toast ---------- */
+html[data-ui-theme="liquid-glass"] .lg-toast{
+  position:fixed;right:22px;bottom:22px;z-index:6000;max-width:min(390px,calc(100vw - 32px));
+  padding:12px 16px;border-radius:14px;color:#fff;font-size:.84rem;font-weight:600;
+  background:var(--emerald-glass);border:1px solid rgba(255,255,255,.42);
+  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  box-shadow:0 20px 45px -18px rgba(15,29,23,.7);animation:lgToastIn .35s cubic-bezier(.2,1.15,.3,1) both;
+}
+
+/* ---------- fallback sin backdrop-filter / conic-gradient ---------- */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  html[data-ui-theme="liquid-glass"] .card,
+  html[data-ui-theme="liquid-glass"] .cob-panel,
+  html[data-ui-theme="liquid-glass"] .cob-inv,
+  html[data-ui-theme="liquid-glass"] .liquid-glass,
+  html[data-ui-theme="liquid-glass"] .lg-cat-card,
+  html[data-ui-theme="liquid-glass"] .modal-card,
+  html[data-ui-theme="liquid-glass"] .lg-confirm-card,
+  html[data-ui-theme="liquid-glass"] .lg-cmd-card{ background:rgba(255,255,255,.94);-webkit-backdrop-filter:none;backdrop-filter:none }
+  html[data-ui-theme="liquid-glass"] .topbar-in,
+  html[data-ui-theme="liquid-glass"] .modal-card.pin-card,
+  html[data-ui-theme="liquid-glass"] .pin-modal{ background:rgba(20,38,30,.96)!important;-webkit-backdrop-filter:none;backdrop-filter:none }
+}
+@supports not (background:conic-gradient(from 0deg, red, blue)){
+  html[data-ui-theme="liquid-glass"] .pin-modal::before,
+  html[data-ui-theme="liquid-glass"] .lg-glider{ background:var(--gold-solid) }
+}
+
+/* ---------- responsive ---------- */
+@media(max-width:1024px){
+  html[data-ui-theme="liquid-glass"] .login-grid{grid-template-columns:repeat(4,84px);gap:12px}
+  html[data-ui-theme="liquid-glass"] .login-pill{width:84px;height:84px}
+  html[data-ui-theme="liquid-glass"] .login-av{font-size:1.35rem}
+  html[data-ui-theme="liquid-glass"] .lg-av-name{font-size:.62rem;padding:2px 8px;bottom:6px}
+}
+@media(max-height:760px){
+  html[data-ui-theme="liquid-glass"] .login-wrap{padding:18px 16px}
+  html[data-ui-theme="liquid-glass"] .login-grid{grid-template-columns:repeat(4,88px);gap:14px;margin-bottom:18px}
+  html[data-ui-theme="liquid-glass"] .login-pill{width:88px;height:88px}
+  html[data-ui-theme="liquid-glass"] .lg-login-head{margin-bottom:18px}
+  html[data-ui-theme="liquid-glass"] .lg-login-brand{margin-bottom:10px;padding:6px 14px;font-size:12px}
+  html[data-ui-theme="liquid-glass"] .lg-login-title{font-size:2.3rem}
+  html[data-ui-theme="liquid-glass"] .lg-av-name{font-size:.64rem;bottom:6px}
+}
+@media(max-width:900px){
+  html[data-ui-theme="liquid-glass"] .topbar-in{flex-wrap:wrap;border-radius:22px;padding:8px 12px;row-gap:6px}
+  html[data-ui-theme="liquid-glass"] .topbar .nav,
+  html[data-ui-theme="liquid-glass"] .cp-nav2{
+    order:3;flex:0 0 100%;margin:0 -6px;padding:0 6px 2px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+  }
+  html[data-ui-theme="liquid-glass"] .topbar .nav::-webkit-scrollbar,
+  html[data-ui-theme="liquid-glass"] .cp-nav2::-webkit-scrollbar{display:none}
+  html[data-ui-theme="liquid-glass"] .topbar .nav button,
+  html[data-ui-theme="liquid-glass"] .cp-nav2 button{flex:0 0 auto;white-space:nowrap;min-height:40px}
+  html[data-ui-theme="liquid-glass"] .sessbar{margin-left:auto}
+}
+@media(max-width:560px){
+  html[data-ui-theme="liquid-glass"] .lg-cat-card{padding:16px}
+  html[data-ui-theme="liquid-glass"] .lg-preview-frame{aspect-ratio:16/11}
+  html[data-ui-theme="liquid-glass"] .lg-login-title{font-size:2.2rem}
+  html[data-ui-theme="liquid-glass"] .login-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 10px;padding:0 4px}
+  html[data-ui-theme="liquid-glass"] .login-pill{width:100%;height:auto;aspect-ratio:1}
+  html[data-ui-theme="liquid-glass"] .login-av{font-size:1.25rem}
+  html[data-ui-theme="liquid-glass"] .lg-av-name{font-size:.6rem;padding:2px 7px;bottom:5px}
+  html[data-ui-theme="liquid-glass"] .modal-card.pin-card{padding:24px 18px}
+  html[data-ui-theme="liquid-glass"] .pin-key{height:50px}
+  html[data-ui-theme="liquid-glass"] .lg-gsel-btn{min-width:150px}
+  html[data-ui-theme="liquid-glass"] .lg-toast{right:12px;bottom:12px}
+}
+
+/* ---------- accesibilidad: movimiento reducido ---------- */
+@media(prefers-reduced-motion:reduce){
+  html[data-ui-theme="liquid-glass"] *,
+  html[data-ui-theme="liquid-glass"] *::before,
+  html[data-ui-theme="liquid-glass"] *::after{
+    animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important;
+  }
+  html[data-ui-theme="liquid-glass"] .lg-particles,
+  html[data-ui-theme="liquid-glass"] .lg-cursor{display:none!important}
+}
+
+/* ---------- entrada de cada interfaz ---------- */
+html[data-ui-theme="liquid-glass"] .lg-view-in{
+  animation:lgViewIn .38s ease-out backwards;
+  will-change:opacity,filter;
+}
+html[data-ui-theme="liquid-glass"] .lg-view-in > *{
+  animation:lgSectionIn .5s cubic-bezier(.22,1,.36,1) backwards;
+}
+html[data-ui-theme="liquid-glass"] .lg-view-in > *:nth-child(1){animation-delay:30ms}
+html[data-ui-theme="liquid-glass"] .lg-view-in > *:nth-child(2){animation-delay:70ms}
+html[data-ui-theme="liquid-glass"] .lg-view-in > *:nth-child(3){animation-delay:110ms}
+html[data-ui-theme="liquid-glass"] .lg-view-in > *:nth-child(4){animation-delay:150ms}
+html[data-ui-theme="liquid-glass"] .lg-view-in > *:nth-child(5){animation-delay:190ms}
+html[data-ui-theme="liquid-glass"] .lg-view-in > *:nth-child(6){animation-delay:230ms}
+html[data-ui-theme="liquid-glass"] .lg-view-in > *:nth-child(n+7){animation-delay:260ms}
+/* segunda capa: tarjetas y paneles internos también entran en cascada */
+html[data-ui-theme="liquid-glass"] .lg-view-in .cob-kpi,
+html[data-ui-theme="liquid-glass"] .lg-view-in .cob-panel,
+html[data-ui-theme="liquid-glass"] .lg-view-in .cob-inv,
+html[data-ui-theme="liquid-glass"] .lg-view-in .card{animation:lgSectionIn .5s cubic-bezier(.22,1,.36,1) backwards}
+html[data-ui-theme="liquid-glass"] .lg-view-in .cob-kpi:nth-child(2),
+html[data-ui-theme="liquid-glass"] .lg-view-in .cob-panel:nth-child(2),
+html[data-ui-theme="liquid-glass"] .lg-view-in .card:nth-child(2){animation-delay:70ms}
+html[data-ui-theme="liquid-glass"] .lg-view-in .cob-kpi:nth-child(3),
+html[data-ui-theme="liquid-glass"] .lg-view-in .cob-panel:nth-child(3),
+html[data-ui-theme="liquid-glass"] .lg-view-in .card:nth-child(3){animation-delay:110ms}
+html[data-ui-theme="liquid-glass"] .lg-view-in .cob-kpi:nth-child(4),
+html[data-ui-theme="liquid-glass"] .lg-view-in .cob-panel:nth-child(4),
+html[data-ui-theme="liquid-glass"] .lg-view-in .card:nth-child(4){animation-delay:150ms}
+/* la tarjeta del PIN se redibuja con cada dígito: no debe re-animarse mientras tecleas */
+html[data-ui-theme="liquid-glass"] .pin-modal.lg-pin-settled{animation:none!important}
+
+/* ---------- galería de imágenes de la nueva interfaz ----------
+   Se aplica también cuando el tema está revertido: la tarjeta sigue siendo la entrada. */
+.lg-shot-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:2px 0 12px}
+.lg-shot{display:block;padding:0;margin:0;border:1px solid rgba(255,255,255,.9);border-radius:var(--radius-md,13px);overflow:hidden;background:#f2efe7;cursor:pointer;text-align:left;box-shadow:0 12px 28px -24px rgba(18,33,26,.6);transition:transform .22s cubic-bezier(.22,1,.36,1),box-shadow .22s}
+.lg-shot:hover{transform:translateY(-3px);box-shadow:0 18px 34px -22px rgba(18,33,26,.65)}
+.lg-shot img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top center;background:#f2efe7}
+.lg-shot span{display:block;padding:8px 10px;font:600 .72rem/1.2 'Inter',system-ui,sans-serif;color:#263a31;background:rgba(255,255,255,.92)}
+.lg-preview-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;border-radius:var(--radius-md,13px);background:rgba(20,38,30,.86);color:#fff}
+.lg-preview-bar span{font:500 .74rem/1.3 'Inter',system-ui,sans-serif;color:rgba(255,255,255,.82)}
+.lg-preview-btn{border:1px solid rgba(247,220,141,.8);border-radius:999px;padding:6px 12px;background:rgba(247,220,141,.16);color:#f7dc8d;font:700 .72rem/1 'Inter',system-ui,sans-serif;cursor:pointer;transition:background .2s,color .2s,transform .2s}
+.lg-preview-btn:hover{background:#f7dc8d;color:#1e1706;transform:translateY(-1px)}
+.lg-shot-view{margin:0;display:grid;place-items:center;gap:8px;min-height:0}
+.lg-shot-view img{display:block;max-width:100%;max-height:56vh;width:auto;height:auto;object-fit:contain;border-radius:var(--radius-lg,18px);box-shadow:0 24px 50px -28px rgba(0,0,0,.7)}
+.lg-shot-view figcaption{font:700 .8rem/1.2 'Inter',system-ui,sans-serif;color:#263a31}
+.lg-shot-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px}
+.lg-shot-nav span{font:600 .76rem/1 'Inter',system-ui,sans-serif;color:#52615a}
+.lg-shot-thumbs{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 2px;scrollbar-width:thin}
+.lg-shot-thumb{flex:0 0 auto;width:104px;padding:0;border:2px solid transparent;border-radius:12px;overflow:hidden;background:#f2efe7;cursor:pointer;opacity:.72;transition:opacity .2s,border-color .2s,transform .2s}
+.lg-shot-thumb:hover{opacity:1;transform:translateY(-2px)}
+.lg-shot-thumb.on{border-color:#d4a63a;opacity:1}
+.lg-shot-thumb img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top center}
+.lg-shot-thumb span{display:block;padding:5px 6px;font:600 .62rem/1.1 'Inter',system-ui,sans-serif;color:#263a31;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){
+  .lg-shot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lg-shot-view img{max-height:42vh}
+  .lg-shot-thumb{width:86px}
+}
+@media(prefers-reduced-motion:reduce){
+  .lg-shot,.lg-shot-thumb,.lg-preview-btn{transition:none!important}
+}
