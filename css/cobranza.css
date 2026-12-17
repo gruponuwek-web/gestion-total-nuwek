@@ -626,6 +626,9 @@ details.cob-ag-sec>summary::-webkit-details-marker{display:none}
 .cob-cal-sumone{display:flex;gap:12px;align-items:center}
 .cob-cal-summini{display:grid;gap:1px}
 .cob-cal-sumsep{width:1px;align-self:stretch;background:var(--cob-line2)}
+.cob-kpi .cob-cal-summini small{display:block;font:700 .62rem 'Space Grotesk';text-transform:uppercase;letter-spacing:.07em;color:var(--cob-mut)}
+.cob-kpi .cob-cal-summini b{display:block;font-family:'Syne';font-size:1.05rem;color:var(--cob-green);line-height:1.2}
+.cob-kpi .cob-cal-summini span{font-size:.66rem;color:var(--cob-mut)}
 .cob-cal-sumcard small{display:block;font:700 .62rem 'Space Grotesk';text-transform:uppercase;letter-spacing:.07em;color:var(--cob-mut)}
 .cob-cal-sumcard b{display:block;font-family:'Syne';font-size:1.05rem;color:var(--cob-green);line-height:1.2}
 .cob-cal-sumcard span{font-size:.66rem;color:var(--cob-mut)}

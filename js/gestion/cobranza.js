@@ -462,13 +462,19 @@ function cobGlobalView(){
   const contratado=rows.reduce((n,r)=>n+cBase(r.x),0);
   const pctCobTotal=contratado?Math.min(100,Math.round(cobrado/contratado*100)):0;
   const pctVencTotal=porCobrar?Math.min(100,Math.round(v.total/porCobrar*100)):0;
+  const hoyK=todayISO(), semK=cobWeekRange(hoyK);
+  const sumPerK=list=>{ const p=list.filter(r=>cSaldo(r.x)>0.5); return {n:p.length,m:p.reduce((n,r)=>n+cSaldo(r.x),0)}; };
+  const sHoyK=sumPerK(rows.filter(r=>r.x.dueDate===hoyK));
+  const sSemK=sumPerK(rows.filter(r=>r.x.dueDate>=semK[0]&&r.x.dueDate<=semK[6]));
+  const sMesK=sumPerK(rows.filter(r=>(r.x.dueDate||'').slice(0,7)===hoyK.slice(0,7)));
+  const miniK=(lab,o)=>`<div class="cob-cal-summini"><small>${lab}</small><b>${cMoney(o.m)}</b><span>${o.n} cobro${o.n===1?'':'s'}</span></div>`;
 
-  const kpis=`<div class="cob-kpi-one">
-    <div class="cob-kpi-sec"><div class="lab">Total por cobrar</div><div class="big">${cKpiNum(porCobrar)}</div><div class="sub">contratado <b>${cMoney(contratado)}</b></div>
+  const kpis=`<div class="cob-kpis">
+    <div class="cob-kpi"><div class="lab">Total por cobrar</div><div class="big">${cKpiNum(porCobrar)}</div><div class="sub">contratado <b>${cMoney(contratado)}</b></div>
       <div class="cob-track"><i style="width:${contratado?Math.min(100,Math.round(cobrado/contratado*100)):0}%;background:var(--cob-green)"></i></div>
-      <div class="cob-leg"><span><i class="cob-dot" style="background:var(--cob-green)"></i>Cobrado ${cMoney(cobrado)} · ${pctCobTotal}%</span><span>Cobrado este mes <b>${cMoney(cobMes)}</b> · ${cMesCorto(todayISO().slice(0,7))}</span></div></div>
-    <div class="cob-kpi-sep"></div>
-    <div class="cob-kpi-sec"><div class="lab">Vencido</div><div class="big red">${cKpiNum(v.total)}</div><div class="sub">${v.n} factura(s) por cobrar · ${pctVencTotal}% del saldo</div>
+      <div class="cob-leg"><span><i class="cob-dot" style="background:var(--cob-green)"></i>Cobrado ${cMoney(cobrado)} · ${pctCobTotal}%</span></div></div>
+    <div class="cob-kpi"><div class="lab">Cobros por vencer</div><div class="cob-cal-sumone" style="margin-top:10px">${miniK('Hoy',sHoyK)}<span class="cob-cal-sumsep"></span>${miniK('Esta semana',sSemK)}<span class="cob-cal-sumsep"></span>${miniK('Este mes',sMesK)}</div></div>
+    <div class="cob-kpi k-red"><div class="lab">Vencido</div><div class="big">${cKpiNum(v.total)}</div><div class="sub">${v.n} factura(s) por cobrar · ${pctVencTotal}% del saldo</div>
       <div class="cob-venc-crumbs"><div class="cob-venc-crumb"><small>1–30 días</small><b>${cMoney(v.d1)}</b></div><div class="cob-venc-crumb"><small>31–60 días</small><b>${cMoney(v.d2)}</b></div><div class="cob-venc-crumb"><small>+60 días</small><b>${cMoney(v.d3)}</b></div></div></div>
   </div>`;
 
