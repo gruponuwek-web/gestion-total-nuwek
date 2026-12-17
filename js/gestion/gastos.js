@@ -101,32 +101,40 @@ function cobToggleGastos(){
 }
 
 /* ---------- acciones ---------- */
+let gasFormErr='';
 function gasFormOpen(id){
   if(!gasGuard()) return;
   const g=id?gasAll().find(z=>z.id===id):null;
   if(g&&!gasCanEdit(g)){ alert('Solo Estrella o Carlos pueden editar gastos registrados por otra persona.'); return; }
-  gasPresForm=false;
+  gasPresForm=false; gasFormErr='';
   gasForm=g?JSON.parse(JSON.stringify(g)):{id:'',fecha:todayISO(),hora:new Date().toTimeString().slice(0,5),categoria:'operacion',concepto:'',monto:'',personaId:currentUser,metodo:'transferencia',referencia:'',comprobante:'pendiente',uuid:'',proyectoId:'',nota:'',estado:'registrado'};
   render();
   setTimeout(()=>{ const el=document.getElementById('gas-f-conc'); if(el) el.focus(); },30);
 }
-function gasFormClose(){ gasForm=null; render(); }
+function gasFormClose(){ gasForm=null; gasFormErr=''; render(); }
+/* guarda lo tecleado en el borrador: si hay un error, al redibujar no se pierde nada */
+function gasFormRead(){
+  if(!gasForm) return;
+  const v=id=>val(id);
+  Object.assign(gasForm,{fecha:v('gas-f-fecha'),hora:v('gas-f-hora'),categoria:v('gas-f-cat'),concepto:v('gas-f-conc'),monto:v('gas-f-monto'),personaId:v('gas-f-persona'),metodo:v('gas-f-met'),referencia:v('gas-f-ref'),comprobante:v('gas-f-comp'),uuid:v('gas-f-uuid'),proyectoId:v('gas-f-proy'),nota:v('gas-f-nota')});
+}
 function gasIvaCalc(){
   const m=+val('gas-f-monto')||0, iva=Math.round((m-m/1.16)*100)/100, el=document.getElementById('gas-f-iva');
-  if(el) el.innerHTML=m>0?`Subtotal ${cMoney(m-iva)} + IVA 16% ${cMoney(iva)} = <b>${cMoney(m)}</b>`:'Monto con IVA incluido.';
+  if(el) el.innerHTML=m>0?`Subtotal ${cMoney(m-iva)} + IVA 16% ${cMoney(iva)} = <b>${cMoney(m)}</b>`:'Escribe el monto: aquí verás cuánto es IVA.';
 }
 function gasFormSave(){
   if(!gasGuard()||!gasForm) return;
-  const conc=(val('gas-f-conc')||'').trim(), monto=+val('gas-f-monto')||0, fecha=val('gas-f-fecha')||todayISO();
-  if(!conc){ alert('Escribe el concepto del gasto.'); return; }
-  if(!(monto>0)){ alert('El monto debe ser mayor a cero.'); return; }
+  gasFormRead();
+  const conc=(gasForm.concepto||'').trim(), monto=+gasForm.monto||0, fecha=gasForm.fecha||todayISO();
+  if(!conc){ gasFormErr='Falta el concepto: escribe qué se gastó (ej. «Gasolina camioneta reparto»).'; render(); setTimeout(()=>{ const el=document.getElementById('gas-f-conc'); if(el) el.focus(); },30); return; }
+  if(!(monto>0)){ gasFormErr='Falta el monto: escribe cuánto se pagó (mayor a cero).'; render(); setTimeout(()=>{ const el=document.getElementById('gas-f-monto'); if(el) el.focus(); },30); return; }
   const iva=Math.round((monto-monto/1.16)*100)/100;
   const prev=gasAll().find(z=>z.id===gasForm.id);
   const g=Object.assign({},gasForm,{
-    fecha, hora:val('gas-f-hora')||'', categoria:val('gas-f-cat')||'otros', concepto:conc, monto, iva,
-    personaId:val('gas-f-persona')||'', metodo:val('gas-f-met')||'', referencia:(val('gas-f-ref')||'').trim(),
-    comprobante:val('gas-f-comp')||'pendiente', uuid:(val('gas-f-uuid')||'').trim().toUpperCase(),
-    proyectoId:val('gas-f-proy')||'', nota:(val('gas-f-nota')||'').trim(),
+    fecha, hora:gasForm.hora||'', categoria:gasForm.categoria||'otros', concepto:conc, monto, iva,
+    personaId:gasForm.personaId||'', metodo:gasForm.metodo||'', referencia:(gasForm.referencia||'').trim(),
+    comprobante:gasForm.comprobante||'pendiente', uuid:(gasForm.uuid||'').trim().toUpperCase(),
+    proyectoId:gasForm.proyectoId||'', nota:(gasForm.nota||'').trim(),
     registradoPor:prev?prev.registradoPor:currentUser, ts:prev?prev.ts:new Date().toISOString()
   });
   if(!g.id) g.id=gasId();
@@ -236,24 +244,37 @@ function gasFormHtml(){
   const optsP=gasStaff().map(u=>`<option value="${u.id}" ${f.personaId===u.id?'selected':''}>${cE(u.name)}</option>`).join('');
   const optsProj=(store.d.projects||[]).filter(p=>p.status!=='cancelled').map(p=>`<option value="${p.id}" ${f.proyectoId===p.id?'selected':''}>${cE(p.name)} · ${cE((store.client(p.clientId)||{}).name||'')}</option>`).join('');
   const monto=+f.monto||0, iva=monto>0?Math.round((monto-monto/1.16)*100)/100:0;
+  const hint=t=>`<div class="gas-hint">${t}</div>`;
   return `<div class="gas-form">
     <div class="gas-form-h"><b>${edit?'✏️ Editar gasto':'💸 Registrar gasto'}</b><button class="x" onclick="gasFormClose()" title="Cerrar">×</button></div>
+    <div class="gas-form-help">Solo <b>Concepto</b> y <b>Monto</b> son obligatorios (los que llevan ★). Lo demás es para saber <b>quién</b> gastó, <b>cómo</b> se pagó y si hay <b>comprobante</b>. Ejemplo: «Gasolina camioneta reparto» · $1,200 · Viáticos · TDC BBVA *4821.</div>
+    ${gasFormErr?`<div class="gas-err">⚠ ${cE(gasFormErr)}</div>`:''}
+    <div class="gas-form-sec">1 · ¿Qué se gastó y cuánto?</div>
+    <div class="gas-form-grid">
+      <div class="cob-field" style="grid-column:1/-1"><label>Concepto ★</label><input id="gas-f-conc" value="${cE(f.concepto||'')}" placeholder="Ej. Gasolina camioneta reparto">${hint('Qué se compró o pagó, en pocas palabras.')}</div>
+      <div class="cob-field"><label>Monto ★ (IVA incluido)</label><input id="gas-f-monto" type="number" min="0" step="0.01" value="${f.monto||''}" oninput="gasIvaCalc()">${hint('Lo que se pagó, ya con IVA.')}</div>
+      <div class="cob-field"><label>Desglose automático</label><div class="cob-hint" id="gas-f-iva" style="margin:0">${monto>0?`Subtotal ${cMoney(monto-iva)} + IVA 16% ${cMoney(iva)} = <b>${cMoney(monto)}</b>`:'Escribe el monto: aquí verás cuánto es IVA.'}</div></div>
+    </div>
+    <div class="gas-form-sec">2 · ¿Cuándo y quién?</div>
     <div class="gas-form-grid">
       <div class="cob-field"><label>Fecha</label><input id="gas-f-fecha" type="date" value="${f.fecha||todayISO()}"></div>
       <div class="cob-field"><label>Hora</label><input id="gas-f-hora" type="time" value="${f.hora||''}"></div>
-      <div class="cob-field"><label>Categoría</label><select id="gas-f-cat">${optsM}</select></div>
-      <div class="cob-field"><label>Quién hizo el gasto</label><select id="gas-f-persona">${optsP}</select></div>
-      <div class="cob-field" style="grid-column:1/-1"><label>Concepto *</label><input id="gas-f-conc" value="${cE(f.concepto||'')}" placeholder="Ej. Gasolina camioneta reparto"></div>
-      <div class="cob-field"><label>Monto (IVA incluido) *</label><input id="gas-f-monto" type="number" min="0" step="0.01" value="${f.monto||''}" oninput="gasIvaCalc()"></div>
-      <div class="cob-field"><label>Desglose</label><div class="cob-hint" id="gas-f-iva" style="margin:0">${monto>0?`Subtotal ${cMoney(monto-iva)} + IVA 16% ${cMoney(iva)} = <b>${cMoney(monto)}</b>`:'Monto con IVA incluido.'}</div></div>
-      <div class="cob-field"><label>Método de pago</label><select id="gas-f-met">${optsMet}</select></div>
-      <div class="cob-field"><label>Referencia / folio</label><input id="gas-f-ref" value="${cE(f.referencia||'')}" placeholder="Ej. BBVA *4821 / SPEI 123456"></div>
-      <div class="cob-field"><label>Comprobante</label><select id="gas-f-comp">${Object.keys(GAS_COMP).map(k=>`<option value="${k}" ${f.comprobante===k?'selected':''}>${GAS_COMP[k]}</option>`).join('')}</select></div>
-      <div class="cob-field"><label>UUID de la factura (opcional)</label><input id="gas-f-uuid" value="${cE(f.uuid||'')}" placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"></div>
-      <div class="cob-field" style="grid-column:1/-1"><label>Proyecto / cliente (opcional)</label><select id="gas-f-proy"><option value="">— sin proyecto —</option>${optsProj}</select></div>
-      <div class="cob-field" style="grid-column:1/-1"><label>Nota (opcional)</label><input id="gas-f-nota" value="${cE(f.nota||'')}" placeholder="Ej. autorizado por Estrella para el viaje"></div>
+      <div class="cob-field"><label>Categoría</label><select id="gas-f-cat">${optsM}</select>${hint('Para agrupar en los reportes.')}</div>
+      <div class="cob-field"><label>Quién hizo el gasto</label><select id="gas-f-persona">${optsP}</select>${hint('La persona que gastó, no quien lo captura.')}</div>
     </div>
-    <div class="gas-form-foot"><button class="cob-btn ghost" onclick="gasFormClose()">Cancelar</button><button class="cob-btn" onclick="gasFormSave()">${edit?'Guardar cambios':'Registrar gasto'}</button></div>
+    <div class="gas-form-sec">3 · ¿Cómo se pagó y con qué comprobante?</div>
+    <div class="gas-form-grid">
+      <div class="cob-field"><label>Método de pago</label><select id="gas-f-met">${optsMet}</select>${hint('Cómo salió el dinero.')}</div>
+      <div class="cob-field"><label>Referencia / folio</label><input id="gas-f-ref" value="${cE(f.referencia||'')}" placeholder="Ej. BBVA *4821 / SPEI 123456">${hint('Opcional: ayuda a rastrear el pago.')}</div>
+      <div class="cob-field"><label>Comprobante</label><select id="gas-f-comp">${Object.keys(GAS_COMP).map(k=>`<option value="${k}" ${f.comprobante===k?'selected':''}>${GAS_COMP[k]}</option>`).join('')}</select>${hint('CFDI = ya tienes factura · Ticket = recibo · Pendiente = falta factura.')}</div>
+      <div class="cob-field"><label>UUID de la factura (opcional)</label><input id="gas-f-uuid" value="${cE(f.uuid||'')}" placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX">${hint('Viene en el XML, si tienes la factura.')}</div>
+    </div>
+    <div class="gas-form-sec">4 · Extras (opcional)</div>
+    <div class="gas-form-grid">
+      <div class="cob-field" style="grid-column:1/-1"><label>Proyecto / cliente</label><select id="gas-f-proy"><option value="">— sin proyecto —</option>${optsProj}</select></div>
+      <div class="cob-field" style="grid-column:1/-1"><label>Nota</label><input id="gas-f-nota" value="${cE(f.nota||'')}" placeholder="Ej. autorizado por Estrella para el viaje"></div>
+    </div>
+    <div class="gas-form-foot"><button class="cob-btn ghost" onclick="gasFormClose()">Cancelar</button><button class="cob-btn" onclick="gasFormSave()">${edit?'💾 Guardar cambios':'💾 Guardar gasto'}</button></div>
   </div>`;
 }
 function gasPresHtml(){

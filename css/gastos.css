@@ -21,6 +21,10 @@
 .gas-pres-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px}
 .gas-pres-grid .cob-field{margin-bottom:10px}
 .gas-form-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+.gas-form-help{font-size:.74rem;color:#3D4A43;background:#F7F5EC;border:1px solid var(--cob-line);border-radius:9px;padding:8px 10px;margin-bottom:10px;line-height:1.4}
+.gas-form-sec{font-family:'Space Grotesk';font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--cob-green);border-bottom:1px solid var(--cob-line);padding-bottom:4px;margin:10px 0 8px}
+.gas-hint{font-size:.64rem;color:var(--cob-mut);margin-top:3px;line-height:1.3}
+.gas-err{background:var(--cob-redbg);border:1px solid #E8B7AA;color:var(--cob-red);border-radius:9px;padding:8px 10px;font-size:.74rem;font-weight:600;margin-bottom:8px}
 .gas-grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:12px;align-items:start}
 @media(max-width:1100px){.gas-grid{grid-template-columns:1fr}}
 @media(max-width:900px){.gas-kpis{grid-template-columns:1fr 1fr}.gas-form-grid,.gas-pres-grid{grid-template-columns:1fr}}
