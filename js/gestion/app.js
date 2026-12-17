@@ -801,7 +801,7 @@ function shellOp(body){
         <button class="${view==='op_pendientes'?'active':''}" onclick="go('op_pendientes')">Mis pendientes</button>
         <button class="${view==='op_agenda'?'active':''}" onclick="openAgenda()">Agenda</button>
         <button class="${view==='op_kanban'?'active':''}" onclick="openKanban()">Kanban</button>
-        <button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>
+        ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='op_desempeno'?'active':''}" onclick="go('op_desempeno')">Mi desempeño</button>
       </div>
       ${sessionBar()}
@@ -816,7 +816,7 @@ function shell(body){
       <div class="nav">
         <button class="${isMiEspacio()?'active':''}" onclick="openMiEspacio()">Mi espacio</button>
         <button class="${view==='clientes'||view==='cliente'||view==='proyecto'||view==='wizard'?'active':''}" onclick="go('clientes')">Clientes</button>
-        <button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>
+        ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='gestion'?'active':''}" onclick="openGestion()">Gestión</button>
         ${can('catalogos')?`<button class="${view==='catalogos'?'active':''}" onclick="go('catalogos')">Catálogos</button>`:''}
       </div>

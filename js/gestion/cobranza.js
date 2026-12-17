@@ -107,6 +107,7 @@ function cobRoleName(){
 }
 function cobRoleLabel(){ const r=cobRoleName(); return r==='admin'?'Dirección':r==='finanzas'?'Supervisión / Finanzas':'Operativo'; }
 function cobCan(k){
+  if(!cobEsFinanzas()) return false;   // el apartado es solo para Carlos, Estrella y Karen
   const r=cobRoleName();
   if(r==='admin') return true;
   const fin={ver:1,crear:1,xml:1,abonar:1,rep:1,cancelar:1,contrato:1,fechas:1,bancos:1};
@@ -114,6 +115,8 @@ function cobCan(k){
   if(r==='finanzas') return !!fin[k];
   return !!ops[k];
 }
+/* El apartado de Cobranza es solo para Carlos, Estrella y Karen (por persona, no por rol) */
+function cobEsFinanzas(){ return /^(carlos|estrella|karen)\b/i.test((cobMe().name||'').trim()); }
 /* Ajustes de contrato y esquema fiscal: solo Estrella, por persona.
    (Carlos y Karen también son gerencia/admin por rol, pero sin esta opción.) */
 function cobCanAjustes(){ return /^estrella\b/i.test((cobMe().name||'').trim()); }
