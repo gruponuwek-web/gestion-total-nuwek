@@ -10,6 +10,8 @@ const GAS_CATS={operacion:'Operación y servicios',viaticos:'Viáticos y transpo
 const GAS_MET={transferencia:'Transferencia SPEI',tdc:'TDC/TD',efectivo:'Caja chica',cheque:'Cheque'};
 const GAS_COMP={cfdi:'Factura CFDI',ticket:'Ticket adjunto',pendiente:'Pendiente de factura'};
 const GAS_ICONS={operacion:'⚙️',viaticos:'🚗',insumos:'📎',software:'💻',mantenimiento:'🔧',otros:'📦'};
+/* personas ficticias para los datos de ejemplo (no se mezclan con el equipo real) */
+const GAS_DEMO_PEOPLE={dp1:'Carlos M.',dp2:'Daniela Reyes',dp3:'Sofía Torres',dp4:'Jorge López'};
 const GAS_COLORS=['#D9A227','#B84A33','#2E8A5D','#3D6FA8','#8A5AA0','#C0692D'];
 
 let gasQ='', gasCat='', gasWho='', gasMet='', gasEstado='', gasComp='', gasMes=todayISO().slice(0,7);
@@ -17,14 +19,37 @@ let gasForm=null, gasPresForm=false, gasLocal=false;
 
 /* ---------- datos ---------- */
 function gasAll(){ return Array.isArray(store.d.gastos)?store.d.gastos:[]; }
+/* Datos de EJEMPLO (ficticios) para ver el módulo lleno: no se guardan en la base,
+   no se pueden editar y desaparecen solos en cuanto hay gastos reales o al quitarlos. */
+function gasDemoRows(){
+  const hoy=todayISO();
+  const P=n=>'dp'+(n%4+1);
+  return [
+    {id:'demo1',demo:true,fecha:hoy,hora:'10:42',categoria:'viaticos',concepto:'Gasolina camioneta reparto',monto:1200,iva:165.52,personaId:P(0),metodo:'tdc',referencia:'TDD BBVA *4821',comprobante:'cfdi',uuid:'AAAABBBB-CCCC-DDDD-EEEE-FFFF00001111',estado:'registrado'},
+    {id:'demo2',demo:true,fecha:hoy,hora:'09:15',categoria:'operacion',concepto:'Almuerzo con cliente (reunión comercial)',monto:650,iva:89.66,personaId:P(1),metodo:'efectivo',referencia:'Caja chica',comprobante:'pendiente',estado:'registrado'},
+    {id:'demo3',demo:true,fecha:cDayAdd(hoy,-1),hora:'16:30',categoria:'software',concepto:'Suscripción mensual AWS Cloud',monto:4850,iva:668.97,personaId:P(2),metodo:'tdc',referencia:'TDC Empresa *1942',comprobante:'cfdi',estado:'autorizado'},
+    {id:'demo4',demo:true,fecha:cDayAdd(hoy,-1),hora:'11:10',categoria:'insumos',concepto:'Papelería, carpetas y tóner',monto:380,iva:52.41,personaId:P(3),metodo:'efectivo',referencia:'Caja chica',comprobante:'ticket',estado:'registrado'},
+    {id:'demo5',demo:true,fecha:cDayAdd(hoy,-2),hora:'14:25',categoria:'mantenimiento',concepto:'Mantenimiento aire acondicionado',monto:3200,iva:441.38,personaId:P(0),metodo:'transferencia',referencia:'Transferencia SPEI',comprobante:'cfdi',estado:'autorizado'},
+    {id:'demo6',demo:true,fecha:cDayAdd(hoy,-2),hora:'09:00',categoria:'software',concepto:'Licencias software de diseño',monto:2100,iva:289.66,personaId:P(1),metodo:'tdc',referencia:'TDC Empresa *1942',comprobante:'cfdi',estado:'autorizado'},
+    {id:'demo7',demo:true,fecha:cDayAdd(hoy,-3),hora:'13:15',categoria:'operacion',concepto:'Envío de paquetería DHL',monto:1420,iva:195.86,personaId:P(0),metodo:'tdc',referencia:'TDD BBVA *4821',comprobante:'cfdi',estado:'autorizado'},
+    {id:'demo8',demo:true,fecha:cDayAdd(hoy,-3),hora:'10:05',categoria:'operacion',concepto:'Recarga de toners',monto:890,iva:122.76,personaId:P(2),metodo:'efectivo',referencia:'Caja chica',comprobante:'ticket',estado:'registrado'}
+  ];
+}
+function gasDemoOn(){
+  try{ const f=localStorage.getItem('nuwekGastosDemo'); if(f==='0') return false; if(f==='1') return true; }catch(_){}
+  return !gasAll().length;   // por defecto se ve el ejemplo solo cuando no hay gastos reales
+}
+function gasDemoSet(on){ try{ localStorage.setItem('nuwekGastosDemo', on?'1':'0'); }catch(_){} render(); }
+function gasDemo(){ return gasDemoOn()?gasDemoRows():[]; }
+function gasList(){ return gasAll().concat(gasDemo()); }
 function gasPresAll(){ return Array.isArray(store.d.gastosPres)?store.d.gastosPres:[]; }
 function gasStaff(){ try{ return store.activeStaff?store.activeStaff():(store.d.staff||[]); }catch(_){ return store.d.staff||[]; } }
-function gasPersonName(id){ const u=(store.d.staff||[]).find(x=>x.id===id); return u?u.name:'—'; }
-function gasMesRows(mes){ const m=mes||gasMes; return gasAll().filter(g=>String(g.fecha||'').slice(0,7)===m); }
+function gasPersonName(id){ if(GAS_DEMO_PEOPLE[id]) return GAS_DEMO_PEOPLE[id]; const u=(store.d.staff||[]).find(x=>x.id===id); return u?u.name:'—'; }
+function gasMesRows(mes){ const m=mes||gasMes; return gasList().filter(g=>String(g.fecha||'').slice(0,7)===m); }
 function gasPresRows(mes){ return gasPresAll().filter(x=>x.mes===(mes||gasMes)); }
 function gasPresOf(mes){ return gasPresRows(mes).reduce((n,x)=>n+(+x.monto||0),0); }
 function gasCatPres(cat,mes){ const x=gasPresAll().find(z=>z.mes===(mes||gasMes)&&z.categoria===cat); return x?+x.monto||0:0; }
-function gasMesList(){ const set={}; gasAll().forEach(g=>{ const m=String(g.fecha||'').slice(0,7); if(m) set[m]=1; }); set[todayISO().slice(0,7)]=1; return Object.keys(set).sort().reverse(); }
+function gasMesList(){ const set={}; gasList().forEach(g=>{ const m=String(g.fecha||'').slice(0,7); if(m) set[m]=1; }); set[todayISO().slice(0,7)]=1; return Object.keys(set).sort().reverse(); }
 function gasMesLbl(mes){ const d=cDate((mes||gasMes)+'-01'); return d?d.toLocaleDateString('es-MX',{month:'long',year:'numeric'}):(mes||''); }
 function gasId(){ return 'gas_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 
@@ -154,8 +179,8 @@ async function gasPresSave(){
 function gasCsvCell(v){ const s=String(v==null?'':v); return /[",;\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }
 function gasExportCsv(){
   if(!gasGuard()) return;
-  const list=gasFiltered(gasMes);
-  if(!list.length){ shareToast('No hay gastos que exportar con este filtro.'); return; }
+  const list=gasFiltered(gasMes).filter(g=>!g.demo);   // solo gastos reales: el ejemplo no va a contabilidad
+  if(!list.length){ shareToast('No hay gastos reales que exportar con este filtro.'); return; }
   const head=['Fecha','Hora','Categoría','Concepto','Monto','IVA','Persona','Método','Referencia','Comprobante','UUID','Estado','Registró','Nota'];
   const lines=[head].concat(list.map(g=>[g.fecha,g.hora,GAS_CATS[g.categoria]||g.categoria,g.concepto,g.monto,g.iva,gasPersonName(g.personaId),GAS_MET[g.metodo]||g.metodo,g.referencia,GAS_COMP[g.comprobante]||g.comprobante,g.uuid,g.estado,gasPersonName(g.registradoPor),g.nota])).map(r=>r.map(gasCsvCell).join(','));
   try{
@@ -176,20 +201,22 @@ function gasDayTitle(f){
 function gasRowHtml(g){
   const comp=g.comprobante==='cfdi'?['✓ Factura CFDI','ok']:g.comprobante==='ticket'?['🧾 Ticket','tk']:['⚠ Pendiente','warn'];
   const est=g.estado==='autorizado'?['✓ Autorizado','ok']:g.estado==='rechazado'?['✕ Rechazado','bad']:['· Registrado','mut'];
-  const canE=gasCanEdit(g);
-  return `<div class="gas-row">
+  const canE=!g.demo&&gasCanEdit(g);
+  const pn=gasPersonName(g.personaId), ini=pn.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
+  return `<div class="gas-row${g.demo?' demo':''}">
     <span class="gas-ico" aria-hidden="true">${GAS_ICONS[g.categoria]||'💸'}</span>
     <div class="gas-main"><b>${cE(g.concepto||'Sin concepto')}</b>
-      <small>${g.hora?cE(g.hora)+' · ':''}${cE(gasPersonName(g.personaId))} · ${cE(GAS_MET[g.metodo]||g.metodo||'sin método')}${g.referencia?' · '+cE(g.referencia):''}</small>
+      <small>${g.hora?cE(g.hora)+' · ':''}<span class="gas-mav">${cE(ini)}</span>${cE(pn)} · ${cE(GAS_MET[g.metodo]||g.metodo||'sin método')}${g.referencia?' · '+cE(g.referencia):''}</small>
       ${g.uuid?`<small class="gas-uuid">UUID ${cE(g.uuid)}</small>`:''}
     </div>
     <span class="gas-pill ${comp[1]}" title="${cE(GAS_COMP[g.comprobante]||g.comprobante)}">${comp[0]}</span>
     <span class="gas-pill est ${est[1]}">${est[0]}</span>
+    ${g.demo?'<span class="gas-pill mut">ejemplo</span>':''}
     <b class="gas-amt">${cMoney(g.monto)}</b>
     <div class="gas-acts">
       ${canE?`<button title="Editar" onclick="gasFormOpen('${g.id}')">✏️</button>`:''}
-      ${gasCanAutorizar()&&g.estado!=='autorizado'?`<button title="Autorizar" class="ok" onclick="gasAuth('${g.id}',true)">✓</button>`:''}
-      ${gasCanAutorizar()&&g.estado!=='rechazado'?`<button title="Rechazar" onclick="gasAuth('${g.id}',false)">✕</button>`:''}
+      ${!g.demo&&gasCanAutorizar()&&g.estado!=='autorizado'?`<button title="Autorizar" class="ok" onclick="gasAuth('${g.id}',true)">✓</button>`:''}
+      ${!g.demo&&gasCanAutorizar()&&g.estado!=='rechazado'?`<button title="Rechazar" onclick="gasAuth('${g.id}',false)">✕</button>`:''}
       ${canE?`<button class="danger" title="Eliminar" onclick="gasRemove('${g.id}')">🗑️</button>`:''}
     </div>
   </div>`;
@@ -244,8 +271,11 @@ function gastosView(){
   const antMes=cMonthAdd(mes+'-01',-1).slice(0,7);
   const ant=gasMesRows(antMes).reduce((n,g)=>n+(+g.monto||0),0);
   const delta=ant>0?Math.round((total-ant)/ant*100):null;
-  const hoy=todayISO(), deHoy=gasAll().filter(g=>g.fecha===hoy);
-  const pres=gasPresOf(mes), disp=pres-total, pct=pres>0?Math.min(100,Math.round(total/pres*100)):0;
+  const hoy=todayISO(), deHoy=gasList().filter(g=>g.fecha===hoy);
+  const presReal=gasPresOf(mes);
+  const presDemo=!presReal&&gasDemoOn()&&!gasAll().length;
+  const pres=presReal||(presDemo?65000:0);
+  const disp=pres-total, pct=pres>0?Math.min(100,Math.round(total/pres*100)):0;
   const pend=rowsMes.filter(g=>g.comprobante==='pendiente'), pendM=pend.reduce((n,g)=>n+(+g.monto||0),0);
   const list=gasFiltered(mes);
   const days={}; list.forEach(g=>{ (days[g.fecha]=days[g.fecha]||[]).push(g); });
@@ -255,6 +285,9 @@ function gastosView(){
   const byP={}; rowsMes.forEach(g=>{ const k=g.personaId||'?'; byP[k]=(byP[k]||0)+(+g.monto||0); });
   const people=Object.keys(byP).map(k=>({id:k,m:byP[k],n:rowsMes.filter(g=>(g.personaId||'?')===k).length})).sort((a,b)=>b.m-a.m);
   const sync=`<span class="cob-bank-sync${gasLocal?' local':''}">${gasLocal?'● Solo este navegador':'✓ Sincronizado con el equipo'}</span>`;
+  const demoBanner=gasDemoOn()
+    ? `<div class="gas-demo">🧪 Datos de <b>ejemplo</b>: ficticios, no se guardan como reales y no se pueden editar. <button class="cob-btn ghost sm" onclick="gasDemoSet(false)">Quitar datos de ejemplo</button></div>`
+    : (!gasAll().length?`<div class="gas-demo off">Todavía no hay gastos registrados. <button class="cob-btn ghost sm" onclick="gasDemoSet(true)">Ver con datos de ejemplo</button></div>`:'');
   return `<div class="gas-wrap">
     <div class="gas-head">
       <div>
@@ -264,26 +297,27 @@ function gastosView(){
           <span class="gas-badge">Vista: Línea de tiempo</span> ${sync}
         </h3>
       </div>
-      <div class="cob-btnrow"><button class="cob-btn ghost sm" onclick="cobToggleGastos()">← Volver a Cobranza</button></div>
+      <div class="gas-bar">
+        <div class="cob-search" style="max-width:230px"><input id="gas-q" type="search" placeholder="Buscar gasto, referencia, UUID…" value="${cE(gasQ)}" oninput="gasQSet(this.value)"></div>
+        <select class="gas-sel" onchange="gasSet('cat',this.value)"><option value="">Categoría</option>${Object.keys(GAS_CATS).map(k=>`<option value="${k}" ${gasCat===k?'selected':''}>${GAS_CATS[k]}</option>`).join('')}</select>
+        <select class="gas-sel" onchange="gasSet('who',this.value)"><option value="">Miembro del equipo</option>${gasStaff().map(u=>`<option value="${u.id}" ${gasWho===u.id?'selected':''}>${cE(u.name)}</option>`).join('')}</select>
+        <select class="gas-sel" onchange="gasSet('met',this.value)"><option value="">Método</option>${Object.keys(GAS_MET).map(k=>`<option value="${k}" ${gasMet===k?'selected':''}>${GAS_MET[k]}</option>`).join('')}</select>
+        ${gasComp?`<button class="cob-fchip on" onclick="gasComprobFilter('')">Por comprobar ✕</button>`:''}
+        <button class="cob-btn ghost sm" onclick="gasExportCsv()" title="Descargar el mes filtrado en CSV">⬇ CSV</button>
+        <button class="cob-btn" onclick="gasFormOpen()">＋ Registrar gasto</button>
+        <button class="cob-btn ghost sm" onclick="cobToggleGastos()">← Volver</button>
+      </div>
     </div>
+    ${demoBanner}
     <div class="gas-kpis">
       <div class="cob-kpi"><div class="lab">↑ Gastado este mes</div><div class="big">${cMoney(total)}</div>
         <div class="sub">${delta===null?'sin mes anterior':(delta>=0?'▲ +':'▼ ')+delta+'% vs '+cMesCorto(antMes)}</div></div>
       <div class="cob-kpi"><div class="lab">🎯 Presupuesto disponible</div><div class="big" style="color:${disp<0?'var(--cob-red)':'var(--cob-green)'}">${pres>0?cMoney(disp):'Sin definir'}</div>
-        <div class="sub">${pres>0?pct+'% consumido de '+cMoney(pres):'Aún no hay presupuesto del mes'}</div>
+        <div class="sub">${pres>0?pct+'% consumido de '+cMoney(pres)+(presDemo?' (ejemplo)':''):'Aún no hay presupuesto del mes'}</div>
         ${pres>0?`<div class="cob-track"><i style="width:${pct}%;background:${pct>=100?'var(--cob-red)':pct>=80?'#E8A33D':'var(--cob-green)'}"></i></div>`:''}
-        ${gasCanAutorizar()?`<a class="gas-link" onclick="gasPresOpen()">${pres>0?'Editar presupuesto':'Definir presupuesto'} →</a>`:''}</div>
+        ${gasCanAutorizar()?`<a class="gas-link" onclick="gasPresOpen()">${presReal>0?'Editar presupuesto':'Definir presupuesto'} →</a>`:''}</div>
       <div class="cob-kpi"><div class="lab">📅 Gastos de hoy</div><div class="big">${cMoney(deHoy.reduce((n,g)=>n+(+g.monto||0),0))}</div><div class="sub">${deHoy.length} movimiento(s)</div></div>
       <div class="cob-kpi"><div class="lab">🧾 Por comprobar</div><div class="big" style="color:${pend.length?'#B84A33':'var(--cob-green)'}">${cMoney(pendM)}</div><div class="sub">${pend.length} pendiente(s) de factura</div></div>
-    </div>
-    <div class="gas-bar">
-      <div class="cob-search" style="max-width:260px"><input id="gas-q" type="search" placeholder="Buscar gasto, referencia, UUID…" value="${cE(gasQ)}" oninput="gasQSet(this.value)"></div>
-      <select class="gas-sel" onchange="gasSet('cat',this.value)"><option value="">Categoría</option>${Object.keys(GAS_CATS).map(k=>`<option value="${k}" ${gasCat===k?'selected':''}>${GAS_CATS[k]}</option>`).join('')}</select>
-      <select class="gas-sel" onchange="gasSet('who',this.value)"><option value="">Miembro del equipo</option>${gasStaff().map(u=>`<option value="${u.id}" ${gasWho===u.id?'selected':''}>${cE(u.name)}</option>`).join('')}</select>
-      <select class="gas-sel" onchange="gasSet('met',this.value)"><option value="">Método</option>${Object.keys(GAS_MET).map(k=>`<option value="${k}" ${gasMet===k?'selected':''}>${GAS_MET[k]}</option>`).join('')}</select>
-      ${gasComp?`<button class="cob-fchip on" onclick="gasComprobFilter('')">Por comprobar ✕</button>`:''}
-      <button class="cob-btn ghost sm" onclick="gasExportCsv()" title="Descargar el mes filtrado en CSV">⬇ CSV</button>
-      <button class="cob-btn" style="margin-left:auto" onclick="gasFormOpen()">＋ Registrar gasto</button>
     </div>
     ${gasFormHtml()}
     ${gasPresHtml()}

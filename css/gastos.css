@@ -5,7 +5,12 @@
 .gas-mes{font:700 .78rem 'Inter',sans-serif;color:var(--cob-ink);border:1px solid var(--cob-line2);background:#fff;border-radius:9px;padding:4px 8px;text-transform:capitalize}
 .gas-badge{font:700 .64rem 'Space Grotesk';text-transform:uppercase;letter-spacing:.06em;color:var(--cob-mut);background:#F1EFE9;border:1px solid var(--cob-line2);border-radius:999px;padding:3px 10px}
 .gas-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.gas-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--cob-line);border-radius:14px;padding:10px 12px}
+.gas-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:1;min-width:280px;justify-content:flex-end}
+.gas-head .gas-bar{background:none;border:0;padding:0}
+.gas-demo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#F2F5FA;border:1px dashed #B9C7DB;color:#3B4A5C;border-radius:10px;padding:7px 11px;font-size:.72rem}
+.gas-demo.off{background:#FBFAF6;border-color:var(--cob-line2);color:var(--cob-mut)}
+.gas-row.demo{background:#FFFEFA}
+.gas-mav{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:hsl(150,32%,52%);color:#fff;font-size:.5rem;font-weight:800;margin-right:3px;vertical-align:-3px}
 .gas-sel{font:600 .76rem 'Inter',sans-serif;color:var(--cob-ink);border:1px solid var(--cob-line2);background:#fff;border-radius:9px;padding:7px 9px;max-width:180px}
 .gas-form{background:#fff;border:1px solid var(--cob-line2);border-radius:14px;padding:14px;animation:cobPop .28s var(--cob-ease) both}
 .gas-form-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
