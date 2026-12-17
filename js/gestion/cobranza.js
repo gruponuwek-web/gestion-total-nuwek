@@ -460,14 +460,16 @@ function cobGlobalView(){
   const cobMes=cCobradoMes(rows);
   const v=cBucketVencido(rows);
   const contratado=rows.reduce((n,r)=>n+cBase(r.x),0);
+  const pctCobTotal=contratado?Math.min(100,Math.round(cobrado/contratado*100)):0;
+  const pctVencTotal=porCobrar?Math.min(100,Math.round(v.total/porCobrar*100)):0;
 
   const kpis=`<div class="cob-kpis">
     <div class="cob-kpi k-blue"><div class="lab">Clientes activos</div><div class="big">${cKpiNum(activeClients.length,false)}</div><div class="sub">de ${clients.length} en cartera</div></div>
     <div class="cob-kpi"><div class="lab">Total por cobrar</div><div class="big">${cKpiNum(porCobrar)}</div><div class="sub">contratado <b>${cMoney(contratado)}</b></div>
       <div class="cob-track"><i style="width:${contratado?Math.min(100,Math.round(cobrado/contratado*100)):0}%;background:var(--cob-green)"></i></div>
-      <div class="cob-leg"><span><i class="cob-dot" style="background:var(--cob-green)"></i>Cobrado ${cMoney(cobrado)}</span></div></div>
+      <div class="cob-leg"><span><i class="cob-dot" style="background:var(--cob-green)"></i>Cobrado ${cMoney(cobrado)} · ${pctCobTotal}%</span></div></div>
     <div class="cob-kpi k-green"><div class="lab">Cobrado este mes</div><div class="big">${cKpiNum(cobMes)}</div><div class="sub">${cMesCorto(todayISO().slice(0,7))}</div></div>
-    <div class="cob-kpi k-red"><div class="lab">Vencido</div><div class="big">${cKpiNum(v.total)}</div><div class="sub">${v.n} factura(s) por cobrar</div>
+    <div class="cob-kpi k-red"><div class="lab">Vencido</div><div class="big">${cKpiNum(v.total)}</div><div class="sub">${v.n} factura(s) por cobrar · ${pctVencTotal}% del saldo</div>
       <div class="cob-leg"><span><i class="cob-dot" style="background:var(--cob-red)"></i>1–30d ${cMoney(v.d1)}</span><span>31–60d ${cMoney(v.d2)}</span><span>+60d ${cMoney(v.d3)}</span></div></div>
   </div>`;
 
@@ -522,16 +524,18 @@ function cobGlobalView(){
     </div>
   </div>`;
 
-  return kpis+`<div class="cob-grid2">
+  const gtabs=`<div class="cob-tabs" style="margin-bottom:12px"><button class="${cobGlobalTab==='panel'?'on':''}" onclick="cobGlobalTabSet('panel')">🗂 Panel</button><button class="${cobGlobalTab==='clientes'?'on':''}" onclick="cobGlobalTabSet('clientes')">👥 Clientes <span class="cob-tab-badge">${clients.length}</span></button></div>`;
+  return kpis+gtabs+(cobGlobalTab==='clientes'?table:`<div class="cob-grid2">
     <div>${cobCalendar(rows,'todas las cuentas')}</div>
     <div>${cobSidePanel(rows)}</div>
-  </div>`+table;
+  </div>`);
 }
 
 /* ---------------- vista por cliente ---------------- */
 /* ---------------- vista por cliente ---------------- */
-let cobCliTab='todos', cobPlanQ='';
+let cobCliTab='todos', cobPlanQ='', cobGlobalTab='panel';
 function cobCliTabSet(t){ cobCliTab=t||'todos'; render(); }
+function cobGlobalTabSet(t){ cobGlobalTab=t||'panel'; render(); }
 function cobPlanQSet(v){
   cobPlanQ=v; render();
   const el=document.getElementById('cob-planq');
@@ -888,9 +892,15 @@ function cobAgenda(rows){
     <div class="cob-ag-main"><b>${cE(r.c.name)}</b><span>${cE(r.p.name)} · ${cMoney(cSaldo(r.x))}</span></div>
     <span class="cob-badge ${red?'vencida':(soon?'facturado':'pendiente')}">${red?'Vencida':(soon?'Mañana':cFechaCorta(r.x.dueDate))}</span>
   </div>`;
-  const sec=(t,arr,red,soon)=>`<div class="cob-ag-sec"><div class="cob-ag-h"><span>${t}</span><span>${arr.length}</span></div>${arr.length?arr.slice(0,8).map(r=>rowHtml(r,red,soon)).join(''):'<div class="cob-ag-empty">Nada por aquí.</div>'}</div>`;
+  const cup=r=>`<div class="cob-ag-cup" onclick="cobOpenInv('${r.x.id}')" title="${cE(r.c.name)} · ${cE(r.p.name)}"><b>${cE(r.c.name)}</b><span>${cMoney(cSaldo(r.x))}</span><small>${Math.abs(cDays(hoy,r.x.dueDate))}d atraso · ${cE(r.p.name)}</small></div>`;
+  const sec=(t,arr,red,soon,esVenc)=>{
+    const inner=!arr.length?'<div class="cob-ag-empty">Nada por aquí.</div>'
+      :(esVenc?`<div class="cob-ag-cups">${arr.slice(0,12).map(cup).join('')}</div>`+(arr.length>12?`<div class="cob-hint" style="margin-top:6px">…y ${arr.length-12} más: encuéntralos en el calendario.</div>`:'')
+      :arr.slice(0,8).map(r=>rowHtml(r,red,soon)).join(''));
+    return `<details class="cob-ag-sec" open><summary class="cob-ag-h" style="cursor:pointer"><span>${t}</span><span>${arr.length}</span></summary>${inner}</details>`;
+  };
   const sum=R.criticos?`<div class="cob-remind-sum" role="status">🔔 <span><b>${R.criticos}</b> recordatorio(s) · ${R.vencidas.length} vencido(s) por ${cMoney(R.montoVencido)}, ${R.hoy.length} hoy, ${R.manana.length} mañana por ${cMoney(R.montoManana)}</span></div>`:'';
-  return sum+sec('🔴 Vencidos',overdue,true)+sec('📌 Vencen HOY',today,false)+sec('🌅 Vencen MAÑANA · 1 día antes',manana,false,true)+sec('⏭ Próximos 7 días',week,false)
+  return sum+sec('🔴 Vencidos',overdue,true,false,true)+sec('📌 Vencen HOY',today,false)+sec('🌅 Vencen MAÑANA · 1 día antes',manana,false,true)+sec('⏭ Próximos 7 días',week,false)
     +`<div class="cob-hint">Los recordatorios se calculan con las fechas reales de cada obligación. Clic en un renglón para abrir la factura y registrar el cobro.</div>`;
 }
 
@@ -1000,14 +1010,15 @@ function cobCalendar(rows,scopeLabel){
   const sHoy=stat(todos.filter(r=>r.x.dueDate===hoy));
   const sSem=stat(todos.filter(r=>r.x.dueDate>=semana[0]&&r.x.dueDate<=semana[6]));
   const sMes=stat(todos.filter(r=>(r.x.dueDate||'').slice(0,7)===hoy.slice(0,7)));
-  const sumCard=(lab,o)=>`<div class="cob-cal-sumcard"><small>${lab}</small><b>${cMoney(o.m)}</b><span>${o.n} cobro${o.n===1?'':'s'}</span></div>`;
+  const sumMini=(lab,o)=>`<div class="cob-cal-summini"><small>${lab}</small><b>${cMoney(o.m)}</b><span>${o.n} cobro${o.n===1?'':'s'}</span></div>`;
+  const sumCard=`<div class="cob-cal-sumcard cob-cal-sumone">${sumMini('Hoy',sHoy)}<span class="cob-cal-sumsep"></span>${sumMini('Esta semana',sSem)}<span class="cob-cal-sumsep"></span>${sumMini('Este mes',sMes)}</div>`;
   const d0=cDate(ym+'-01');
   const mesLbl=d0?(d0.toLocaleDateString('es-MX',{month:'long',year:'numeric'})):ym;
   const lbl=cobCalMode==='mes'?mesLbl.charAt(0).toUpperCase()+mesLbl.slice(1):cFechaCorta(semana[0])+' – '+cFechaCorta(semana[6]);
   return `<div class="cob-panel cob-cal-panel">
     <div class="cob-panel-h cob-cal-head">
       <div><h3>🗓 Calendario de cobranza</h3><span class="cob-mut" style="font-size:.72rem">No fiscal · ${cE(scopeLabel)}</span></div>
-      <div class="cob-cal-sumcards">${sumCard('Hoy',sHoy)}${sumCard('Esta semana',sSem)}${sumCard('Este mes',sMes)}</div>
+      <div class="cob-cal-sumcards">${sumCard}</div>
     </div>
     <div class="cob-panel-b">
       <div class="cob-cal-tools">
@@ -1894,9 +1905,10 @@ function cobFacPrint(){
     .totals .r.tot b{color:#f7dc8d}
     .note{margin-top:22px;padding:10px 13px;border-left:3px solid var(--gold);background:#fffbe9;border-radius:0 8px 8px 0;font-size:11.5px;color:#6b520d}
     footer{margin-top:26px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:14px;color:var(--mut);font-size:10.5px}
+    .wm{position:fixed;top:44%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);font:800 84px Arial,sans-serif;letter-spacing:.08em;color:rgba(180,50,30,.08);z-index:0;pointer-events:none}
     @media print{.doc{padding:0} body{-webkit-print-color-adjust:exact;print-color-adjust:exact} @page{margin:14mm}}
     @media(max-width:640px){.cols{grid-template-columns:1fr}.doc{padding:20px 16px}}`;
-  const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Borrador de factura · '+cE(c.name)+'</title><style>'+css+'</style></head><body><div class="doc">'+
+  const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Borrador de factura · '+cE(c.name)+'</title><style>'+css+'</style></head><body><div class="doc"><div class="wm">BORRADOR</div>'+
     '<header><div class="brand"><span class="logo">N</span><div><b>Nuwek</b><small>Gestión Nuwek</small></div></div>'+
     '<div class="doc-type"><h1>Borrador de factura</h1><span class="tag">NO ES UN CFDI</span><div class="meta">'+cE(fecha)+'</div></div></header>'+
     '<div class="cols"><div class="box"><h2>Emisor</h2><p><b>Nuwek</b></p><p>RFC: '+cE(COB_RFC_NUWEK)+'</p><p>Gestión Nuwek</p></div>'+
