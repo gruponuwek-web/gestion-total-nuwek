@@ -261,7 +261,7 @@ function gasFormHtml(){
     <div class="gas-form-grid">
       <div class="cob-field"><label>Fecha</label><input id="gas-f-fecha" type="date" value="${f.fecha||todayISO()}"></div>
       <div class="cob-field"><label>Categoría</label><select id="gas-f-cat">${optsM}</select>${hint('Para agrupar en los reportes.')}</div>
-      <div class="cob-field"><label>Quién hizo el gasto</label><select id="gas-f-persona">${optsP}</select>${hint('La persona que gastó, no quien lo captura.')}</div>
+      <div class="cob-field" style="grid-column:1/-1"><label>Quién hizo el gasto</label><select id="gas-f-persona">${optsP}</select>${hint('La persona que gastó, no quien lo captura.')}</div>
     </div>
     <div class="gas-form-sec">3 · ¿Cómo se pagó y con qué comprobante?</div>
     <div class="gas-form-grid">
@@ -276,7 +276,7 @@ function gasFormHtml(){
       <div class="cob-field" style="grid-column:1/-1"><label>Nota</label><input id="gas-f-nota" value="${cE(f.nota||'')}" placeholder="Ej. autorizado por Estrella para el viaje"></div>
     </div>
     </div>
-    <div class="cob-modal-foot"><button class="cob-btn ghost" onclick="gasFormClose()">Cancelar</button><button class="cob-btn" onclick="gasFormSave()">${edit?'💾 Guardar cambios':'💾 Guardar gasto'}</button></div>
+    <div class="cob-modal-foot"><button class="cob-btn ghost" onclick="gasFormClose()">Cancelar</button><button class="cob-btn gas-save" onclick="gasFormSave()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>${edit?'Guardar cambios':'Guardar gasto'}</button></div>
   </div></div>`;
 }
 function gasPresHtml(){
