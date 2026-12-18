@@ -834,6 +834,10 @@ function gsPersona_(who, acts, hechas, hoy, dry) {
       const fix = (x) => (x.dateTime ? Object.assign({ date: null }, x) : Object.assign({ dateTime: null, timeZone: null }, x));
       if (call('patch', GS_API + '/' + encodeURIComponent(ev.id), { summary: b.summary, start: fix(b.start), end: fix(b.end) })) res.movidas++; n++;
     }
+    /* aviso pendiente: si el evento es reciente y aún no se avisó (p. ej. el puente se actualizó después de
+       crearlo), se manda ahora. gsNotify_ recuerda lo enviado: nunca se repite. */
+    if (!dry && a.notify && a.notify.length && ev.created && Date.now() - Date.parse(ev.created) < 86400000)
+      res.avisos = (res.avisos || 0) + gsNotify_(a);
   });
   // [GOOGLE · TERMINADAS 2026-12-01] lo terminado ya NO se borra de Google: se queda como registro de lo que se hizo
   return res;
