@@ -674,6 +674,8 @@ const GS_API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
 //  - Compañeros de Nuwek («equipo») con correo en su ficha que NO tienen Google conectado al Puente (los conectados ya reciben su propio evento).
 //  - Contactos del cliente («invitados») con correo, solo si GS_INV_CLIENTES = true.
 // Para no mandar de golpe invitaciones de series ya agendadas: solo sesiones de los próximos GS_INV_DIAS días o creadas desde GS_INV_DESDE.
+// [CITAS · AVISO A TODOS 2026-12-18] quien NO recibe la invitación de Google (p. ej. el equipo conectado a Google, que solo
+// tiene su copia del evento) recibe un correo de aviso del puente al crearse la sesión (gsNotify_), sin duplicar correos.
 const GS_INV_EQUIPO = true, GS_INV_CLIENTES = true, GS_INV_DIAS = 14, GS_INV_DESDE = '2026-11-27';
 
 function sbAll_(path) {
@@ -737,6 +739,16 @@ function gsActs_(whos) {
     if (GS_INV_CLIENTES) (s.invitados || []).forEach((id) => { if (mailCli[id]) out.push(mailCli[id]); });
     return out.filter((m, i) => out.indexOf(m) === i);
   };
+  /* a quién hay que avisarle por correo del puente: participantes con correo que NO reciben la
+     invitación de Google (equipo con Google conectado, que solo tiene su copia del evento) */
+  const avisos = (s, invited) => {
+    const had = {}; (invited || []).forEach((m) => { had[m] = 1; });
+    const out = [];
+    const add = (m) => { m = String(m || '').trim().toLowerCase(); if (!m || m.indexOf('@') < 0 || had[m] || out.indexOf(m) >= 0) return; out.push(m); };
+    (s.team || []).forEach((id) => add(mailStaff[id]));
+    (s.invitados || []).forEach((id) => add(mailCli[id]));
+    return out;
+  };
   const por = {}, hechas = {}; whos.forEach((w) => { por[w] = []; });
   tareas.forEach((t) => {
     const p = proys[t.proyecto_id];
@@ -747,13 +759,35 @@ function gsActs_(whos) {
       if (!p || s.isSeries || !s.date || s.date < hoy || s.date > lim) return;
       whos.forEach((w) => {
         const rol = s.personId === w ? 'resp' : (s.team || []).indexOf(w) >= 0 ? 'equipo' : (s.invitados || []).indexOf(w) >= 0 ? 'invitado' : '';
-        if (rol) por[w].push({ key: s.id, s, t, p, rol, inv: rol === 'resp' ? asistentes(s) : [] });
+        if (rol) por[w].push({ key: s.id, s, t, p, rol, inv: rol === 'resp' ? asistentes(s) : [], notify: rol === 'resp' ? avisos(s, asistentes(s)) : [] });
       });
     });
     if (p && !cerrada && t.responsible_id && por[t.responsible_id] && t.due_date && t.due_date >= hoy && t.due_date <= lim)
       por[t.responsible_id].push({ key: 'due_' + t.id, due: true, t, p });
   });
   return { hoy, por, hechas, nTareas: tareas.length };
+}
+
+/* aviso por correo a los participantes que no reciben la invitación de Google. Una sola vez por sesión
+   (se recuerda en las propiedades del script). Devuelve cuántos correos mandó. */
+function gsNotify_(a) {
+  if (!a || !a.notify || !a.notify.length) return 0;
+  const s = a.s, t = a.t, p = a.p || {};
+  const props = PropertiesService.getScriptProperties(), key = 'GAVISO:' + s.id;
+  if (props.getProperty(key)) return 0;
+  const hora = String(s.time || '').slice(0, 5);
+  const cuando = (s.date || '') + (hora ? ' a las ' + hora : '');
+  const meet = ((s.links || []).map((l) => l && l.url).filter(Boolean).find((u) => /meet\.google\.com/.test(u))) || '';
+  const subject = '📅 Reunión: ' + (s.name || 'Cita') + (cuando ? ' · ' + cuando : '');
+  const body = ['Hola,', '', 'Tienes una reunión agendada en el portal de Gestión Nuwek:', '',
+    '• Reunión: ' + (s.name || 'Cita'), '• Cuándo: ' + (cuando || 'por definir'),
+    '• Proyecto: ' + (p.name || '') + (t && t.name ? ' · ' + t.name : ''),
+    meet ? '• Enlace: ' + meet : '', '', 'Entra al portal para ver los detalles y confirmar tu asistencia.', '', 'Equipo Nuwek'].filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n');
+  try {
+    MailApp.sendEmail({ to: a.notify.join(','), subject, body, name: 'Nuwek' });
+    props.setProperty(key, String(Date.now()));
+    return a.notify.length;
+  } catch (e) { console.warn('Aviso por correo: ' + (e.message || e)); return 0; }
 }
 
 /* devuelve {creadas, movidas, quitadas, errores} — dry=true solo cuenta (para el diagnóstico) */
@@ -790,7 +824,7 @@ function gsPersona_(who, acts, hechas, hoy, dry) {
   acts.forEach((a) => {
     if (n >= 60) return;
     const b = gsBody_(a), ev = ya[a.key];
-    if (!ev) { if (call('post', GS_API + (b.attendees ? '?sendUpdates=all' : ''), b)) { res.creadas++; if (b.attendees) res.invitados = (res.invitados || 0) + b.attendees.length; } n++; return; }
+    if (!ev) { if (call('post', GS_API + (b.attendees ? '?sendUpdates=all' : ''), b)) { res.creadas++; if (b.attendees) res.invitados = (res.invitados || 0) + b.attendees.length; if (!dry) res.avisos = (res.avisos || 0) + gsNotify_(a); } n++; return; }
     if (b.attendees) {   // al evento que ya existe se le suman los invitados que le falten (nunca se quita a nadie)
       const ya2 = (ev.attendees || []).map((x) => String(x.email || '').toLowerCase());
       const nuevos = b.attendees.filter((x) => ya2.indexOf(x.email) < 0);
@@ -800,6 +834,10 @@ function gsPersona_(who, acts, hechas, hoy, dry) {
       const fix = (x) => (x.dateTime ? Object.assign({ date: null }, x) : Object.assign({ dateTime: null, timeZone: null }, x));
       if (call('patch', GS_API + '/' + encodeURIComponent(ev.id), { summary: b.summary, start: fix(b.start), end: fix(b.end) })) res.movidas++; n++;
     }
+    /* aviso pendiente: si el evento es reciente y aún no se avisó (p. ej. el puente se actualizó después de
+       crearlo), se manda ahora. gsNotify_ recuerda lo enviado: nunca se repite. */
+    if (!dry && a.notify && a.notify.length && ev.created && Date.now() - Date.parse(ev.created) < 86400000)
+      res.avisos = (res.avisos || 0) + gsNotify_(a);
   });
   // [GOOGLE · TERMINADAS 2026-12-01] lo terminado ya NO se borra de Google: se queda como registro de lo que se hizo
   return res;
@@ -816,7 +854,7 @@ function gcalServidor() {
     const A = gsActs_(whos);
     if (!A.nTareas) { console.warn('Supabase devolvió 0 tareas: no se toca nada.'); return; }
     whos.forEach((w) => {
-      try { const r = gsPersona_(w, A.por[w], A.hechas, A.hoy, false); if (r.creadas || r.movidas || r.quitadas || r.errores) console.log(w + ': ' + JSON.stringify(r)); }
+      try { const r = gsPersona_(w, A.por[w], A.hechas, A.hoy, false); if (r.creadas || r.movidas || r.quitadas || r.errores || r.avisos || r.invitados) console.log(w + ': ' + JSON.stringify(r)); }
       catch (e) { console.warn('Google ' + w + ': ' + e.message); }
     });
   } finally { lock.releaseLock(); }
