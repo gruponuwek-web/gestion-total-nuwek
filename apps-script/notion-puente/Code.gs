@@ -854,7 +854,7 @@ function gcalServidor() {
     const A = gsActs_(whos);
     if (!A.nTareas) { console.warn('Supabase devolvió 0 tareas: no se toca nada.'); return; }
     whos.forEach((w) => {
-      try { const r = gsPersona_(w, A.por[w], A.hechas, A.hoy, false); if (r.creadas || r.movidas || r.quitadas || r.errores) console.log(w + ': ' + JSON.stringify(r)); }
+      try { const r = gsPersona_(w, A.por[w], A.hechas, A.hoy, false); if (r.creadas || r.movidas || r.quitadas || r.errores || r.avisos || r.invitados) console.log(w + ': ' + JSON.stringify(r)); }
       catch (e) { console.warn('Google ' + w + ': ' + e.message); }
     });
   } finally { lock.releaseLock(); }
