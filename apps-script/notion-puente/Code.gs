@@ -778,11 +778,15 @@ function gsNotify_(a) {
   const hora = String(s.time || '').slice(0, 5);
   const cuando = (s.date || '') + (hora ? ' a las ' + hora : '');
   const meet = ((s.links || []).map((l) => l && l.url).filter(Boolean).find((u) => /meet\.google\.com/.test(u))) || '';
+  const base = prop_('GN_URL') || '';
+  const portal = base && t && t.id ? base + '#/tarea/' + encodeURIComponent(t.id) : '';
   const subject = '📅 Reunión: ' + (s.name || 'Cita') + (cuando ? ' · ' + cuando : '');
   const body = ['Hola,', '', 'Tienes una reunión agendada en el portal de Gestión Nuwek:', '',
     '• Reunión: ' + (s.name || 'Cita'), '• Cuándo: ' + (cuando || 'por definir'),
     '• Proyecto: ' + (p.name || '') + (t && t.name ? ' · ' + t.name : ''),
-    meet ? '• Enlace: ' + meet : '', '', 'Entra al portal para ver los detalles y confirmar tu asistencia.', '', 'Equipo Nuwek'].filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n');
+    meet ? '• Enlace de la videollamada: ' + meet : '',
+    portal ? '• Abrir en el portal (ahí confirmas tu asistencia): ' + portal : '',
+    '', 'Entra al portal para ver los detalles y confirmar tu asistencia.', '', 'Equipo Nuwek'].filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n');
   try {
     MailApp.sendEmail({ to: a.notify.join(','), subject, body, name: 'Nuwek' });
     props.setProperty(key, String(Date.now()));
