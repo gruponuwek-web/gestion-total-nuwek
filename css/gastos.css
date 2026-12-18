@@ -21,6 +21,7 @@
 .gas-pres-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px}
 .gas-pres-grid .cob-field{margin-bottom:10px}
 .gas-form-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+.gas-modal-card{max-width:720px}
 .gas-form-help{font-size:.74rem;color:#3D4A43;background:#F7F5EC;border:1px solid var(--cob-line);border-radius:9px;padding:8px 10px;margin-bottom:10px;line-height:1.4}
 .gas-form-sec{font-family:'Space Grotesk';font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--cob-green);border-bottom:1px solid var(--cob-line);padding-bottom:4px;margin:10px 0 8px}
 .gas-hint{font-size:.64rem;color:var(--cob-mut);margin-top:3px;line-height:1.3}

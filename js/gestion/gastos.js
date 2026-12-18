@@ -108,9 +108,8 @@ function gasFormOpen(id){
   const g=id?gasAll().find(z=>z.id===id):null;
   if(g&&!gasCanEdit(g)){ alert('Solo Estrella o Carlos pueden editar gastos registrados por otra persona.'); return; }
   gasPresForm=false; gasFormErr='';
-  gasForm=g?JSON.parse(JSON.stringify(g)):{id:'',fecha:todayISO(),hora:new Date().toTimeString().slice(0,5),categoria:'operacion',concepto:'',monto:'',personaId:currentUser,metodo:'transferencia',referencia:'',comprobante:'pendiente',uuid:'',proyectoId:'',nota:'',estado:'registrado'};
+  gasForm=g?JSON.parse(JSON.stringify(g)):{id:'',fecha:todayISO(),hora:'',categoria:'operacion',concepto:'',monto:'',personaId:currentUser,metodo:'transferencia',referencia:'',comprobante:'pendiente',uuid:'',proyectoId:'',nota:'',estado:'registrado'};
   render();
-  cobScrollTo('#gas-form-panel','start');   // te lleva directo al formulario
   setTimeout(()=>{ const el=document.getElementById('gas-f-conc'); if(el) el.focus({preventScroll:true}); },160);
 }
 function gasFormClose(){ gasForm=null; gasFormErr=''; render(); }
@@ -118,7 +117,7 @@ function gasFormClose(){ gasForm=null; gasFormErr=''; render(); }
 function gasFormRead(){
   if(!gasForm) return;
   const v=id=>val(id);
-  Object.assign(gasForm,{fecha:v('gas-f-fecha'),hora:v('gas-f-hora'),categoria:v('gas-f-cat'),concepto:v('gas-f-conc'),monto:v('gas-f-monto'),personaId:v('gas-f-persona'),metodo:v('gas-f-met'),referencia:v('gas-f-ref'),comprobante:v('gas-f-comp'),uuid:v('gas-f-uuid'),proyectoId:v('gas-f-proy'),nota:v('gas-f-nota')});
+  Object.assign(gasForm,{fecha:v('gas-f-fecha'),categoria:v('gas-f-cat'),concepto:v('gas-f-conc'),monto:v('gas-f-monto'),personaId:v('gas-f-persona'),metodo:v('gas-f-met'),referencia:v('gas-f-ref'),comprobante:v('gas-f-comp'),uuid:v('gas-f-uuid'),proyectoId:v('gas-f-proy'),nota:v('gas-f-nota')});
 }
 function gasIvaCalc(){
   const m=+val('gas-f-monto')||0, iva=Math.round((m-m/1.16)*100)/100, el=document.getElementById('gas-f-iva');
@@ -216,7 +215,7 @@ function gasRowHtml(g){
   return `<div class="gas-row${g.demo?' demo':''}">
     <span class="gas-ico" aria-hidden="true">${GAS_ICONS[g.categoria]||'💸'}</span>
     <div class="gas-main"><b>${cE(g.concepto||'Sin concepto')}</b>
-      <small>${g.hora?cE(g.hora)+' · ':''}<span class="gas-mav">${cE(ini)}</span>${cE(pn)} · ${cE(GAS_MET[g.metodo]||g.metodo||'sin método')}${g.referencia?' · '+cE(g.referencia):''}</small>
+      <small><span class="gas-mav">${cE(ini)}</span>${cE(pn)} · ${cE(GAS_MET[g.metodo]||g.metodo||'sin método')}${g.referencia?' · '+cE(g.referencia):''}</small>
       ${g.uuid?`<small class="gas-uuid">UUID ${cE(g.uuid)}</small>`:''}
     </div>
     <span class="gas-pill ${comp[1]}" title="${cE(GAS_COMP[g.comprobante]||g.comprobante)}">${comp[0]}</span>
@@ -247,9 +246,10 @@ function gasFormHtml(){
   const optsProj=(store.d.projects||[]).filter(p=>p.status!=='cancelled').map(p=>`<option value="${p.id}" ${f.proyectoId===p.id?'selected':''}>${cE(p.name)} · ${cE((store.client(p.clientId)||{}).name||'')}</option>`).join('');
   const monto=+f.monto||0, iva=monto>0?Math.round((monto-monto/1.16)*100)/100:0;
   const hint=t=>`<div class="gas-hint">${t}</div>`;
-  return `<div class="gas-form" id="gas-form-panel">
-    <div class="gas-form-h"><b>${edit?'✏️ Editar gasto':'💸 Registrar gasto'}</b><button class="x" onclick="gasFormClose()" title="Cerrar">×</button></div>
-    <div class="gas-form-help">Solo <b>Concepto</b> y <b>Monto</b> son obligatorios (los que llevan ★). Lo demás es para saber <b>quién</b> gastó, <b>cómo</b> se pagó y si hay <b>comprobante</b>. Ejemplo: «Gasolina camioneta reparto» · $1,200 · Viáticos · TDC BBVA *4821.</div>
+  return `<div class="cob-modal gas-modal" onclick="if(event.target===this)gasFormClose()"><div class="cob-modal-card gas-modal-card">
+    <div class="cob-modal-head"><div><h3>${edit?'✏️ Editar gasto':'💸 Registrar gasto'}</h3><div class="cob-mut" style="font-size:.76rem;margin-top:2px">Solo Concepto y Monto son obligatorios ★</div></div><button class="x" onclick="gasFormClose()" title="Cerrar">×</button></div>
+    <div class="cob-modal-body">
+    <div class="gas-form-help">Lo demás es para saber <b>quién</b> gastó, <b>cómo</b> se pagó y si hay <b>comprobante</b>. Ejemplo: «Gasolina camioneta reparto» · $1,200 · Viáticos · TDC BBVA *4821.</div>
     ${gasFormErr?`<div class="gas-err">⚠ ${cE(gasFormErr)}</div>`:''}
     <div class="gas-form-sec">1 · ¿Qué se gastó y cuánto?</div>
     <div class="gas-form-grid">
@@ -260,7 +260,6 @@ function gasFormHtml(){
     <div class="gas-form-sec">2 · ¿Cuándo y quién?</div>
     <div class="gas-form-grid">
       <div class="cob-field"><label>Fecha</label><input id="gas-f-fecha" type="date" value="${f.fecha||todayISO()}"></div>
-      <div class="cob-field"><label>Hora</label><input id="gas-f-hora" type="time" value="${f.hora||''}"></div>
       <div class="cob-field"><label>Categoría</label><select id="gas-f-cat">${optsM}</select>${hint('Para agrupar en los reportes.')}</div>
       <div class="cob-field"><label>Quién hizo el gasto</label><select id="gas-f-persona">${optsP}</select>${hint('La persona que gastó, no quien lo captura.')}</div>
     </div>
@@ -276,8 +275,9 @@ function gasFormHtml(){
       <div class="cob-field" style="grid-column:1/-1"><label>Proyecto / cliente</label><select id="gas-f-proy"><option value="">— sin proyecto —</option>${optsProj}</select></div>
       <div class="cob-field" style="grid-column:1/-1"><label>Nota</label><input id="gas-f-nota" value="${cE(f.nota||'')}" placeholder="Ej. autorizado por Estrella para el viaje"></div>
     </div>
-    <div class="gas-form-foot"><button class="cob-btn ghost" onclick="gasFormClose()">Cancelar</button><button class="cob-btn" onclick="gasFormSave()">${edit?'💾 Guardar cambios':'💾 Guardar gasto'}</button></div>
-  </div>`;
+    </div>
+    <div class="cob-modal-foot"><button class="cob-btn ghost" onclick="gasFormClose()">Cancelar</button><button class="cob-btn" onclick="gasFormSave()">${edit?'💾 Guardar cambios':'💾 Guardar gasto'}</button></div>
+  </div></div>`;
 }
 function gasPresHtml(){
   if(!gasPresForm) return '';
@@ -363,3 +363,6 @@ function gastosView(){
     </div>
   </div>`;
 }
+
+/* Esc cierra la ventana del gasto (no la de presupuesto, que es en línea) */
+if(typeof document!=='undefined'&&document.addEventListener) document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&gasForm){ ev.preventDefault(); ev.stopPropagation(); gasFormClose(); } },true);
