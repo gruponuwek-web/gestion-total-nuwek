@@ -777,7 +777,8 @@ function gsNotify_(a) {
   if (props.getProperty(key)) return 0;
   const hora = String(s.time || '').slice(0, 5);
   const cuando = (s.date || '') + (hora ? ' a las ' + hora : '');
-  const meet = ((s.links || []).map((l) => l && l.url).filter(Boolean).find((u) => /meet\.google\.com/.test(u))) || '';
+  const lug = (s.sesion || {}).lugar || {};
+  const meet = (lug.tipo !== 'presencial' && /^https:\/\//.test(lug.link || '')) ? lug.link : (((s.links || []).map((l) => l && l.url).filter(Boolean).find((u) => /meet\.google\.com/.test(u))) || '');
   const base = prop_('GN_URL') || '';
   const portal = base && t && t.id ? base + '#/tarea/' + encodeURIComponent(t.id) : '';
   const subject = '📅 Reunión: ' + (s.name || 'Cita') + (cuando ? ' · ' + cuando : '');
