@@ -558,6 +558,7 @@ function handle_(b) {
   if (b.action === 'login') return login_(b);
   if (/^g(token|link|unlink)$/.test(b.action || '')) return gauth_(b, checkPass_(b.st));
   if (b.action === 'citaCorreo') return citaCorreo_(b, checkPass_(b.st));   // no necesita Notion
+  if (b.action === 'gcalNow') { checkPass_(b.st); gcalServidor(); return { ok: true }; }   // sincroniza Google al momento (sin esperar los 10 min)
   if (!token_() || !db_()) throw err_('Faltan NOTION_TOKEN y/o NOTION_DB_CITAS en las propiedades del script.', 'config', 500);
   checkPass_(b.st);
   if (b.action === 'ping') return { ok: true, db: dbTag_() };

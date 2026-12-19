@@ -5140,7 +5140,7 @@ function saveSubModal(){
   }
   if(document.getElementById('sm-dep')){ patch.dependsOn=val('sm-dep')||null; patch.fija=!!(document.getElementById('sm-fija')||{}).checked; }
   if(s.unida){ const R=citaRoot(t,s); const chg=(patch.date!==undefined&&patch.date!==R.s.date)||((patch.time||'')!==(R.s.time||'')); if(chg){ joinAsk={tid,sid,patch,name}; render(); return; } }
-  depApply(tid,sid,patch,()=>{ logEvent(tid,'Editó la subtarea «'+name+'»'); subEd=null; render(); });
+  depApply(tid,sid,patch,()=>{ logEvent(tid,'Editó la subtarea «'+name+'»'); subEd=null; render(); if(typeof gcalNudge==='function') gcalNudge(); });
 }
 function cpToggle(id){ if(!clientPop) return; const i=clientPop.sel.indexOf(id); if(i>=0) clientPop.sel.splice(i,1); else clientPop.sel.push(id); }
 function cpShowAdd(){ clientPop.adding=true; render(); setTimeout(()=>{ const el=document.getElementById('cp-name'); if(el) el.focus(); },0); }
@@ -5156,7 +5156,7 @@ function cpSave(){ const {tid,sid,sel}=clientPop; const t=store.task(tid); const
   team.forEach(id=>{ if(!old.includes(id)){ info[id]={by:currentUser,ts:now}; delete ack[id]; } }); old.forEach(id=>{ if(!team.includes(id)){ delete info[id]; delete ack[id]; } });
   if(sub.isSeries){ const sr=Object.assign({},sub.series); sr.tpl=Object.assign({},sr.tpl,{invitados:sel.slice(),team,teamInfo:info,teamAck:ack}); store.updateSubtask(tid,sid,{series:sr}); }
   else store.updateSubtask(tid,sid,{invitados:sel.slice(),team,teamInfo:info,teamAck:ack});
-  logEvent(tid,'Actualizó los participantes de una subtarea (cliente y equipo Nuwek)'); clientPop=null; render(); }
+  logEvent(tid,'Actualizó los participantes de una subtarea (cliente y equipo Nuwek)'); clientPop=null; render(); if(typeof gcalNudge==='function') gcalNudge(); }
 function clientPopModal(){
   const t=store.task(clientPop.tid); const s=t&&(t.subtasks||[]).find(x=>x.id===clientPop.sid); if(!s){ clientPop=null; return ''; }
   const c=store.client((store.project(t.projectId)||{}).clientId)||{name:'',people:[]}; const people=c.people||[];
