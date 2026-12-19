@@ -5383,7 +5383,7 @@ function viewPublicSession(){
       <div class="ps-card"><h4>👥 Quiénes participan por Nuwek</h4><div class="ps-people">${nuwek}</div><div class="muted" style="font-size:.74rem;margin-top:4px">Toca una foto para escribirles o llamarles.</div>${cli?`<h4 style="margin-top:14px">Por parte de ${mdEsc(c.name)}</h4>${cli}`:''}</div>
       <div class="ps-card"><h4>📍 Lugar</h4>${lugarHtml}</div>
       <div class="ps-card"><h4>📋 Temario</h4>${tem}${canAdd?`<button class="btn ghost sm" style="margin-top:10px" onclick="openSesModal('tema')">＋ Agregar un tema</button>`:''}</div></div>
-    ${citaKind(s)==='interna'?'':actions}</div>${''}</div>`; }
+    ${actions}</div>${''}</div>`; }
 function closePublicSes(){ publicSes=null; render(); }
 function openSesModal(type,extra){ sesModal=Object.assign({type},extra||{}); render(); setTimeout(()=>{ const el=document.getElementById('ps-in'); if(el) el.focus(); },30); }
 function closeSesModal(){ sesModal=null; render(); }
@@ -5412,7 +5412,7 @@ function sesEnviar(estado){ const r=(val('ps-in')||'').trim(); const fe=estado==
    (si la cita todavía acepta respuesta; si ya respondió, solo se ve la página) */
 function sesAutoAccion(n){ if(!publicSes||!publicSes.acc) return; const f=sesFind(); if(!f) return;
   if(!f.ok){ if((n||0)<20) setTimeout(()=>sesAutoAccion((n||0)+1),500); return; }   // los datos aún no llegan
-  const a=publicSes.acc; publicSes.acc=''; if(!sesCanRespond(f.s)||citaKind(f.s)==='interna') return;
+  const a=publicSes.acc; publicSes.acc=''; if(!sesCanRespond(f.s)) return;
   openSesModal(a==='confirmar'?'confirmar':a==='cancelar'?'cancelado':'reprogramar'); }
 function sesConfirmar(){ if(confirm('¿Confirmas tu asistencia a esta sesión?')) sesRespond('confirmado',''); }
 async function sesAgregarTema(){ const ti=(val('ps-in')||'').trim(); if(ti.length<2){ alert('Escribe el tema.'); return; } const f=sesFind(); if(!f||!f.ok) return;

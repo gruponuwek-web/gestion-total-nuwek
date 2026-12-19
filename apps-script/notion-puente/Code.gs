@@ -786,13 +786,13 @@ function gsNotify_(a) {
   const lug = (s.sesion || {}).lugar || {};
   const meet = (lug.tipo !== 'presencial' && /^https:\/\//.test(lug.link || '')) ? lug.link : (((s.links || []).map((l) => l && l.url).filter(Boolean).find((u) => /meet\.google\.com/.test(u))) || '');
   const base = prop_('GN_URL') || '';
-  const portal = base && t && t.id ? base + '#/tarea/' + encodeURIComponent(t.id) : '';
+  const portal = base && t && t.id ? (s.shareToken ? cmLink_(base, t.id, s, '') : base + '#/tarea/' + encodeURIComponent(t.id)) : '';
   const subject = '📅 Reunión: ' + (s.name || 'Cita') + (cuando ? ' · ' + cuando : '');
   const lines = ['Hola,', '', 'Tienes una reunión agendada en el portal de Gestión Nuwek:', '',
     '• Reunión: ' + (s.name || 'Cita'), '• Cuándo: ' + (cuando || 'por definir'),
     '• Proyecto: ' + (p.name || '') + (t && t.name ? ' · ' + t.name : '')];
   if (meet) lines.push('', '🎥 Entrar a la videollamada:', meet);
-  if (portal) lines.push('', '✅ Confirma tu asistencia en el portal:', portal);
+  if (portal) lines.push('', s.shareToken ? '✅ Confirma, reprograma o cancela tu asistencia:' : '✅ Confirma tu asistencia en el portal:', portal);
   lines.push('', 'Equipo Nuwek');
   const body = lines.join('\n');
   try {

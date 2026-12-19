@@ -86,6 +86,19 @@ function notionGoogleData(g){
   return d;
 }
 
+/* token estable de la cita para el enlace de respuesta (#/sesion/…): confirma, reprograma o cancela sin entrar a
+   buscar la tarea. Se genera una sola vez y se guarda en la cita (mismo token que usa «Copiar link de la sesión»). */
+function notionEnsureShareToken(s, t){
+  if (!s || !s.sesion) return '';
+  if (s.shareToken) return s.shareToken;
+  try{
+    const tok = Math.random().toString(36).slice(2,8) + Math.random().toString(36).slice(2,8);
+    store.updateSubtask(t.id, s.id, { shareToken: tok });
+    s.shareToken = tok;
+    return tok;
+  }catch(_){ return ''; }
+}
+
 /* lo que viaja a Notion de una cita */
 function notionCitaData(x){
   const { s, t, p, c, est } = x;
@@ -100,6 +113,7 @@ function notionCitaData(x){
   const lugar = ses.lugar && ses.lugar.tipo === 'presencial' ? ('Presencial' + (ses.lugar.direccion ? ' · ' + ses.lugar.direccion : '')) : 'Videollamada';
   const inv = (s.invitados || []).map(id => ((c && c.people) || []).find(pp => pp.id === id)).filter(Boolean);
   const resp = store.person(s.personId) || {};
+  notionEnsureShareToken(s, t);   // deja listo el enlace de respuesta (confirmar / reprogramar / cancelar)
   const nm = s.notionMinuta && s.notionMinuta.url ? { minuta: s.notionMinuta.url } : {};   // solo si ya se encontró: así no se reenvían las demás
   const mp = notionMinutasPortal(s); if (mp.length) nm.minutasPortal = mp;                // minutas cerradas del portal (solo si hay)
   return Object.assign({
