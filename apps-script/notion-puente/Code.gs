@@ -415,6 +415,12 @@ function properties_(s, c) {
 }
 function upsertCita_(c) {
   if (!c || typeof c.sid !== 'string' || !c.sid) throw err_('Falta el id de la cita', 'cita', 400);
+  /* se aprende el enlace del portal la primera vez (lo manda el navegador): así el correo de aviso
+     puede enlazar a confirmar la asistencia sin configurar nada a mano */
+  try {
+    const base = cmBase_(String(c.portal || '').split('#')[0]);
+    if (base && !prop_('GN_URL')) PropertiesService.getScriptProperties().setProperty('GN_URL', base);
+  } catch (_) {}
   let s = ensureId_();
   if (c.minuta && !s.map.minuta) s = ensureMinuta_();
   const idp = s.map.id, props = properties_(s, c);
@@ -782,12 +788,13 @@ function gsNotify_(a) {
   const base = prop_('GN_URL') || '';
   const portal = base && t && t.id ? base + '#/tarea/' + encodeURIComponent(t.id) : '';
   const subject = '📅 Reunión: ' + (s.name || 'Cita') + (cuando ? ' · ' + cuando : '');
-  const body = ['Hola,', '', 'Tienes una reunión agendada en el portal de Gestión Nuwek:', '',
+  const lines = ['Hola,', '', 'Tienes una reunión agendada en el portal de Gestión Nuwek:', '',
     '• Reunión: ' + (s.name || 'Cita'), '• Cuándo: ' + (cuando || 'por definir'),
-    '• Proyecto: ' + (p.name || '') + (t && t.name ? ' · ' + t.name : ''),
-    meet ? '• Enlace de la videollamada: ' + meet : '',
-    portal ? '• Abrir en el portal (ahí confirmas tu asistencia): ' + portal : '',
-    '', 'Entra al portal para ver los detalles y confirmar tu asistencia.', '', 'Equipo Nuwek'].filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n');
+    '• Proyecto: ' + (p.name || '') + (t && t.name ? ' · ' + t.name : '')];
+  if (meet) lines.push('', '🎥 Entrar a la videollamada:', meet);
+  if (portal) lines.push('', '✅ Confirma tu asistencia en el portal:', portal);
+  lines.push('', 'Equipo Nuwek');
+  const body = lines.join('\n');
   try {
     MailApp.sendEmail({ to: a.notify.join(','), subject, body, name: 'Nuwek' });
     props.setProperty(key, String(Date.now()));
