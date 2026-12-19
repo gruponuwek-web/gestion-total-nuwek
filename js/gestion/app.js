@@ -5182,7 +5182,9 @@ function clientPopModal(){
 function subHasCita(s){ const src=s.isSeries?seriesTpl(s):s; return !!((src.invitados||[]).length); }   // cita con cliente = hay invitados del cliente
 function citaEstadoInfo(s){ const l=sesLast(s); return l?{k:l.estado,t:({confirmado:'Confirmada',cancelado:'Cancelada',reprogramar:'Pide reprogramar'})[l.estado],c:SES_ST[l.estado].c,bg:SES_ST[l.estado].bg,razon:l.razon,prop:l.propuestas||[],ts:l.ts}:{k:'pendiente',t:'Sin respuesta',c:'#6b7a73',bg:'#eef0ec',razon:'',prop:[],ts:''}; }
 function citasAll(){ const out=[]; store.d.tasks.forEach(t=>{ const p=store.project(t.projectId); if(!p) return; const c=store.client(p.clientId)||{name:'',id:''};
-  (t.subtasks||[]).forEach(s=>{ if(s.isSeries||s.unida||!subHasCita(s)||!(s.invitados||[]).length) return; out.push({s,t,p,c,est:citaEstadoInfo(s)}); }); });
+  (t.subtasks||[]).forEach(s=>{ if(s.isSeries||s.unida) return; const interna=citaKind(s)==='interna'; const est=citaEstadoInfo(s);
+    if(interna){ if(est.k==='pendiente') return; out.push({s,t,p,c,est}); return; }   // internas: solo si ya respondieron
+    if(!subHasCita(s)||!(s.invitados||[]).length) return; out.push({s,t,p,c,est}); }); });
   return out; }
 function fmtPropuesta(pr){ if(!pr||!pr.fecha) return ''; const d=new Date(pr.fecha+'T00:00:00'); return ['dom','lun','mar','mié','jue','vie','sáb'][d.getDay()]+' '+d.getDate()+' '+MESES[d.getMonth()].slice(0,3).toLowerCase()+(pr.hora?' · '+pr.hora:''); }
 let citaFilter='todas', subOnlyCita=false;
