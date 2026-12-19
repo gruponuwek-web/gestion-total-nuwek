@@ -739,6 +739,16 @@ function gcalColorPick(kind,a,b,k){
    - En el calendario de Agenda, los eventos y actividades con videollamada muestran «🎥 Unirse». */
 function gcalMeetOf(e){ if(!e) return ''; if(/^https:\/\//.test(e.hangoutLink||'')) return e.hangoutLink;
   const v=e.conferenceData&&(e.conferenceData.entryPoints||[]).find(p=>p.entryPointType==='video'); return v&&/^https:\/\//.test(v.uri||'')?v.uri:''; }
+/* pide al puente que sincronice Google YA (crear el evento e invitar en el momento,
+   sin esperar el disparador de cada 10 minutos). Silencioso: si el puente no tiene la
+   versión nueva, no pasa nada y el disparador lo hará después. */
+function gcalNudge(){
+  try{
+    if (typeof notionCall !== 'function' || typeof notionPass !== 'function' || !notionPass()) return;
+    notionCall({ action: 'gcalNow' }).catch(() => {});
+  }catch(_){}
+}
+
 /* enlace de videollamada de una actividad del portal (de la cita principal si está unida) */
 function gcalSubMeet(s){ if(typeof sesOf!=='function'||!s) return ''; const l=sesOf(s).lugar||{}; return l.tipo!=='presencial'&&/^https:\/\//.test(l.link||'')?l.link:''; }
 const GCAL_JOIN_MINI=url=>`<a class="ag-join" href="${gcalEsc(url)}" target="_blank" rel="noopener" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()" title="Entrar a la videollamada">🎥</a>`;
@@ -784,7 +794,7 @@ async function gcalMakeMeet(tid,sid){
       const ses=Object.assign({},R.s.sesion||{}); ses.lugar=Object.assign({tipo:'meet',link:'',direccion:''},ses.lugar||{},{tipo:'meet',link});
       store.updateSubtask(R.t.id,R.s.id,{sesion:ses}); if(typeof logEvent==='function') logEvent(R.t.id,'Generó la videollamada de Google Meet de «'+R.s.name+'»');
       const inp=document.getElementById('sm-llink'), tipo=document.getElementById('sm-ltipo'); if(inp) inp.value=link; if(tipo){ tipo.value='meet'; if(typeof smLugarChange==='function') smLugarChange(); }
-      say('✓ Listo: el enlace ya está en la cita y en tu Google Calendar.'); gcalLoad(true);
+      say('✓ Listo: el enlace ya está en la cita y en tu Google Calendar.'); gcalLoad(true); if(typeof gcalNudge==='function') gcalNudge();
     }catch(e){ if(e.kind==='exp') gcalExpired(); if(e.kind==='scope'){ gcal.scope=''; gcalStore(); } say(e.message||'No se pudo crear la videollamada.',true); }
     if(btn) btn.disabled=false;
   });
