@@ -202,14 +202,14 @@ function gasCsvCell(v){ const s=String(v==null?'':v); return /[",;\r\n]/.test(s)
 function gasExportCsv(){
   if(!gasGuard()) return;
   const list=gasFiltered(gasMes).filter(g=>!g.demo);   // solo gastos reales: el ejemplo no va a contabilidad
-  if(!list.length){ shareToast('No hay gastos reales que exportar con este filtro.'); return; }
+  if(!list.length){ shareToast('No hay movimientos reales que exportar con este filtro.'); return; }
   const head=['Fecha','Hora','Categoría','Concepto','Monto','IVA','Persona','Método','Cuenta','Referencia','Comprobante','UUID','Estado','Registró','Nota'];
   const lines=[head].concat(list.map(g=>[g.fecha,g.hora,GAS_CATS[g.categoria]||g.categoria,g.concepto,g.monto,g.iva,gasPersonName(g.personaId),GAS_MET[g.metodo]||g.metodo,g.cuentaLabel||'',g.referencia,GAS_COMP[g.comprobante]||g.comprobante,g.uuid,g.estado,gasPersonName(g.registradoPor),g.nota])).map(r=>r.map(gasCsvCell).join(','));
   try{
     const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='gastos-'+gasMes+'.csv';
     document.body.appendChild(a); a.click(); a.remove();
-    shareToast('📄 CSV de '+list.length+' gasto(s) descargado.');
+    shareToast('📄 CSV de '+list.length+' movimiento(s) descargado.');
   }catch(_){ shareToast('No se pudo generar el CSV en este navegador.'); }
 }
 
@@ -262,7 +262,7 @@ function gasFormHtml(){
   const monto=+f.monto||0, iva=monto>0?Math.round((monto-monto/1.16)*100)/100:0;
   const hint=t=>`<div class="gas-hint">${t}</div>`;
   return `<div class="cob-modal gas-modal" onclick="if(event.target===this)gasFormClose()"><div class="cob-modal-card gas-modal-card">
-    <div class="cob-modal-head"><div><h3>${edit?'✏️ Editar gasto':'💸 Registrar gasto'}</h3><div class="cob-mut" style="font-size:.76rem;margin-top:2px">Solo Concepto y Monto son obligatorios ★</div></div><button class="x" onclick="gasFormClose()" title="Cerrar">×</button></div>
+    <div class="cob-modal-head"><div><h3>${edit?'✏️ Editar movimiento':'💸 Nuevo movimiento'}</h3><div class="cob-mut" style="font-size:.76rem;margin-top:2px">Solo Concepto y Monto son obligatorios ★</div></div><button class="x" onclick="gasFormClose()" title="Cerrar">×</button></div>
     <div class="cob-modal-body">
     <div class="gas-form-help">Lo demás es para saber <b>quién</b> gastó, <b>cómo</b> se pagó y si hay <b>comprobante</b>. Ejemplo: «Gasolina camioneta reparto» · $1,200 · Viáticos · TDC BBVA *4821.</div>
     ${gasFormErr?`<div class="gas-err">⚠ ${cE(gasFormErr)}</div>`:''}
@@ -292,7 +292,7 @@ function gasFormHtml(){
       <div class="cob-field"><label>Nota</label><input id="gas-f-nota" value="${cE(f.nota||'')}" placeholder="Ej. autorizado por Estrella para el viaje"></div>
     </div>
     </div>
-    <div class="cob-modal-foot"><button class="cob-btn ghost" onclick="gasFormClose()">Cancelar</button><button class="cob-btn gas-save" onclick="gasFormSave()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>${edit?'Guardar cambios':'Guardar gasto'}</button></div>
+    <div class="cob-modal-foot"><button class="cob-btn ghost" onclick="gasFormClose()">Cancelar</button><button class="cob-btn gas-save" onclick="gasFormSave()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>${edit?'Guardar cambios':'Guardar movimiento'}</button></div>
   </div></div>`;
 }
 function gasPresHtml(){
@@ -326,12 +326,12 @@ function gastosView(){
   const sync=`<span class="cob-bank-sync${gasLocal?' local':''}">${gasLocal?'● Solo este navegador':'✓ Sincronizado con el equipo'}</span>`;
   const demoBanner=gasDemoOn()
     ? `<div class="gas-demo">🧪 Datos de <b>ejemplo</b>: ficticios, no se guardan como reales y no se pueden editar. <button class="cob-btn ghost sm" onclick="gasDemoSet(false)">Quitar datos de ejemplo</button></div>`
-    : (!gasAll().length?`<div class="gas-demo off">Todavía no hay gastos registrados. <button class="cob-btn ghost sm" onclick="gasDemoSet(true)">Ver con datos de ejemplo</button></div>`:'');
+    : (!gasAll().length?`<div class="gas-demo off">Todavía no hay movimientos registrados. <button class="cob-btn ghost sm" onclick="gasDemoSet(true)">Ver con datos de ejemplo</button></div>`:'');
   return `<div class="gas-wrap">
     <div class="gas-head">
       <div>
-        <span class="cob-eyebrow">Finanzas · Gastos diarios</span>
-        <h3 class="gas-title">Gastos Diarios
+        <span class="cob-eyebrow">Finanzas · Movimientos</span>
+        <h3 class="gas-title">Movimientos
           <select class="gas-mes" onchange="gasMesSet(this.value)">${gasMesList().map(m=>`<option value="${m}" ${m===mes?'selected':''}>${cE(gasMesLbl(m))}</option>`).join('')}</select>
           <span class="gas-badge">Vista: Línea de tiempo</span> ${sync}
         </h3>
@@ -343,7 +343,7 @@ function gastosView(){
         <select class="gas-sel" onchange="gasSet('met',this.value)"><option value="">Método</option>${Object.keys(GAS_MET).map(k=>`<option value="${k}" ${gasMet===k?'selected':''}>${GAS_MET[k]}</option>`).join('')}</select>
         ${gasComp?`<button class="cob-fchip on" onclick="gasComprobFilter('')">Por comprobar ✕</button>`:''}
         <button class="cob-btn ghost sm" onclick="gasExportCsv()" title="Descargar el mes filtrado en CSV">⬇ CSV</button>
-        <button class="cob-btn" onclick="gasFormOpen()">＋ Registrar gasto</button>
+        <button class="cob-btn" onclick="gasFormOpen()">＋ Nuevo movimiento</button>
         <button class="cob-btn ghost sm" onclick="cobToggleGastos()">← Volver</button>
       </div>
     </div>
@@ -363,17 +363,17 @@ function gastosView(){
     <div class="gas-grid">
       <div class="gas-panel">
         <div class="gas-panel-h"><h3>Línea de tiempo diaria</h3><span class="cob-mut">Historial de gastos por día · ${list.length} en el filtro</span></div>
-        ${dayKeys.length?dayKeys.map(f=>`<div class="gas-day"><div class="gas-day-h"><b>${gasDayTitle(f)}</b><span>Total: ${cMoney(days[f].reduce((n,g)=>n+(+g.monto||0),0))}</span></div>${days[f].map(gasRowHtml).join('')}</div>`).join(''):'<div class="gas-empty">Sin gastos con este filtro. Registra uno con «＋ Registrar gasto».</div>'}
+        ${dayKeys.length?dayKeys.map(f=>`<div class="gas-day"><div class="gas-day-h"><b>${gasDayTitle(f)}</b><span>Total: ${cMoney(days[f].reduce((n,g)=>n+(+g.monto||0),0))}</span></div>${days[f].map(gasRowHtml).join('')}</div>`).join(''):'<div class="gas-empty">Sin movimientos con este filtro. Registra uno con «＋ Nuevo movimiento».</div>'}
       </div>
       <aside class="gas-side">
         <div class="gas-panel"><div class="gas-panel-h"><h3>Categorías más activas</h3></div>
           <div class="gas-cat-wrap">${gasDonut(cats,total)}
-            <div class="gas-cat-list">${cats.length?cats.map(cc=>{ const cp=total?Math.round(cc.m/total*100):0; const bp=gasCatPres(cc.k); return `<div class="gas-cat"><span class="gas-cat-dot" style="background:${cc.color}"></span><span class="gas-cat-n">${cc.label}</span><b>${cMoney(cc.m)}</b><small>${cp}%</small>${bp>0?`<div class="gas-cat-bar"><i style="width:${Math.min(100,Math.round(cc.m/bp*100))}%;background:${cc.m>bp?'var(--cob-red)':cc.color}"></i></div>`:''}</div>`; }).join(''):'<div class="gas-empty">Sin gastos este mes.</div>'}</div>
+            <div class="gas-cat-list">${cats.length?cats.map(cc=>{ const cp=total?Math.round(cc.m/total*100):0; const bp=gasCatPres(cc.k); return `<div class="gas-cat"><span class="gas-cat-dot" style="background:${cc.color}"></span><span class="gas-cat-n">${cc.label}</span><b>${cMoney(cc.m)}</b><small>${cp}%</small>${bp>0?`<div class="gas-cat-bar"><i style="width:${Math.min(100,Math.round(cc.m/bp*100))}%;background:${cc.m>bp?'var(--cob-red)':cc.color}"></i></div>`:''}</div>`; }).join(''):'<div class="gas-empty">Sin movimientos este mes.</div>'}</div>
           </div></div>
         <div class="gas-panel"><div class="gas-panel-h"><h3>Gastos por persona (quién)</h3></div>
           <div class="gas-people">${people.length?people.map(x=>{ const nm=gasPersonName(x.id), ini=nm.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase(); return `<div class="gas-person"><span class="gas-av">${cE(ini)}</span><div><b>${cE(nm)}</b><small>${x.n} gasto(s)</small></div><b>${cMoney(x.m)}</b></div>`; }).join(''):'<div class="gas-empty">Nadie ha gastado este mes.</div>'}</div></div>
         <div class="gas-panel"><div class="gas-panel-h"><h3>Alerta de comprobantes</h3></div>
-          ${pend.length?`<div class="gas-alert">⚠ Tienes ${pend.length} gasto(s) pendientes de factura (${cMoney(pendM)}).<button class="cob-btn sm" onclick="gasComprobFilter('pendiente')">Ver pendientes →</button></div>`:'<div class="gas-ok">✓ Todos los comprobantes del mes están en orden.</div>'}
+          ${pend.length?`<div class="gas-alert">⚠ Tienes ${pend.length} movimiento(s) pendientes de factura (${cMoney(pendM)}).<button class="cob-btn sm" onclick="gasComprobFilter('pendiente')">Ver pendientes →</button></div>`:'<div class="gas-ok">✓ Todos los comprobantes del mes están en orden.</div>'}
         </div>
       </aside>
     </div>
