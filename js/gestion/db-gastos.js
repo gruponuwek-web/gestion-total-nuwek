@@ -7,21 +7,27 @@
 function dbToAppGasto(r){
   return {
     id:r.id, fecha:r.fecha||'', hora:r.hora||'', categoria:r.categoria||'otros',
-    concepto:r.concepto||'', monto:+r.monto||0, iva:+r.iva||0,
+    concepto:r.concepto||'', monto:+r.monto||0, iva:+r.iva||0, tipo:r.tipo||'gasto',
+    cuentaId:r.cuenta_id||'', cuentaLabel:r.cuenta_label||'',
+    cuentaDestinoId:r.cuenta_destino_id||'', cuentaDestinoLabel:r.cuenta_destino_label||'',
+    transferenciaId:r.transferencia_id||'', empresaId:r.empresa_id||'', empresaDestinoId:r.empresa_destino_id||'',
     personaId:r.persona_id||'', metodo:r.metodo||'', referencia:r.referencia||'',
     comprobante:r.comprobante||'pendiente', uuid:r.uuid||'', proyectoId:r.proyecto_id||'',
     estado:r.estado||'registrado', autorizadoPor:r.autorizado_por||'', autorizadoTs:r.autorizado_ts||'',
-    nota:r.nota||'', registradoPor:r.registrado_por||'', cuentaId:r.cuenta_id||'', cuentaLabel:r.cuenta_label||'', ts:r.created_at||''
+    nota:r.nota||'', registradoPor:r.registrado_por||'', ts:r.created_at||''
   };
 }
 function appToDbGasto(g){
   return {
     id:g.id, fecha:g.fecha||null, hora:g.hora||'', categoria:g.categoria||'otros',
-    concepto:g.concepto||'', monto:+g.monto||0, iva:+g.iva||0,
+    concepto:g.concepto||'', monto:+g.monto||0, iva:+g.iva||0, tipo:g.tipo||'gasto',
+    cuenta_id:g.cuentaId||null, cuenta_label:g.cuentaLabel||'',
+    cuenta_destino_id:g.cuentaDestinoId||null, cuenta_destino_label:g.cuentaDestinoLabel||'',
+    transferencia_id:g.transferenciaId||null, empresa_id:g.empresaId||null, empresa_destino_id:g.empresaDestinoId||null,
     persona_id:g.personaId||null, metodo:g.metodo||'', referencia:g.referencia||'',
     comprobante:g.comprobante||'pendiente', uuid:g.uuid||'', proyecto_id:g.proyectoId||null,
     estado:g.estado||'registrado', autorizado_por:g.autorizadoPor||null, autorizado_ts:g.autorizadoTs||null,
-    nota:g.nota||'', registrado_por:g.registradoPor||null, cuenta_id:g.cuentaId||null, cuenta_label:g.cuentaLabel||''
+    nota:g.nota||'', registrado_por:g.registradoPor||null
   };
 }
 
@@ -32,9 +38,18 @@ async function dbLoadGastos(){
     return (data||[]).map(dbToAppGasto);
   }catch(e){ console.warn('gastos:',e&&e.message||e); return null; }
 }
-// --- GUARDAR (crear o actualizar) un gasto ---
+// --- GUARDAR (crear o actualizar) un gasto/movimiento ---
 async function dbSaveGasto(g){
-  try{ const {error}=await sb.from('gastos').upsert(appToDbGasto(g)); if(error) throw error; return true; }
+  try{
+    const row=appToDbGasto(g);
+    let {error}=await sb.from('gastos').upsert(row);
+    /* si aún no se corrió sql/movimientos.sql, se guarda sin las columnas nuevas */
+    if(error&&/tipo|cuenta_destino|transferencia|empresa|hora/i.test(error.message||'')){
+      ['tipo','cuenta_destino_id','cuenta_destino_label','transferencia_id','empresa_id','empresa_destino_id','hora'].forEach(k=>delete row[k]);
+      ({error}=await sb.from('gastos').upsert(row));
+    }
+    if(error) throw error; return true;
+  }
   catch(e){ console.warn('gastos:',e&&e.message||e); return false; }
 }
 // --- ELIMINAR un gasto ---

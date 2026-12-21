@@ -14,7 +14,7 @@ const GAS_ICONS={operacion:'⚙️',viaticos:'🚗',insumos:'📎',software:'�
 const GAS_DEMO_PEOPLE={dp1:'Carlos M.',dp2:'Daniela Reyes',dp3:'Sofía Torres',dp4:'Jorge López'};
 const GAS_COLORS=['#D9A227','#B84A33','#2E8A5D','#3D6FA8','#8A5AA0','#C0692D'];
 
-let gasQ='', gasCat='', gasWho='', gasMet='', gasEstado='', gasComp='', gasMes=todayISO().slice(0,7);
+let gasQ='', gasCat='', gasWho='', gasMet='', gasEstado='', gasComp='', gasTipoF='', gasMes=todayISO().slice(0,7);
 let gasForm=null, gasPresForm=false, gasLocal=false;
 
 /* ---------- datos ---------- */
@@ -77,13 +77,14 @@ function gasFiltered(mes){
     if(gasMet&&g.metodo!==gasMet) return false;
     if(gasEstado&&g.estado!==gasEstado) return false;
     if(gasComp&&g.comprobante!==gasComp) return false;
+    if(gasTipoF&&(g.tipo||'gasto')!==gasTipoF) return false;
     if(!q) return true;
-    return [g.concepto,g.referencia,g.uuid,gasPersonName(g.personaId),GAS_CATS[g.categoria],GAS_MET[g.metodo],GAS_COMP[g.comprobante]]
+    return [g.concepto,g.referencia,g.uuid,gasPersonName(g.personaId),GAS_CATS[g.categoria],GAS_MET[g.metodo],GAS_COMP[g.comprobante],g.cuentaLabel,g.cuentaDestinoLabel]
       .filter(Boolean).join(' ').toLowerCase().indexOf(q)>=0;
   }).sort((a,b)=>String((b.fecha||'')+(b.hora||'')).localeCompare(String((a.fecha||'')+(a.hora||''))));
 }
 function gasQSet(v){ gasQ=v; render(); const el=document.getElementById('gas-q'); if(el){ el.focus(); try{ el.setSelectionRange(v.length,v.length); }catch(_){} } }
-function gasSet(k,v){ if(k==='cat') gasCat=v; else if(k==='who') gasWho=v; else if(k==='met') gasMet=v; else if(k==='est') gasEstado=v; render(); }
+function gasSet(k,v){ if(k==='cat') gasCat=v; else if(k==='who') gasWho=v; else if(k==='met') gasMet=v; else if(k==='est') gasEstado=v; else if(k==='tipo') gasTipoF=v; render(); }
 function gasMesSet(v){ gasMes=v||todayISO().slice(0,7); render(); }
 function gasComprobFilter(v){ gasComp=v||''; render(); }
 
@@ -118,19 +119,24 @@ function gasFormOpen(id){
   const g=id?gasAll().find(z=>z.id===id):null;
   if(g&&!gasCanEdit(g)){ alert('Solo Estrella o Carlos pueden editar gastos registrados por otra persona.'); return; }
   gasPresForm=false; gasFormErr='';
-  gasForm=g?JSON.parse(JSON.stringify(g)):{id:'',fecha:todayISO(),hora:'',categoria:'operacion',concepto:'',monto:'',personaId:currentUser,metodo:'transferencia',referencia:'',comprobante:'pendiente',uuid:'',proyectoId:'',nota:'',cuentaId:'',cuentaLabel:'',estado:'registrado'};
+  gasForm=g?JSON.parse(JSON.stringify(g)):{id:'',tipo:'gasto',fecha:todayISO(),hora:'',categoria:'operacion',concepto:'',monto:'',personaId:currentUser,metodo:'transferencia',referencia:'',comprobante:'pendiente',uuid:'',proyectoId:'',nota:'',cuentaId:'',cuentaLabel:'',cuentaDestinoId:'',cuentaDestinoLabel:'',estado:'registrado'};
   render();
   /* si las cuentas de Bancos aún no están cargadas, se traen para poder elegirlas */
   try{ if(typeof cobBankLoad==='function'&&cobBankData===null) cobBankLoad().then(()=>{ if(gasForm) render(); }).catch(()=>{}); }catch(_){}
   setTimeout(()=>{ const el=document.getElementById('gas-f-conc'); if(el) el.focus({preventScroll:true}); },160);
 }
 function gasFormClose(){ gasForm=null; gasFormErr=''; render(); }
+function gasTipoSet(v){ if(!gasForm) return; gasFormRead(); gasForm.tipo=v||'gasto'; gasFormErr=''; render(); }
 /* guarda lo tecleado en el borrador: si hay un error, al redibujar no se pierde nada */
 function gasFormRead(){
   if(!gasForm) return;
   const v=id=>val(id);
-  const cta=document.getElementById('gas-f-cuenta');
-  Object.assign(gasForm,{fecha:v('gas-f-fecha'),categoria:v('gas-f-cat'),concepto:v('gas-f-conc'),monto:v('gas-f-monto'),personaId:v('gas-f-persona'),metodo:v('gas-f-met'),referencia:v('gas-f-ref'),comprobante:v('gas-f-comp'),uuid:v('gas-f-uuid'),proyectoId:v('gas-f-proy'),nota:v('gas-f-nota'),cuentaId:cta?cta.value:(gasForm.cuentaId||''),cuentaLabel:cta&&cta.selectedOptions&&cta.selectedOptions[0]?(cta.value?cta.selectedOptions[0].textContent:''):(gasForm.cuentaLabel||'')});
+  const cta=document.getElementById('gas-f-cuenta'), cta2=document.getElementById('gas-f-cuenta2'), tp=document.getElementById('gas-f-tipo');
+  const lbl=el=>el&&el.selectedOptions&&el.selectedOptions[0]?(el.value?el.selectedOptions[0].textContent:''):'';
+  Object.assign(gasForm,{fecha:v('gas-f-fecha'),categoria:v('gas-f-cat'),concepto:v('gas-f-conc'),monto:v('gas-f-monto'),personaId:v('gas-f-persona'),metodo:v('gas-f-met'),referencia:v('gas-f-ref'),comprobante:v('gas-f-comp'),uuid:v('gas-f-uuid'),proyectoId:v('gas-f-proy'),nota:v('gas-f-nota'),
+    tipo:tp?(tp.value||'gasto'):(gasForm.tipo||'gasto'),
+    cuentaId:cta?cta.value:(gasForm.cuentaId||''), cuentaLabel:cta?lbl(cta):(gasForm.cuentaLabel||''),
+    cuentaDestinoId:cta2?cta2.value:(gasForm.cuentaDestinoId||''), cuentaDestinoLabel:cta2?lbl(cta2):(gasForm.cuentaDestinoLabel||'')});
 }
 function gasIvaCalc(){
   const m=+val('gas-f-monto')||0, iva=Math.round((m-m/1.16)*100)/100, el=document.getElementById('gas-f-iva');
@@ -139,6 +145,7 @@ function gasIvaCalc(){
 function gasFormSave(){
   if(!gasGuard()||!gasForm) return;
   gasFormRead();
+  if((gasForm.tipo||'gasto')==='transferencia') return gasTransSave();
   const conc=(gasForm.concepto||'').trim(), monto=+gasForm.monto||0, fecha=gasForm.fecha||todayISO();
   if(!conc){ gasFormErr='Falta el concepto: escribe qué se gastó (ej. «Gasolina camioneta reparto»).'; render(); setTimeout(()=>{ const el=document.getElementById('gas-f-conc'); if(el) el.focus(); },30); return; }
   if(!(monto>0)){ gasFormErr='Falta el monto: escribe cuánto se pagó (mayor a cero).'; render(); setTimeout(()=>{ const el=document.getElementById('gas-f-monto'); if(el) el.focus(); },30); return; }
@@ -163,6 +170,14 @@ function gasRemove(id){
   if(!gasGuard()) return;
   const g=gasAll().find(z=>z.id===id); if(!g) return;
   if(!gasCanEdit(g)){ alert('Solo Estrella o Carlos pueden eliminar gastos de otra persona.'); return; }
+  if(g.transferenciaId){
+    if(!confirm('Es una transferencia: se eliminarán sus DOS movimientos (salida y entrada) de '+cMoney(g.monto)+'. ¿Continuar?')) return;
+    const ids=gasAll().filter(z=>z.transferenciaId===g.transferenciaId).map(z=>z.id);
+    store.d.gastos=gasAll().filter(z=>z.transferenciaId!==g.transferenciaId); gasLocalSet();
+    if(typeof dbDeleteGasto==='function') ids.forEach(x=>dbDeleteGasto(x));
+    if(typeof cobAudit==='function') cobAudit('Eliminó transferencia', cMoney(g.monto)+' · '+(g.cuentaLabel||'')+' → '+(g.cuentaDestinoLabel||''),{});
+    shareToast('Transferencia eliminada (2 movimientos).'); render(); return;
+  }
   if(!confirm('¿Eliminar el gasto «'+g.concepto+'» de '+cMoney(g.monto)+'?')) return;
   store.d.gastos=gasAll().filter(z=>z.id!==id); gasLocalSet();
   if(typeof dbDeleteGasto==='function') dbDeleteGasto(id);
@@ -203,8 +218,8 @@ function gasExportCsv(){
   if(!gasGuard()) return;
   const list=gasFiltered(gasMes).filter(g=>!g.demo);   // solo gastos reales: el ejemplo no va a contabilidad
   if(!list.length){ shareToast('No hay movimientos reales que exportar con este filtro.'); return; }
-  const head=['Fecha','Hora','Categoría','Concepto','Monto','IVA','Persona','Método','Cuenta','Referencia','Comprobante','UUID','Estado','Registró','Nota'];
-  const lines=[head].concat(list.map(g=>[g.fecha,g.hora,GAS_CATS[g.categoria]||g.categoria,g.concepto,g.monto,g.iva,gasPersonName(g.personaId),GAS_MET[g.metodo]||g.metodo,g.cuentaLabel||'',g.referencia,GAS_COMP[g.comprobante]||g.comprobante,g.uuid,g.estado,gasPersonName(g.registradoPor),g.nota])).map(r=>r.map(gasCsvCell).join(','));
+  const head=['Fecha','Tipo','Hora','Categoría','Concepto','Monto','IVA','Persona','Método','Cuenta','Cuenta destino','Referencia','Comprobante','UUID','Estado','Registró','Nota'];
+  const lines=[head].concat(list.map(g=>[g.fecha,g.tipo||'gasto',g.hora,GAS_CATS[g.categoria]||g.categoria,g.concepto,g.monto,g.iva,gasPersonName(g.personaId),GAS_MET[g.metodo]||g.metodo,g.cuentaLabel||'',g.cuentaDestinoLabel||'',g.referencia,GAS_COMP[g.comprobante]||g.comprobante,g.uuid,g.estado,gasPersonName(g.registradoPor),g.nota])).map(r=>r.map(gasCsvCell).join(','));
   try{
     const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='gastos-'+gasMes+'.csv';
@@ -221,24 +236,27 @@ function gasDayTitle(f){
   return (f===hoy?'HOY · ':f===ayer?'AYER · ':'')+cap;
 }
 function gasRowHtml(g){
+  const tipo=g.tipo||'gasto', esTrans=tipo==='transferencia', esIngreso=tipo==='ingreso';
   const comp=g.comprobante==='cfdi'?['✓ Factura CFDI','ok']:g.comprobante==='ticket'?['🧾 Ticket','tk']:['⚠ Pendiente','warn'];
+  const tipoPill=esTrans?['⇄ Transferencia','mut']:esIngreso?['💰 Ingreso','tk']:comp;
   const est=g.estado==='autorizado'?['✓ Autorizado','ok']:g.estado==='rechazado'?['✕ Rechazado','bad']:['· Registrado','mut'];
-  const canE=!g.demo&&gasCanEdit(g);
+  const canE=!g.demo&&gasCanEdit(g)&&!esTrans;
   const pn=gasPersonName(g.personaId), ini=pn.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
-  return `<div class="gas-row${g.demo?' demo':''}">
-    <span class="gas-ico" aria-hidden="true">${GAS_ICONS[g.categoria]||'💸'}</span>
+  const cuentas=esTrans?`${cE(g.cuentaLabel||'—')} → ${cE(g.cuentaDestinoLabel||'—')}`:(g.cuentaLabel?'🏦 '+cE(g.cuentaLabel):'');
+  return `<div class="gas-row${g.demo?' demo':''}${esTrans?' trans':''}">
+    <span class="gas-ico" aria-hidden="true">${esTrans?'⇄':(GAS_ICONS[g.categoria]||'💸')}</span>
     <div class="gas-main"><b>${cE(g.concepto||'Sin concepto')}</b>
-      <small><span class="gas-mav">${cE(ini)}</span>${cE(pn)} · ${cE(GAS_MET[g.metodo]||g.metodo||'sin método')}${g.cuentaLabel?' · 🏦 '+cE(g.cuentaLabel):''}${g.referencia?' · '+cE(g.referencia):''}</small>
+      <small><span class="gas-mav">${cE(ini)}</span>${cE(pn)}${esTrans?'':` · ${cE(GAS_MET[g.metodo]||g.metodo||'sin método')}`}${cuentas?' · '+cuentas:''}${g.referencia?' · '+cE(g.referencia):''}</small>
       ${g.uuid?`<small class="gas-uuid">UUID ${cE(g.uuid)}</small>`:''}
     </div>
-    <span class="gas-pill ${comp[1]}" title="${cE(GAS_COMP[g.comprobante]||g.comprobante)}">${comp[0]}</span>
+    <span class="gas-pill ${tipoPill[1]}" title="${esTrans?'Salida y entrada entre cuentas propias':cE(GAS_COMP[g.comprobante]||g.comprobante)}">${tipoPill[0]}</span>
     <span class="gas-pill est ${est[1]}">${est[0]}</span>
     ${g.demo?'<span class="gas-pill mut">ejemplo</span>':''}
     <b class="gas-amt">${cMoney(g.monto)}</b>
     <div class="gas-acts">
       ${canE?`<button title="Editar" onclick="gasFormOpen('${g.id}')">✏️</button>`:''}
-      ${!g.demo&&gasCanAutorizar()&&g.estado!=='autorizado'?`<button title="Autorizar" class="ok" onclick="gasAuth('${g.id}',true)">✓</button>`:''}
-      ${!g.demo&&gasCanAutorizar()&&g.estado!=='rechazado'?`<button title="Rechazar" onclick="gasAuth('${g.id}',false)">✕</button>`:''}
+      ${!g.demo&&!esTrans&&gasCanAutorizar()&&g.estado!=='autorizado'?`<button title="Autorizar" class="ok" onclick="gasAuth('${g.id}',true)">✓</button>`:''}
+      ${!g.demo&&!esTrans&&gasCanAutorizar()&&g.estado!=='rechazado'?`<button title="Rechazar" onclick="gasAuth('${g.id}',false)">✕</button>`:''}
       ${canE?`<button class="danger" title="Eliminar" onclick="gasRemove('${g.id}')">🗑️</button>`:''}
     </div>
   </div>`;
@@ -261,12 +279,14 @@ function gasFormHtml(){
   const optsCta=cuentas.map(c=>`<option value="${c.id}" ${f.cuentaId===c.id?'selected':''}>${cE(c.label)}</option>`).join('');
   const monto=+f.monto||0, iva=monto>0?Math.round((monto-monto/1.16)*100)/100:0;
   const hint=t=>`<div class="gas-hint">${t}</div>`;
+  if((f.tipo||'gasto')==='transferencia') return gasTransFormHtml();
   return `<div class="cob-modal gas-modal" onclick="if(event.target===this)gasFormClose()"><div class="cob-modal-card gas-modal-card">
-    <div class="cob-modal-head"><div><h3>${edit?'✏️ Editar movimiento':'💸 Nuevo movimiento'}</h3><div class="cob-mut" style="font-size:.76rem;margin-top:2px">Solo Concepto y Monto son obligatorios ★</div></div><button class="x" onclick="gasFormClose()" title="Cerrar">×</button></div>
+    <div class="cob-modal-head"><div><h3>${edit?'✏️ Editar movimiento':((f.tipo||'gasto')==='ingreso'?'💰 Nuevo ingreso':'💸 Nuevo gasto')}</h3><div class="cob-mut" style="font-size:.76rem;margin-top:2px">Solo Concepto y Monto son obligatorios ★</div></div><button class="x" onclick="gasFormClose()" title="Cerrar">×</button></div>
     <div class="cob-modal-body">
+    ${edit?'':`<div class="gas-form-sec">Tipo de movimiento</div><div class="gas-form-grid"><div class="cob-field" style="grid-column:1/-1"><label>Tipo</label>${gasTipoSel((gasForm&&gasForm.tipo)||'gasto')}<div class="gas-hint">Gasto = sale dinero · Ingreso = entra dinero · Transferencia = lo mueves entre tus cuentas.</div></div></div>`}
     <div class="gas-form-help">Lo demás es para saber <b>quién</b> gastó, <b>cómo</b> se pagó y si hay <b>comprobante</b>. Ejemplo: «Gasolina camioneta reparto» · $1,200 · Viáticos · TDC BBVA *4821.</div>
     ${gasFormErr?`<div class="gas-err">⚠ ${cE(gasFormErr)}</div>`:''}
-    <div class="gas-form-sec">1 · ¿Qué se gastó y cuánto?</div>
+    <div class="gas-form-sec">1 · ¿Qué ${(f.tipo||'gasto')==='ingreso'?'ingresó':'se gastó'} y cuánto?</div>
     <div class="gas-form-grid">
       <div class="cob-field" style="grid-column:1/-1"><label>Concepto ★</label><input id="gas-f-conc" value="${cE(f.concepto||'')}" placeholder="Ej. Gasolina camioneta reparto">${hint('Qué se compró o pagó, en pocas palabras.')}</div>
       <div class="cob-field"><label>Monto ★ (IVA incluido)</label><input id="gas-f-monto" type="number" min="0" step="0.01" value="${f.monto||''}" oninput="gasIvaCalc()">${hint('Lo que se pagó, ya con IVA.')}</div>
@@ -295,8 +315,69 @@ function gasFormHtml(){
     <div class="cob-modal-foot"><button class="cob-btn ghost" onclick="gasFormClose()">Cancelar</button><button class="cob-btn gas-save" onclick="gasFormSave()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>${edit?'Guardar cambios':'Guardar movimiento'}</button></div>
   </div></div>`;
 }
-function gasPresHtml(){
-  if(!gasPresForm) return '';
+/* ---------- transferencia entre cuentas propias ---------- */
+function gasTipoSel(tipo){
+  return `<select id="gas-f-tipo" onchange="gasTipoSet(this.value)">
+    <option value="gasto" ${tipo==='gasto'?'selected':''}>💸 Gasto</option>
+    <option value="ingreso" ${tipo==='ingreso'?'selected':''}>💰 Ingreso</option>
+    <option value="transferencia" ${tipo==='transferencia'?'selected':''}>⇄ Transferencia entre cuentas propias</option>
+  </select>`;
+}
+function gasTransFormHtml(){
+  const f=gasForm||{};
+  const cuentas=gasCuentas();
+  const opts=sel=>`<option value="">— elegir cuenta —</option>`+cuentas.map(c=>`<option value="${c.id}" ${sel===c.id?'selected':''}>${cE(c.label)}</option>`).join('');
+  return `<div class="cob-modal gas-modal" onclick="if(event.target===this)gasFormClose()"><div class="cob-modal-card gas-modal-card">
+    <div class="cob-modal-head"><div><h3>⇄ Nueva transferencia</h3><div class="cob-mut" style="font-size:.76rem;margin-top:2px">Mueve dinero entre tus cuentas · no es gasto ni ingreso</div></div><button class="x" onclick="gasFormClose()" title="Cerrar">×</button></div>
+    <div class="cob-modal-body">
+      <div class="gas-form-sec">Tipo de movimiento</div>
+      <div class="gas-form-grid"><div class="cob-field" style="grid-column:1/-1"><label>Tipo</label>${gasTipoSel('transferencia')}</div></div>
+      ${gasFormErr?`<div class="gas-err">⚠ ${cE(gasFormErr)}</div>`:''}
+      <div class="gas-form-sec">1 · Transferencia entre cuentas</div>
+      <div class="gas-form-grid">
+        <div class="cob-field"><label>Cuenta de origen ★</label><select id="gas-f-cuenta">${opts(f.cuentaId)}</select><div class="gas-hint">De dónde sale el dinero.</div></div>
+        <div class="cob-field"><label>Cuenta de destino ★</label><select id="gas-f-cuenta2">${opts(f.cuentaDestinoId)}</select><div class="gas-hint">A dónde llega el dinero.</div></div>
+        <div class="cob-field"><label>Importe ★</label><input id="gas-f-monto" type="number" min="0" step="0.01" value="${f.monto||''}"><div class="gas-hint">Cuánto se transfiere (no genera IVA).</div></div>
+        <div class="cob-field"><label>Fecha</label><input id="gas-f-fecha" type="date" value="${f.fecha||todayISO()}"></div>
+        <div class="cob-field"><label>Referencia / folio</label><input id="gas-f-ref" value="${cE(f.referencia||'')}" placeholder="Ej. SPEI 123456"></div>
+        <div class="cob-field"><label>Nota</label><input id="gas-f-nota" value="${cE(f.nota||'')}" placeholder="Ej. fondeo a Banamex"></div>
+      </div>
+      <div class="gas-form-help" style="margin-top:10px">Al guardar se registran <b>dos movimientos ligados</b>: la salida en la cuenta de origen y la entrada en la de destino. Se validan cuentas e importe y se evita registrarla dos veces.</div>
+    </div>
+    <div class="cob-modal-foot"><button class="cob-btn ghost" onclick="gasFormClose()">Cancelar</button><button class="cob-btn gas-save" onclick="gasFormSave()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Registrar transferencia</button></div>
+  </div></div>`;
+}
+async function gasTransSave(){
+  const f=gasForm||{};
+  const monto=Math.round((+f.monto||0)*100)/100;
+  const origenId=f.cuentaId||'', destinoId=f.cuentaDestinoId||'', fecha=f.fecha||todayISO();
+  if(!origenId||!destinoId){ gasFormErr='Elige la cuenta de origen y la de destino.'; render(); return; }
+  if(origenId===destinoId){ gasFormErr='La cuenta de origen y la de destino deben ser distintas.'; render(); return; }
+  if(!(monto>0)){ gasFormErr='El importe de la transferencia debe ser mayor a cero.'; render(); return; }
+  /* anti-duplicado: mismo origen, destino, monto y fecha en los últimos 20 s */
+  const dup=gasAll().some(z=>z.tipo==='transferencia'&&z.fecha===fecha&&Math.abs((+z.monto||0)-monto)<0.005&&z.cuentaId===origenId&&z.cuentaDestinoId===destinoId&&(Date.now()-Date.parse(z.ts||0))<20000);
+  if(dup){ gasFormErr='Esa transferencia ya se registró hace un momento (evita duplicados).'; render(); return; }
+  const emp=id=>{ try{ const c=cobBankDataGet().cuentas.find(x=>x.id===id); return c?(c.empresaId||''):''; }catch(_){ return ''; } };
+  const trId='tr_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const base={fecha,hora:'',tipo:'transferencia',categoria:'transferencia',monto,iva:0,personaId:currentUser,metodo:'transferencia',referencia:(f.referencia||'').trim(),comprobante:'pendiente',uuid:'',proyectoId:'',nota:(f.nota||'').trim(),estado:'registrado',registradoPor:currentUser,ts:new Date().toISOString(),transferenciaId:trId};
+  const a=Object.assign({},base,{id:gasId(),concepto:'Transferencia enviada',cuentaId:origenId,cuentaLabel:f.cuentaLabel||'',cuentaDestinoId:destinoId,cuentaDestinoLabel:f.cuentaDestinoLabel||'',empresaId:emp(origenId),empresaDestinoId:emp(destinoId)});
+  const b=Object.assign({},base,{id:gasId(),concepto:'Transferencia recibida',cuentaId:destinoId,cuentaLabel:f.cuentaDestinoLabel||'',cuentaDestinoId:origenId,cuentaDestinoLabel:f.cuentaLabel||'',empresaId:emp(destinoId),empresaDestinoId:emp(origenId)});
+  let enRpc=false;
+  try{
+    if(typeof sb!=='undefined'&&sb&&typeof sb.rpc==='function'){
+      const {error}=await sb.rpc('registrar_transferencia',{p_id_salida:a.id,p_id_entrada:b.id,p_monto:monto,p_fecha:fecha,p_cuenta_origen:origenId,p_cuenta_destino:destinoId,p_origen_label:a.cuentaLabel,p_destino_label:b.cuentaLabel,p_empresa_origen:a.empresaId||null,p_empresa_destino:b.empresaId||null,p_referencia:a.referencia,p_nota:a.nota,p_por:currentUser});
+      if(!error) enRpc=true;
+    }
+  }catch(_){}
+  store.d.gastos=gasAll().concat([a,b]);
+  if(!enRpc&&typeof dbSaveGasto==='function'){ dbSaveGasto(a); dbSaveGasto(b); }
+  gasLocalSet();
+  gasForm=null; gasFormErr='';
+  if(typeof cobAudit==='function') cobAudit('Registró transferencia', cMoney(monto)+' · '+(a.cuentaLabel||'')+' → '+(b.cuentaLabel||''),{});
+  shareToast('⇄ Transferencia de '+cMoney(monto)+' registrada'+(enRpc?'':' (guardado local)')+'.');
+  render();
+}
+function gasPresHtml(){  if(!gasPresForm) return '';
   return `<div class="gas-form" id="gas-pres-panel">
     <div class="gas-form-h"><b>🎯 Presupuesto de ${gasMesLbl(gasMes)}</b><button class="x" onclick="gasPresClose()" title="Cerrar">×</button></div>
     <div class="cob-hint" style="margin:0 0 10px">Define cuánto piensa gastar por categoría. El total suma las categorías y alimenta la tarjeta «Presupuesto disponible».</div>
@@ -306,23 +387,26 @@ function gasPresHtml(){
 }
 function gastosView(){
   const mes=gasMes, rowsMes=gasMesRows(mes);
-  const total=rowsMes.reduce((n,g)=>n+(+g.monto||0),0);
+  const esGasto=g=>(g.tipo||'gasto')==='gasto';
+  const gastosMes=rowsMes.filter(esGasto);
+  const ingresosMes=rowsMes.filter(g=>g.tipo==='ingreso').reduce((n,g)=>n+(+g.monto||0),0);
+  const total=gastosMes.reduce((n,g)=>n+(+g.monto||0),0);
   const antMes=cMonthAdd(mes+'-01',-1).slice(0,7);
-  const ant=gasMesRows(antMes).reduce((n,g)=>n+(+g.monto||0),0);
+  const ant=gasMesRows(antMes).filter(esGasto).reduce((n,g)=>n+(+g.monto||0),0);
   const delta=ant>0?Math.round((total-ant)/ant*100):null;
-  const hoy=todayISO(), deHoy=gasList().filter(g=>g.fecha===hoy);
+  const hoy=todayISO(), deHoy=gasList().filter(g=>g.fecha===hoy&&esGasto(g));
   const presReal=gasPresOf(mes);
   const presDemo=!presReal&&gasDemoOn()&&!gasAll().length;
   const pres=presReal||(presDemo?65000:0);
   const disp=pres-total, pct=pres>0?Math.min(100,Math.round(total/pres*100)):0;
-  const pend=rowsMes.filter(g=>g.comprobante==='pendiente'), pendM=pend.reduce((n,g)=>n+(+g.monto||0),0);
+  const pend=gastosMes.filter(g=>g.comprobante==='pendiente'), pendM=pend.reduce((n,g)=>n+(+g.monto||0),0);
   const list=gasFiltered(mes);
   const days={}; list.forEach(g=>{ (days[g.fecha]=days[g.fecha]||[]).push(g); });
   const dayKeys=Object.keys(days).sort().reverse();
-  /* categorías y personas del mes */
-  const cats=Object.keys(GAS_CATS).map((k,i)=>({k,label:GAS_CATS[k],m:rowsMes.filter(g=>g.categoria===k).reduce((n,g)=>n+(+g.monto||0),0),color:GAS_COLORS[i%GAS_COLORS.length]})).filter(c=>c.m>0).sort((a,b)=>b.m-a.m);
-  const byP={}; rowsMes.forEach(g=>{ const k=g.personaId||'?'; byP[k]=(byP[k]||0)+(+g.monto||0); });
-  const people=Object.keys(byP).map(k=>({id:k,m:byP[k],n:rowsMes.filter(g=>(g.personaId||'?')===k).length})).sort((a,b)=>b.m-a.m);
+  /* categorías y personas del mes (solo gastos; las transferencias no son gasto) */
+  const cats=Object.keys(GAS_CATS).map((k,i)=>({k,label:GAS_CATS[k],m:gastosMes.filter(g=>g.categoria===k).reduce((n,g)=>n+(+g.monto||0),0),color:GAS_COLORS[i%GAS_COLORS.length]})).filter(c=>c.m>0).sort((a,b)=>b.m-a.m);
+  const byP={}; gastosMes.forEach(g=>{ const k=g.personaId||'?'; byP[k]=(byP[k]||0)+(+g.monto||0); });
+  const people=Object.keys(byP).map(k=>({id:k,m:byP[k],n:gastosMes.filter(g=>(g.personaId||'?')===k).length})).sort((a,b)=>b.m-a.m);
   const sync=`<span class="cob-bank-sync${gasLocal?' local':''}">${gasLocal?'● Solo este navegador':'✓ Sincronizado con el equipo'}</span>`;
   const demoBanner=gasDemoOn()
     ? `<div class="gas-demo">🧪 Datos de <b>ejemplo</b>: ficticios, no se guardan como reales y no se pueden editar. <button class="cob-btn ghost sm" onclick="gasDemoSet(false)">Quitar datos de ejemplo</button></div>`
@@ -341,6 +425,7 @@ function gastosView(){
         <select class="gas-sel" onchange="gasSet('cat',this.value)"><option value="">Categoría</option>${Object.keys(GAS_CATS).map(k=>`<option value="${k}" ${gasCat===k?'selected':''}>${GAS_CATS[k]}</option>`).join('')}</select>
         <select class="gas-sel" onchange="gasSet('who',this.value)"><option value="">Miembro del equipo</option>${gasStaff().map(u=>`<option value="${u.id}" ${gasWho===u.id?'selected':''}>${cE(u.name)}</option>`).join('')}</select>
         <select class="gas-sel" onchange="gasSet('met',this.value)"><option value="">Método</option>${Object.keys(GAS_MET).map(k=>`<option value="${k}" ${gasMet===k?'selected':''}>${GAS_MET[k]}</option>`).join('')}</select>
+        <select class="gas-sel" onchange="gasSet('tipo',this.value)"><option value="">Tipo</option><option value="gasto" ${gasTipoF==='gasto'?'selected':''}>Gastos</option><option value="ingreso" ${gasTipoF==='ingreso'?'selected':''}>Ingresos</option><option value="transferencia" ${gasTipoF==='transferencia'?'selected':''}>Transferencias</option></select>
         ${gasComp?`<button class="cob-fchip on" onclick="gasComprobFilter('')">Por comprobar ✕</button>`:''}
         <button class="cob-btn ghost sm" onclick="gasExportCsv()" title="Descargar el mes filtrado en CSV">⬇ CSV</button>
         <button class="cob-btn" onclick="gasFormOpen()">＋ Nuevo movimiento</button>
@@ -350,7 +435,7 @@ function gastosView(){
     ${demoBanner}
     <div class="gas-kpis">
       <div class="cob-kpi"><div class="lab">↑ Gastado este mes</div><div class="big">${cMoney(total)}</div>
-        <div class="sub">${delta===null?'sin mes anterior':(delta>=0?'▲ +':'▼ ')+delta+'% vs '+cMesCorto(antMes)}</div></div>
+        <div class="sub">${delta===null?'sin mes anterior':(delta>=0?'▲ +':'▼ ')+delta+'% vs '+cMesCorto(antMes)}${ingresosMes>0?' · ingresos '+cMoney(ingresosMes):''}</div></div>
       <div class="cob-kpi"><div class="lab">🎯 Presupuesto disponible</div><div class="big" style="color:${disp<0?'var(--cob-red)':'var(--cob-green)'}">${pres>0?cMoney(disp):'Sin definir'}</div>
         <div class="sub">${pres>0?pct+'% consumido de '+cMoney(pres)+(presDemo?' (ejemplo)':''):'Aún no hay presupuesto del mes'}</div>
         ${pres>0?`<div class="cob-track"><i style="width:${pct}%;background:${pct>=100?'var(--cob-red)':pct>=80?'#E8A33D':'var(--cob-green)'}"></i></div>`:''}
