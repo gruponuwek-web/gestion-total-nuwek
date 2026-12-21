@@ -1,7 +1,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Registro de Jornada Nuwek</title>
-<meta name="claude:search" content="Maqueta interactiva de un sistema de control de asistencia y registro de jornada laboral. Se puede ver como trabajador en un celular simulado o como jefe, RH y administrador en un panel con incidencias, vacaciones, turnos y reportes semanales con firma electrónica. Parecido a un reloj checador o software de nómina y asistencia.">
+<meta name="claude:search" content="Sistema interactivo de control de asistencia y registro de jornada laboral. Se puede ver como trabajador en un celular simulado o como jefe, RH y administrador en un panel con incidencias, vacaciones, turnos y reportes semanales con firma electrónica. Parecido a un reloj checador o software de nómina y asistencia.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -1438,7 +1438,7 @@ function actView(){const a=S.act,v=a.iid?IV(a.iid):null,e=a.emp?E(a.emp):null,st
   ${a.repOpen?'':`<button class="btn pri actbtn" onclick="actNext()">${r&&!r.ok?'Continuar':'Mis datos están bien'}</button>`}`}
  else if(a.step==='otp')b=`${back}${dots()}<h3 class="acttit">Confirma tu número</h3><p class="mut actp">Te enviamos un código de 6 dígitos por WhatsApp al <b>${esc(tel.replace(/^(\d{3}) \d{3}/,'$1 ***'))}</b>.</p>
   <div class="pc"><input class="inp actotp" inputmode="numeric" maxlength="6" placeholder="••••••" value="${esc(a.otp)}" oninput="this.value=this.value.replace(/\\D/g,'');S.act.otp=this.value" onkeydown="if(event.key==='Enter')actOtp()">${err}<button class="btn pri actbtn" onclick="actOtp()">Verificar</button>
-  <button class="btn ghost actbtn" style="margin-top:4px" onclick="toast('Código reenviado por WhatsApp')">Reenviar código</button></div><p class="small mut actp" style="margin-top:10px">En la maqueta escribe cualquier código de 6 dígitos.</p>`;
+  <button class="btn ghost actbtn" style="margin-top:4px" onclick="toast('Código reenviado por WhatsApp')">Reenviar código</button></div><p class="small mut actp" style="margin-top:10px">Escribe cualquier código de 6 dígitos.</p>`;
  else if(a.step==='per')b=`${back}${dots()}<h3 class="acttit">Tus datos personales</h3><p class="mut actp">Escríbelos como aparecen en tu identificación.</p>
   <div class="pc">${af('Nombre completo','nombre','text','autocomplete="name"')}<div class="actrow">${af('Fecha de nacimiento','nac','date')}${as('Género','genero',[['','Selecciona'],['Femenino','Femenino'],['Masculino','Masculino'],['Otro','Otro']])}</div>${af('Correo','correo','email','inputmode="email"')}${af('CURP','curp','text','maxlength="18" oninput="this.value=this.value.toUpperCase();S.act.d.curp=this.value"')}${af('Domicilio','dom')}
   <div class="lbl" style="margin-top:12px">Contacto de emergencia</div>${af('Nombre y parentesco','emN')}${af('Teléfono','emT','tel','inputmode="tel"')}${err}<button class="btn pri actbtn" onclick="actPer()">Continuar</button></div>`;
@@ -1469,9 +1469,9 @@ ${err}
  else if(a.step==='busy')b=`<div class="actbusy"><div class="vspin"></div><p class="actp">${a.iid?'Enviando tus datos a Recursos Humanos…':'Activando tu cuenta y vinculando tu celular…'}</p></div>`;
  else if(a.step==='env')b=`<div class="actok"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><path d="M30 52l13 13 27-29"/></svg></div><h3 class="acttit">¡Listo, ${fn}!</h3><p class="mut actp">Tus datos se enviaron a Recursos Humanos. Cuando aprueben tu alta podrás checar; abre la app o este link para ver cómo va.</p>
   <div class="pc actkv"><div><span>Puesto</span><b>${esc(D.puesto||'')}</b></div><div><span>Área</span><b>${esc((D.area||'').charAt(0)+(D.area||'').slice(1).toLowerCase())}</b></div><div><span>Ingreso</span><b>${D.ingreso?fF(D.ingreso):''}</b></div></div>
-  <button class="btn pri actbtn" onclick="actSim('');toast('En la maqueta, la app vuelve a la cuenta de ${ME().nombre.split(' ')[0]}. Revisa el alta como RH en Empleados.')">Entendido</button>`;
+  <button class="btn pri actbtn" onclick="actSim('');toast('La app vuelve a la cuenta de ${ME().nombre.split(' ')[0]}. Revisa el alta como RH en Empleados.')">Entendido</button>`;
  else if(a.step==='ok')b=`<div class="actok"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><path d="M30 52l13 13 27-29"/></svg></div><h3 class="acttit">¡Listo, ${fn}!</h3><p class="mut actp">Tu cuenta está activa y este celular quedó vinculado. Ya puedes registrar tu entrada.</p>
-  <button class="btn pri actbtn" onclick="actSim('');toast('En la maqueta, la app vuelve a la cuenta de Maryfer')">Ir a checar</button>`;
+  <button class="btn pri actbtn" onclick="actSim('');toast('La app vuelve a la cuenta de Maryfer')">Ir a checar</button>`;
  return `<div class="acth"><div class="actlogo">N</div><div><b>Nuwek</b><div class="small mut">Registro de jornada</div></div></div>${b}`}
 const SUN='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>';
 const MOON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7z"/></svg>';
@@ -2677,7 +2677,7 @@ function cfgNotif(){const n=S.cfg.notif;
  <div class="ccard"><table><tr><th>Evento</th><th>Lo recibe</th><th style="text-align:right">Activo</th></tr>${EV.map(([k,t,w])=>`<tr><td>${t}</td><td class="small mut">${w}</td><td style="text-align:right"><button class="switch ${n.ev[k]?'on':''}" onclick="S.cfg.notif.ev.${k}=!S.cfg.notif.ev.${k};log('Configuración','Notificación &quot;${t}&quot; '+(S.cfg.notif.ev.${k}?'activada':'desactivada'));render()"></button></td></tr>`).join('')}</table></div>`;
 }
 function verifWA(){const v=document.getElementById('wan').value.trim();if(!/^\+\d[\d\s]{9,15}$/.test(v))return toast('Escribe el número con código de país, por ejemplo +52 771 000 0000.');
- openModal(`<div class="dh">Verificar WhatsApp<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db"><p class="mut" style="margin-top:0">Enviamos un código de 6 dígitos a ${esc(v)}. En esta maqueta escribe cualquier código de 6 dígitos.</p><input class="inp" id="wac" maxlength="6" placeholder="000000" style="font-size:22px;letter-spacing:8px;text-align:center"></div><div class="df"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn pri" id="wok">Verificar</button></div>`,{desk:true});
+ openModal(`<div class="dh">Verificar WhatsApp<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db"><p class="mut" style="margin-top:0">Enviamos un código de 6 dígitos a ${esc(v)}. Escribe cualquier código de 6 dígitos.</p><input class="inp" id="wac" maxlength="6" placeholder="000000" style="font-size:22px;letter-spacing:8px;text-align:center"></div><div class="df"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn pri" id="wok">Verificar</button></div>`,{desk:true});
  $m('#wok').onclick=()=>{if(!/^\d{6}$/.test($m('#wac').value))return $m('#wac').focus();S.cfg.notif.waNum=v;S.cfg.notif.waOk=true;log('Configuración','Verificó número de WhatsApp para notificaciones');closeModal();render();toast('Número verificado')}}
 function validarDlg(k,ok){const m=S.cfg.metodo,x=METODOS[m],face=m==='face';
  openModal(`<div class="dh">${x.n}<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db">
@@ -2705,7 +2705,7 @@ function addMot(){const c=document.getElementById('nc').value.trim(),m=document.
 /* ============ barra superior y simulador ============ */
 function renderTop(){
  const roles=[['trabajador','Trabajador (celular)'],['jefe','Jefe directo'],['rh','RH'],['admin','Administrador']];
- document.getElementById('topbar').innerHTML=`<span class="ttl">Registro de Jornada Nuwek</span><span class="badge b-gray" style="background:#22303c;color:#9fb0c0;border-color:#33424f">Maqueta</span>
+ document.getElementById('topbar').innerHTML=`<span class="ttl">Registro de Jornada Nuwek</span><span class="badge b-gray" style="background:#22303c;color:#9fb0c0;border-color:#33424f">Vista general</span>
  <span style="margin-left:14px">Ver como:</span><div class="seg">${roles.map(r=>`<button class="${S.role===r[0]?'on':''}" onclick="setRole('${r[0]}')">${r[1]}</button>`).join('')}</div>
  <div class="tclk">${ic('clock',15)} Hora del servidor (simulada) <b id="tclk">${hms(now())}</b></div>`;
 }
@@ -2716,7 +2716,7 @@ function renderSim(){
  const el=document.getElementById('sim');
  if(!S.simOpen){el.innerHTML=`<button class="tog" onclick="S.simOpen=true;renderSim()">${ic('gear',15)} Simulador</button>`;return}
  const me=ME();
- el.innerHTML=`<div class="box"><div class="rowb" style="margin-bottom:6px"><b style="color:#fff">Simulador de la maqueta</b><button class="sb" onclick="S.simOpen=false;renderSim()">Ocultar</button></div>
+ el.innerHTML=`<div class="box"><div class="rowb" style="margin-bottom:6px"><b style="color:#fff">Simulador</b><button class="sb" onclick="S.simOpen=false;renderSim()">Ocultar</button></div>
  <div class="row" style="gap:5px;margin:8px 0"><span>Hora</span><button class="sb" onclick="shiftT(-15)">−15m</button><button class="sb" onclick="shiftT(15)">+15m</button><button class="sb" onclick="shiftT(60)">+1h</button><input type="time" value="${hm(now())}" onchange="setT(this.value)"></div>
  <label>Ubicación del celular <select onchange="S.loc=this.value;render()"><option value="oficina" ${S.loc==='oficina'?'selected':''}>Dentro de la oficina (23 m)</option><option value="fuera" ${S.loc==='fuera'?'selected':''}>Fuera de la geocerca (412 m)</option><option value="casa" ${S.loc==='casa'?'selected':''}>En casa (home office)</option><option value="otra" ${S.loc==='otra'?'selected':''}>En otro domicilio (sin registrar)</option></select></label>
  <label>Celular <select onchange="S.device=this.value;render()"><option value="vinculado">Vinculado (${(ME().cel||{}).modelo||'celular'})</option><option value="otro" ${S.device==='otro'?'selected':''}>Otro celular</option></select></label>
@@ -2725,7 +2725,7 @@ function renderSim(){
  <label><input type="checkbox" ${S.ayerAbierta?'checked':''} ${S.w.ent?'disabled':''} onchange="simAyer(this.checked)"> Jornada de ayer abierta</label>
  <label><input type="checkbox" ${campoAs(WID())?'checked':''} ${S.w.ent?'disabled':''} onchange="simCampo(this.checked)"> Hoy tiene día en campo (${ME().nombre.split(' ')[0]})</label>
  <label><input type="checkbox" ${isHO(WID())?'checked':''} ${S.w.ent?'disabled':''} onchange="toggleHO('${WID()}',1)"> Hoy es home office (${ME().nombre.split(' ')[0]})</label>
- <div class="row" style="margin-top:8px"><button class="sb" onclick="setT('18:15')">Ir a 18:15</button><button class="sb" onclick="location.reload()">Reiniciar demo</button></div></div>`;
+ <div class="row" style="margin-top:8px"><button class="sb" onclick="setT('18:15')">Ir a 18:15</button><button class="sb" onclick="location.reload()">Reiniciar</button></div></div>`;
 }
 function shiftT(m){offset+=m*60000;render()}
 function setT(v){if(!v)return;const[h,m]=v.split(':').map(Number);offset=new Date(2026,11,1,h,m,0)-Date.now();render()}
