@@ -2001,7 +2001,7 @@ function cobFacturaModal(){
    Apartado de Cobranza: bancos → cuentas → tarjetas.
    Solo datos identificativos: nunca NIP, CVV, contraseñas ni claves. */
 let cobBanksOpen=false, cobGastosOpen=false, cobEmpresasOpen=false, cobBankData=null, cobBankLocal=false, cobBankTab='bancos';
-let cobBankQ='', cobBankEstado='', cobBankBancoId='', cobBankCuentaId='', cobBankForm=null;
+let cobBankQ='', cobBankEstado='', cobBankBancoId='', cobBankCuentaId='', cobBankEmpFiltro='', cobBankForm=null;
 
 function cobBankEmpty(){ return {bancos:[],cuentas:[],tarjetas:[]}; }
 function cobBankLocalGet(){ try{ return JSON.parse(localStorage.getItem('nuwekBancos')||'null'); }catch(_){ return null; } }
@@ -2130,7 +2130,7 @@ function cobToggleBancos(){
   cobBanksOpen=!cobBanksOpen; cobBankForm=null;
   if(cobBanksOpen){
     cobGastosOpen=false; cobEmpresasOpen=false;
-    cobBankTab='bancos'; cobBankQ=''; cobBankEstado=''; cobBankBancoId=''; cobBankCuentaId='';
+    cobBankTab='bancos'; cobBankQ=''; cobBankEstado=''; cobBankBancoId=''; cobBankCuentaId=''; cobBankEmpFiltro='';
     cobBankLiveStart();
     if(typeof empresasLoad==='function'&&!(typeof empAll==='function'&&empAll().length)) empresasLoad();   // nombres de empresa para agrupar
     /* se pinta de inmediato con lo que ya hay guardado y luego se refresca sin parpadeo */
@@ -2463,7 +2463,9 @@ function cobBancosView(){
   const nCard=all.reduce((n,b)=>n+b.cuentas.reduce((m,a)=>m+(a.tarjetas||[]).length,0),0);
   const sync=`<span class="cob-bank-sync${cobBankLocal?' local':''}">${cobBankLocal?'● Solo este navegador':'✓ Sincronizado con el equipo'}</span>`;
   const note=cobBankLocal?'<div class="cob-alert warn" style="margin:0 0 12px">No se pudo sincronizar con el equipo; los cambios quedaron guardados en este navegador. Revisa tu conexión e inténtalo de nuevo.</div>':'';
-  const emptyMsg='<div class="cob-panel"><div class="cob-panel-b" style="text-align:center;padding:30px">🏦 No hay bancos que coincidan.'+(canEdit?' Agrega uno con «＋ Nuevo banco».':'')+'</div></div>';
+  const emptyMsg=cobBankEmpFiltro
+    ? `<div class="cob-panel"><div class="cob-panel-b" style="text-align:center;padding:30px">🏢 ${cE(typeof empName==='function'?empName(cobBankEmpFiltro):'Esta empresa')} aún no tiene cuentas bancarias. Agrega un banco con «＋ Nuevo banco» y luego su cuenta.</div></div>`
+    : '<div class="cob-panel"><div class="cob-panel-b" style="text-align:center;padding:30px">🏦 No hay bancos que coincidan.'+(canEdit?' Agrega uno con «＋ Nuevo banco».':'')+'</div></div>';
   return `<div class="cob-banks">
     <div class="cob-banks-head">
       <div class="cob-banks-title"><span class="cob-eyebrow">Finanzas · Administración bancaria</span>
@@ -2475,6 +2477,7 @@ function cobBancosView(){
     ${note}
     <div class="cob-banks-bar">
       <div class="cob-search" style="max-width:340px"><input id="cob-bq" type="search" placeholder="Nombre, titular, cuenta, CLABE…" value="${cE(cobBankQ)}" oninput="cobBankSetQ(this.value)"></div>
+      ${cobBankEmpFiltro?`<button class="cob-fchip on" onclick="cobBankEmpFiltro='';render()">🏢 ${cE(typeof empName==='function'?empName(cobBankEmpFiltro):'Empresa')} ✕</button>`:''}
       ${canEdit?`<button class="cob-btn" style="margin-left:auto" onclick="cobBankFormOpen('banco')">＋ Nuevo banco</button>`:''}
     </div>
     ${cobBankFormHTML()}
@@ -2482,7 +2485,8 @@ function cobBancosView(){
     ${list.length?(()=>{
       /* agrupado por empresa (y dentro, por banco): cada cuenta pertenece a una empresa */
       const emps=(typeof empAll==='function')?empAll().filter(e=>e.activo!==false):[];
-      const grupos=emps.map(e=>({id:e.id,nombre:e.nombre})).concat([{id:'',nombre:'Sin empresa'}]);
+      const base=cobBankEmpFiltro?emps.filter(e=>e.id===cobBankEmpFiltro):emps;
+      const grupos=base.map(e=>({id:e.id,nombre:e.nombre})).concat(cobBankEmpFiltro?[]:[{id:'',nombre:'Sin empresa'}]);
       return grupos.map(gr=>{
         const sub=list.map(b=>Object.assign({},b,{cuentas:(b.cuentas||[]).filter(a=>(a.empresaId||'')===gr.id)})).filter(b=>b.cuentas.length);
         if(!sub.length) return '';

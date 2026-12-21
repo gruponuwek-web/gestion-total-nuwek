@@ -13,6 +13,13 @@ function empAll(){ return Array.isArray(store.d.empresas)?store.d.empresas:[]; }
 function empOf(id){ return empAll().find(e=>e.id===id)||null; }
 function empName(id){ const e=empOf(id); return e?e.nombre:'Sin empresa'; }
 function empId(){ return 'emp_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+/* desde una empresa: ver y administrar sus cuentas bancarias */
+function empVerCuentas(id){
+  cobEmpresasOpen=false; cobBanksOpen=true; cobBankEmpFiltro=id||''; cobBankForm=null;
+  if(typeof cobBankLiveStart==='function') cobBankLiveStart();
+  render();
+  if(typeof cobScrollTop==='function') cobScrollTop();
+}
 function empLocalRead(){ try{ return JSON.parse(localStorage.getItem('nuwekEmpresas')||'null'); }catch(_){ return null; } }
 function empLocalSet(){ try{ localStorage.setItem('nuwekEmpresas',JSON.stringify(empAll())); }catch(_){} }
 function empQSet(v){ empQ=v; render(); const el=document.getElementById('emp-q'); if(el){ el.focus(); try{ el.setSelectionRange(v.length,v.length); }catch(_){} } }
@@ -146,6 +153,7 @@ function empresasView(){
         <td class="num">${cuentasDe(e.id)}</td>
         <td><span class="cob-badge ${e.activo===false?'off':'on'}">${e.activo===false?'INACTIVA':'ACTIVA'}</span></td>
         <td class="num"><div class="cob-rowacts">
+          <button class="cob-mini" title="Ver sus cuentas bancarias" onclick="empVerCuentas('${e.id}')">🏦</button>
           <button class="cob-mini" title="Editar empresa" onclick="empFormOpen('${e.id}')">✏️</button>
           <button class="cob-mini" title="${e.activo===false?'Activar':'Desactivar'}" onclick="empToggle('${e.id}')">${e.activo===false?'▶':'⏸'}</button>
           <button class="cob-mini danger" title="Eliminar empresa" onclick="empRemove('${e.id}')">🗑️</button>
