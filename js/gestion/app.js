@@ -817,7 +817,10 @@ function viewRegistroJornada(){ return '<div class="rj-hueco"></div>'; }
 function rjSync(){
   let f=document.getElementById('rj-frame');
   if(view!=='registro_jornada'){ if(f) f.style.display='none'; return; }
-  if(!f){ f=document.createElement('iframe'); f.id='rj-frame'; f.title='Registro de jornada (demo)'; f.src='registro-jornada/index.html?embed=1'; document.body.appendChild(f); }
+  if(!f){ f=document.createElement('iframe'); f.id='rj-frame'; f.title='Registro de jornada'; document.body.appendChild(f); }
+  const ver=((document.querySelector('meta[name="app-version"]')||{}).content||'1');
+  const src='registro-jornada/index.html?embed=1&v='+encodeURIComponent(ver);
+  if(f.getAttribute('src')!==src) f.src=src;   // siempre la maqueta actualizada (sin caché vieja)
   const tb=document.querySelector('.topbar'); const top=tb?Math.round(tb.getBoundingClientRect().bottom):0; f.style.top=top+'px'; f.style.height=Math.max(200,innerHeight-top)+'px'; f.style.display='block';
 }
 window.addEventListener('resize',()=>{ if(typeof view!=='undefined'&&view==='registro_jornada') rjSync(); });
@@ -831,7 +834,7 @@ function shellOp(body){
         <button class="${view==='op_kanban'?'active':''}" onclick="openKanban()">Kanban</button>
         ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='op_desempeno'?'active':''}" onclick="go('op_desempeno')">Mi desempeño</button>
-        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Registro de jornada en modo demo (datos de prueba, sin conexión a la base)">Registro de jornada <span style="font-size:.7em;opacity:.7">demo</span></button>
+        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Registro de jornada del equipo">Registro de jornada</button>
       </div>
       ${sessionBar()}
     </div></div>
@@ -848,7 +851,7 @@ function shell(body){
         ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='gestion'?'active':''}" onclick="openGestion()">Gestión</button>
         ${can('catalogos')?`<button class="${view==='catalogos'?'active':''}" onclick="go('catalogos')">Catálogos</button>`:''}
-        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Registro de jornada en modo demo (datos de prueba, sin conexión a la base)">Registro de jornada <span style="font-size:.7em;opacity:.7">demo</span></button>
+        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Registro de jornada del equipo">Registro de jornada</button>
       </div>
       ${sessionBar()}
     </div></div>
