@@ -383,8 +383,8 @@ function cobHeader(){
       <button type="button" class="cob-remind${cobBanksOpen?' has':''}" onclick="cobToggleBancos()" title="Bancos, cuentas y tarjetas" aria-label="Bancos, cuentas y tarjetas">
         <span class="cob-remind-bell" aria-hidden="true">🏦</span><span class="cob-remind-txt">Bancos</span>
       </button>
-      ${typeof cobToggleGastos==='function'?`<button type="button" class="cob-remind${cobGastosOpen?' has':''}" onclick="cobToggleGastos()" title="Gastos diarios" aria-label="Gastos diarios">
-        <span class="cob-remind-bell" aria-hidden="true">💸</span><span class="cob-remind-txt">Gastos</span>
+      ${typeof cobToggleGastos==='function'?`<button type="button" class="cob-remind${cobGastosOpen?' has':''}" onclick="cobToggleGastos()" title="Movimientos: gastos diarios" aria-label="Movimientos">
+        <span class="cob-remind-bell" aria-hidden="true">💸</span><span class="cob-remind-txt">Movimientos</span>
       </button>`:''}
       ${typeof cobOpenConciliacion==='function'?`<button type="button" class="cob-remind" onclick="cobOpenConciliacion()" title="Conciliar movimientos bancarios con facturas y gastos" aria-label="Conciliación">
         <span class="cob-remind-bell" aria-hidden="true">⇄</span><span class="cob-remind-txt">Conciliación</span>
