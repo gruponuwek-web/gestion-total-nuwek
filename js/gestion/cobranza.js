@@ -2034,14 +2034,16 @@ async function cobBankLoad(){
   if(remote){
     const remNorm=cobBankNormalize({bancos:Array.isArray(remote.bancos)?remote.bancos:[],cuentas:Array.isArray(remote.cuentas)?remote.cuentas:[],tarjetas:Array.isArray(remote.tarjetas)?remote.tarjetas:[]});
     const local=cobBankNormalize(cobBankLocalGet());
-    /* se fusiona lo de ajustes sobre lo remoto (nada guardado solo en ajustes se pierde)
-       y lo que falte en las tablas se intenta subir; si no se puede, queda como pendiente */
-    const mergeById=(remArr,locArr)=>{ const m=new Map(remArr.map(x=>[x.id,x])); locArr.forEach(x=>m.set(x.id,x)); return [...m.values()]; };
-    const merged={bancos:mergeById(remNorm.bancos,local.bancos),cuentas:mergeById(remNorm.cuentas,local.cuentas),tarjetas:mergeById(remNorm.tarjetas,local.tarjetas)};
+    /* respaldo en la tabla de ajustes: también se fusiona para no perder lo que se guardó ahí
+       cuando las tablas aún no existían (antes de correr bancos.sql) */
+    let kv={bancos:[],cuentas:[],tarjetas:[]};
+    try{ const {data}=await sb.from('settings').select('value').eq('key','bancos').maybeSingle(); if(data&&data.value) kv=cobBankNormalize(JSON.parse(data.value)); }catch(_){}
+    const mergeById=(remArr,...mas)=>{ const m=new Map(remArr.map(x=>[x.id,x])); mas.forEach(arr=>(arr||[]).forEach(x=>m.set(x.id,x))); return [...m.values()]; };
+    const merged={bancos:mergeById(remNorm.bancos,local.bancos,kv.bancos),cuentas:mergeById(remNorm.cuentas,local.cuentas,kv.cuentas),tarjetas:mergeById(remNorm.tarjetas,local.tarjetas,kv.tarjetas)};
     let allOk=true;
-    for(const b of local.bancos){ if(!remNorm.bancos.some(x=>x.id===b.id)){ try{ if(!(await dbSaveBanco(b))) allOk=false; }catch(_){ allOk=false; } } }
-    for(const c of local.cuentas){ if(!remNorm.cuentas.some(x=>x.id===c.id)){ try{ if(!(await dbSaveCuenta(c))) allOk=false; }catch(_){ allOk=false; } } }
-    for(const x of local.tarjetas){ if(!remNorm.tarjetas.some(t=>t.id===x.id)){ try{ if(!(await dbSaveTarjeta(x))) allOk=false; }catch(_){ allOk=false; } } }
+    for(const b of merged.bancos){ if(!remNorm.bancos.some(x=>x.id===b.id)){ try{ if(!(await dbSaveBanco(b))) allOk=false; }catch(_){ allOk=false; } } }
+    for(const c of merged.cuentas){ if(!remNorm.cuentas.some(x=>x.id===c.id)){ try{ if(!(await dbSaveCuenta(c))) allOk=false; }catch(_){ allOk=false; } } }
+    for(const x of merged.tarjetas){ if(!remNorm.tarjetas.some(t=>t.id===x.id)){ try{ if(!(await dbSaveTarjeta(x))) allOk=false; }catch(_){ allOk=false; } } }
     cobBankData=merged;
     cobBankLocal=!allOk;
     cobBankLocalSet(cobBankData);
@@ -2483,16 +2485,25 @@ function cobBancosView(){
     ${cobBankFormHTML()}
     ${cobBankPinBox()}
     ${list.length?(()=>{
-      /* agrupado por empresa (y dentro, por banco): cada cuenta pertenece a una empresa */
+      /* agrupado por empresa (y dentro, por banco): cada cuenta pertenece a una empresa.
+         Los bancos sin cuentas también se muestran (en el grupo filtrado o en «Sin empresa»)
+         para poder agregarles su cuenta: nunca quedan ocultos. */
       const emps=(typeof empAll==='function')?empAll().filter(e=>e.activo!==false):[];
       const base=cobBankEmpFiltro?emps.filter(e=>e.id===cobBankEmpFiltro):emps;
       const grupos=base.map(e=>({id:e.id,nombre:e.nombre})).concat(cobBankEmpFiltro?[]:[{id:'',nombre:'Sin empresa'}]);
-      return grupos.map(gr=>{
+      const vistos={};
+      const partes=[];
+      grupos.forEach(gr=>{
         const sub=list.map(b=>Object.assign({},b,{cuentas:(b.cuentas||[]).filter(a=>(a.empresaId||'')===gr.id)})).filter(b=>b.cuentas.length);
-        if(!sub.length) return '';
+        sub.forEach(b=>{ vistos[b.id]=1; });
+        if(gr.id===(cobBankEmpFiltro||'')){
+          list.filter(b=>!vistos[b.id]&&!(b.cuentas||[]).length).forEach(b=>{ sub.push(Object.assign({},b,{cuentas:[]})); vistos[b.id]=1; });
+        }
+        if(!sub.length) return;
         const n=sub.reduce((m,b)=>m+b.cuentas.length,0);
-        return `<div class="emp-grupo"><div class="emp-grupo-h">🏢 ${cE(gr.nombre)} <span>${n} cuenta(s) · ${sub.length} banco(s)</span></div>${sub.map(b=>cobBankSection(b,gr.id)).join('')}</div>`;
-      }).join('')||'';
+        partes.push(`<div class="emp-grupo"><div class="emp-grupo-h">🏢 ${cE(gr.nombre)} <span>${n} cuenta(s) · ${sub.length} banco(s)</span></div>${sub.map(b=>cobBankSection(b,gr.id)).join('')}</div>`);
+      });
+      return partes.join('');
     })():emptyMsg}
     <div class="cob-mut" style="font-size:.74rem">${all.length} banco(s) registrados · ${nAcc} cuenta(s) · ${nCard} tarjeta(s) · Los cambios quedan registrados en la bitácora de auditoría</div>
   </div>`;
