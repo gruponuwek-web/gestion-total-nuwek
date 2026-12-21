@@ -11,7 +11,7 @@ function dbToAppGasto(r){
     personaId:r.persona_id||'', metodo:r.metodo||'', referencia:r.referencia||'',
     comprobante:r.comprobante||'pendiente', uuid:r.uuid||'', proyectoId:r.proyecto_id||'',
     estado:r.estado||'registrado', autorizadoPor:r.autorizado_por||'', autorizadoTs:r.autorizado_ts||'',
-    nota:r.nota||'', registradoPor:r.registrado_por||'', ts:r.created_at||''
+    nota:r.nota||'', registradoPor:r.registrado_por||'', cuentaId:r.cuenta_id||'', cuentaLabel:r.cuenta_label||'', ts:r.created_at||''
   };
 }
 function appToDbGasto(g){
@@ -21,7 +21,7 @@ function appToDbGasto(g){
     persona_id:g.personaId||null, metodo:g.metodo||'', referencia:g.referencia||'',
     comprobante:g.comprobante||'pendiente', uuid:g.uuid||'', proyecto_id:g.proyectoId||null,
     estado:g.estado||'registrado', autorizado_por:g.autorizadoPor||null, autorizado_ts:g.autorizadoTs||null,
-    nota:g.nota||'', registrado_por:g.registradoPor||null
+    nota:g.nota||'', registrado_por:g.registradoPor||null, cuenta_id:g.cuentaId||null, cuenta_label:g.cuentaLabel||''
   };
 }
 

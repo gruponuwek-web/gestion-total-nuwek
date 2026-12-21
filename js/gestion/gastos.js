@@ -52,6 +52,16 @@ function gasCatPres(cat,mes){ const x=gasPresAll().find(z=>z.mes===(mes||gasMes)
 function gasMesList(){ const set={}; gasList().forEach(g=>{ const m=String(g.fecha||'').slice(0,7); if(m) set[m]=1; }); set[todayISO().slice(0,7)]=1; return Object.keys(set).sort().reverse(); }
 function gasMesLbl(mes){ const d=cDate((mes||gasMes)+'-01'); return d?d.toLocaleDateString('es-MX',{month:'long',year:'numeric'}):(mes||''); }
 function gasId(){ return 'gas_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+/* cuentas y tarjetas registradas en Bancos, para saber de dónde salió el dinero */
+function gasCuentas(){
+  const out=[];
+  try{
+    const d=(typeof cobBankDataGet==='function')?cobBankDataGet():{bancos:[],cuentas:[],tarjetas:[]};
+    (d.cuentas||[]).forEach(c=>{ const bk=(d.bancos||[]).find(b=>b.id===c.bankId)||{}; const fin=String(c.numero||c.clabe||'').slice(-4); out.push({id:c.id, label:[bk.name||'Banco', c.titular||'', fin?'•••• '+fin:''].filter(Boolean).join(' · ')}); });
+    (d.tarjetas||[]).forEach(t=>{ out.push({id:t.id, label:[t.marca||'Tarjeta', t.last4?'•••• '+t.last4:'', t.tipo||''].filter(Boolean).join(' · ')}); });
+  }catch(_){}
+  return out;
+}
 
 /* ---------- permisos (los de Cobranza + autorización de Estrella/Carlos) ---------- */
 function gasGuard(){ if(!cobEsFinanzas()){ alert('Solo Carlos, Estrella y Karen tienen acceso a Finanzas.'); return false; } return true; }
@@ -108,8 +118,10 @@ function gasFormOpen(id){
   const g=id?gasAll().find(z=>z.id===id):null;
   if(g&&!gasCanEdit(g)){ alert('Solo Estrella o Carlos pueden editar gastos registrados por otra persona.'); return; }
   gasPresForm=false; gasFormErr='';
-  gasForm=g?JSON.parse(JSON.stringify(g)):{id:'',fecha:todayISO(),hora:'',categoria:'operacion',concepto:'',monto:'',personaId:currentUser,metodo:'transferencia',referencia:'',comprobante:'pendiente',uuid:'',proyectoId:'',nota:'',estado:'registrado'};
+  gasForm=g?JSON.parse(JSON.stringify(g)):{id:'',fecha:todayISO(),hora:'',categoria:'operacion',concepto:'',monto:'',personaId:currentUser,metodo:'transferencia',referencia:'',comprobante:'pendiente',uuid:'',proyectoId:'',nota:'',cuentaId:'',cuentaLabel:'',estado:'registrado'};
   render();
+  /* si las cuentas de Bancos aún no están cargadas, se traen para poder elegirlas */
+  try{ if(typeof cobBankLoad==='function'&&cobBankData===null) cobBankLoad().then(()=>{ if(gasForm) render(); }).catch(()=>{}); }catch(_){}
   setTimeout(()=>{ const el=document.getElementById('gas-f-conc'); if(el) el.focus({preventScroll:true}); },160);
 }
 function gasFormClose(){ gasForm=null; gasFormErr=''; render(); }
@@ -117,7 +129,8 @@ function gasFormClose(){ gasForm=null; gasFormErr=''; render(); }
 function gasFormRead(){
   if(!gasForm) return;
   const v=id=>val(id);
-  Object.assign(gasForm,{fecha:v('gas-f-fecha'),categoria:v('gas-f-cat'),concepto:v('gas-f-conc'),monto:v('gas-f-monto'),personaId:v('gas-f-persona'),metodo:v('gas-f-met'),referencia:v('gas-f-ref'),comprobante:v('gas-f-comp'),uuid:v('gas-f-uuid'),proyectoId:v('gas-f-proy'),nota:v('gas-f-nota')});
+  const cta=document.getElementById('gas-f-cuenta');
+  Object.assign(gasForm,{fecha:v('gas-f-fecha'),categoria:v('gas-f-cat'),concepto:v('gas-f-conc'),monto:v('gas-f-monto'),personaId:v('gas-f-persona'),metodo:v('gas-f-met'),referencia:v('gas-f-ref'),comprobante:v('gas-f-comp'),uuid:v('gas-f-uuid'),proyectoId:v('gas-f-proy'),nota:v('gas-f-nota'),cuentaId:cta?cta.value:(gasForm.cuentaId||''),cuentaLabel:cta&&cta.selectedOptions&&cta.selectedOptions[0]?(cta.value?cta.selectedOptions[0].textContent:''):(gasForm.cuentaLabel||'')});
 }
 function gasIvaCalc(){
   const m=+val('gas-f-monto')||0, iva=Math.round((m-m/1.16)*100)/100, el=document.getElementById('gas-f-iva');
@@ -190,8 +203,8 @@ function gasExportCsv(){
   if(!gasGuard()) return;
   const list=gasFiltered(gasMes).filter(g=>!g.demo);   // solo gastos reales: el ejemplo no va a contabilidad
   if(!list.length){ shareToast('No hay gastos reales que exportar con este filtro.'); return; }
-  const head=['Fecha','Hora','Categoría','Concepto','Monto','IVA','Persona','Método','Referencia','Comprobante','UUID','Estado','Registró','Nota'];
-  const lines=[head].concat(list.map(g=>[g.fecha,g.hora,GAS_CATS[g.categoria]||g.categoria,g.concepto,g.monto,g.iva,gasPersonName(g.personaId),GAS_MET[g.metodo]||g.metodo,g.referencia,GAS_COMP[g.comprobante]||g.comprobante,g.uuid,g.estado,gasPersonName(g.registradoPor),g.nota])).map(r=>r.map(gasCsvCell).join(','));
+  const head=['Fecha','Hora','Categoría','Concepto','Monto','IVA','Persona','Método','Cuenta','Referencia','Comprobante','UUID','Estado','Registró','Nota'];
+  const lines=[head].concat(list.map(g=>[g.fecha,g.hora,GAS_CATS[g.categoria]||g.categoria,g.concepto,g.monto,g.iva,gasPersonName(g.personaId),GAS_MET[g.metodo]||g.metodo,g.cuentaLabel||'',g.referencia,GAS_COMP[g.comprobante]||g.comprobante,g.uuid,g.estado,gasPersonName(g.registradoPor),g.nota])).map(r=>r.map(gasCsvCell).join(','));
   try{
     const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='gastos-'+gasMes+'.csv';
@@ -215,7 +228,7 @@ function gasRowHtml(g){
   return `<div class="gas-row${g.demo?' demo':''}">
     <span class="gas-ico" aria-hidden="true">${GAS_ICONS[g.categoria]||'💸'}</span>
     <div class="gas-main"><b>${cE(g.concepto||'Sin concepto')}</b>
-      <small><span class="gas-mav">${cE(ini)}</span>${cE(pn)} · ${cE(GAS_MET[g.metodo]||g.metodo||'sin método')}${g.referencia?' · '+cE(g.referencia):''}</small>
+      <small><span class="gas-mav">${cE(ini)}</span>${cE(pn)} · ${cE(GAS_MET[g.metodo]||g.metodo||'sin método')}${g.cuentaLabel?' · 🏦 '+cE(g.cuentaLabel):''}${g.referencia?' · '+cE(g.referencia):''}</small>
       ${g.uuid?`<small class="gas-uuid">UUID ${cE(g.uuid)}</small>`:''}
     </div>
     <span class="gas-pill ${comp[1]}" title="${cE(GAS_COMP[g.comprobante]||g.comprobante)}">${comp[0]}</span>
@@ -244,6 +257,8 @@ function gasFormHtml(){
   const optsMet=Object.keys(GAS_MET).map(k=>`<option value="${k}" ${f.metodo===k?'selected':''}>${GAS_MET[k]}</option>`).join('');
   const optsP=gasStaff().map(u=>`<option value="${u.id}" ${f.personaId===u.id?'selected':''}>${cE(u.name)}</option>`).join('');
   const optsProj=(store.d.projects||[]).filter(p=>p.status!=='cancelled').map(p=>`<option value="${p.id}" ${f.proyectoId===p.id?'selected':''}>${cE(p.name)} · ${cE((store.client(p.clientId)||{}).name||'')}</option>`).join('');
+  const cuentas=gasCuentas();
+  const optsCta=cuentas.map(c=>`<option value="${c.id}" ${f.cuentaId===c.id?'selected':''}>${cE(c.label)}</option>`).join('');
   const monto=+f.monto||0, iva=monto>0?Math.round((monto-monto/1.16)*100)/100:0;
   const hint=t=>`<div class="gas-hint">${t}</div>`;
   return `<div class="cob-modal gas-modal" onclick="if(event.target===this)gasFormClose()"><div class="cob-modal-card gas-modal-card">
@@ -261,7 +276,8 @@ function gasFormHtml(){
     <div class="gas-form-grid">
       <div class="cob-field"><label>Fecha</label><input id="gas-f-fecha" type="date" value="${f.fecha||todayISO()}"></div>
       <div class="cob-field"><label>Categoría</label><select id="gas-f-cat">${optsM}</select>${hint('Para agrupar en los reportes.')}</div>
-      <div class="cob-field" style="grid-column:1/-1"><label>Quién hizo el gasto</label><select id="gas-f-persona">${optsP}</select>${hint('La persona que gastó, no quien lo captura.')}</div>
+      <div class="cob-field"><label>Quién hizo el gasto</label><select id="gas-f-persona">${optsP}</select>${hint('La persona que gastó, no quien lo captura.')}</div>
+      <div class="cob-field"><label>Cuenta de banco</label><select id="gas-f-cuenta"><option value="">— sin cuenta —</option>${optsCta}</select>${hint(cuentas.length?'De dónde salió el dinero.':'Registra cuentas o tarjetas en el apartado Bancos para elegirlas aquí.')}</div>
     </div>
     <div class="gas-form-sec">3 · ¿Cómo se pagó y con qué comprobante?</div>
     <div class="gas-form-grid">
@@ -272,8 +288,8 @@ function gasFormHtml(){
     </div>
     <div class="gas-form-sec">4 · Extras (opcional)</div>
     <div class="gas-form-grid">
-      <div class="cob-field" style="grid-column:1/-1"><label>Proyecto / cliente</label><select id="gas-f-proy"><option value="">— sin proyecto —</option>${optsProj}</select></div>
-      <div class="cob-field" style="grid-column:1/-1"><label>Nota</label><input id="gas-f-nota" value="${cE(f.nota||'')}" placeholder="Ej. autorizado por Estrella para el viaje"></div>
+      <div class="cob-field"><label>Proyecto / cliente</label><select id="gas-f-proy"><option value="">— sin proyecto —</option>${optsProj}</select></div>
+      <div class="cob-field"><label>Nota</label><input id="gas-f-nota" value="${cE(f.nota||'')}" placeholder="Ej. autorizado por Estrella para el viaje"></div>
     </div>
     </div>
     <div class="cob-modal-foot"><button class="cob-btn ghost" onclick="gasFormClose()">Cancelar</button><button class="cob-btn gas-save" onclick="gasFormSave()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>${edit?'Guardar cambios':'Guardar gasto'}</button></div>

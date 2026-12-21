@@ -29,9 +29,14 @@ create table if not exists gastos (
   autorizado_ts timestamptz,
   nota text not null default '',
   registrado_por text,
+  cuenta_id text,
+  cuenta_label text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- columnas agregadas después (idempotente para bases ya creadas)
+alter table gastos add column if not exists cuenta_id text;
+alter table gastos add column if not exists cuenta_label text not null default '';
 create index if not exists gastos_fecha on gastos (fecha);
 create index if not exists gastos_categoria on gastos (categoria);
 create index if not exists gastos_persona on gastos (persona_id);
