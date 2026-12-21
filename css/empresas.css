@@ -1,0 +1,22 @@
+/* ================== EMPRESAS · razones sociales (Finanzas) ================== */
+.emp-wrap{display:flex;flex-direction:column;gap:12px}
+.emp-head{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.emp-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 4px;font-family:'Syne';font-size:1.5rem;letter-spacing:-.02em;color:var(--cob-green)}
+.emp-count{font:800 .68rem 'Space Grotesk';color:var(--cob-mut);background:#F1EFE9;border:1px solid var(--cob-line2);border-radius:999px;padding:2px 9px}
+.emp-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.emp-form{background:#fff;border:1px solid var(--cob-line2);border-radius:14px;padding:14px;animation:cobPop .28s var(--cob-ease) both}
+.emp-form-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.emp-form-h b{font-size:.92rem}
+.emp-form-h .x{border:0;background:none;font-size:1.3rem;color:var(--cob-mut);cursor:pointer;line-height:1}
+.emp-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.emp-form-grid .cob-field{margin-bottom:10px}
+.emp-form-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+@media(max-width:700px){.emp-form-grid{grid-template-columns:1fr}}
+.emp-tbl-wrap{overflow:auto;border:1px solid var(--cob-line2);border-radius:14px;background:#fff}
+.emp-tbl{min-width:860px}
+.emp-tbl tr.emp-off td{opacity:.6}
+/* grupos de bancos por empresa, dentro de Bancos */
+.emp-grupo{margin-bottom:14px}
+.emp-grupo-h{display:flex;align-items:center;gap:8px;font-family:'Space Grotesk';font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--cob-green);padding:4px 2px 8px;border-bottom:1px dashed var(--cob-line2);margin-bottom:10px}
+.emp-grupo-h span{font-weight:600;color:var(--cob-mut);text-transform:none;letter-spacing:0;font-size:.68rem}
+.emp-chip{display:inline-flex;align-items:center;gap:4px;background:#EEF3EE;border:1px solid #D5E3D5;color:#2F5B45;border-radius:999px;padding:1px 8px;font-size:.62rem;font-weight:700;margin-top:3px}

@@ -337,7 +337,7 @@ function cobranzaBody(){
   cobRemindDaily(cRows());
   if(cobSelClient && !store.client(cobSelClient)) cobSelClient='';
   /* La animación de entrada corre al abrir Cobranza o Bancos, no al cambiar de cliente (evita parpadeos). */
-  const key=cobBanksOpen?'banks':cobGastosOpen?'gastos':'main';
+  const key=cobBanksOpen?'banks':cobGastosOpen?'gastos':cobEmpresasOpen?'empresas':'main';
   if(key!==cobAnimKey){
     cobAnimKey=key; cobEntering=true; cobEnterUsed=false;
     if(typeof clearTimeout==='function') clearTimeout(cobEnterTimer);
@@ -347,7 +347,7 @@ function cobranzaBody(){
      primer segundo no debe reiniciar las animaciones (eso era el parpadeo). */
   const useEnter=cobEntering&&!cobEnterUsed;
   cobEnterUsed=true;
-  const html='<div class="cob'+(useEnter?' cob-enter':'')+'">'+cobHeader()+(cobBanksOpen?cobBancosView():(cobGastosOpen&&typeof gastosView==='function'?gastosView():(cobSelClient?cobClientView(cobSelClient):cobGlobalView())))+cobModals()+'</div>';
+  const html='<div class="cob'+(useEnter?' cob-enter':'')+'">'+cobHeader()+(cobBanksOpen?cobBancosView():(cobGastosOpen&&typeof gastosView==='function'?gastosView():(cobEmpresasOpen&&typeof empresasView==='function'?empresasView():(cobSelClient?cobClientView(cobSelClient):cobGlobalView()))))+cobModals()+'</div>';
   const animateKpis=useEnter;   // solo al entrar a la vista: las actualizaciones en vivo no reinician los números
   cobEntering=false;   // la entrada ya se incluyó en este render: no se repite al redibujar
   const sig=(html.match(/data-cobn="\d+"/g)||[]).join('|');
@@ -388,6 +388,9 @@ function cobHeader(){
       </button>`:''}
       ${typeof cobOpenConciliacion==='function'?`<button type="button" class="cob-remind" onclick="cobOpenConciliacion()" title="Conciliar movimientos bancarios con facturas y gastos" aria-label="Conciliación">
         <span class="cob-remind-bell" aria-hidden="true">⇄</span><span class="cob-remind-txt">Conciliación</span>
+      </button>`:''}
+      ${typeof cobToggleEmpresas==='function'?`<button type="button" class="cob-remind${cobEmpresasOpen?' has':''}" onclick="cobToggleEmpresas()" title="Empresas y razones sociales" aria-label="Empresas">
+        <span class="cob-remind-bell" aria-hidden="true">🏢</span><span class="cob-remind-txt">Empresas</span>
       </button>`:''}
       <button type="button" class="cob-remind${R.criticos?' has':''}" onclick="cobShowReminders()" title="${tip}" aria-label="${tip}">
         <span class="cob-remind-bell" aria-hidden="true">🔔</span><span class="cob-remind-txt">Recordatorios</span>${R.criticos?`<span class="cob-remind-n">${R.criticos}</span>`:''}
@@ -1088,12 +1091,12 @@ function cobCliOutside(e){
   if(cobCliOpen){ cobCliOpen=false; render(); }
 }
 function cobPickClient(v){
-  cobCliOpen=false; cobGastosOpen=false;
+  cobCliOpen=false; cobGastosOpen=false; cobEmpresasOpen=false;
   if(v==='__global'){ cobSelClient=''; }
   else { cobSelClient=v||''; cobProjId=''; }
   cobOpenMenu=''; cobHl=''; cobFilter=''; cobStatus='todas'; render(); cobScrollTop();
 }
-function cobToggleGlobal(on){ cobCliOpen=false; cobGastosOpen=false; if(on){ cobSelClient=''; } else { const cs=(store.d.clients||[]).filter(c=>c.activo!==false); cobSelClient=cs.length?cs[0].id:''; cobProjId=''; } cobOpenMenu=''; cobFilter=''; cobStatus='todas'; render(); cobScrollTop(); }
+function cobToggleGlobal(on){ cobCliOpen=false; cobGastosOpen=false; cobEmpresasOpen=false; if(on){ cobSelClient=''; } else { const cs=(store.d.clients||[]).filter(c=>c.activo!==false); cobSelClient=cs.length?cs[0].id:''; cobProjId=''; } cobOpenMenu=''; cobFilter=''; cobStatus='todas'; render(); cobScrollTop(); }
 function cobPickProject(pid){ cobProjId=pid; render(); }
 /* direccionamiento: lleva la vista a lo recién abierto (formularios, apartados, secciones) */
 function cobScrollTo(sel,block,offset){
@@ -1997,7 +2000,7 @@ function cobFacturaModal(){
 /* ================== ADMINISTRACIÓN BANCARIA ==================
    Apartado de Cobranza: bancos → cuentas → tarjetas.
    Solo datos identificativos: nunca NIP, CVV, contraseñas ni claves. */
-let cobBanksOpen=false, cobGastosOpen=false, cobBankData=null, cobBankLocal=false, cobBankTab='bancos';
+let cobBanksOpen=false, cobGastosOpen=false, cobEmpresasOpen=false, cobBankData=null, cobBankLocal=false, cobBankTab='bancos';
 let cobBankQ='', cobBankEstado='', cobBankBancoId='', cobBankCuentaId='', cobBankForm=null;
 
 function cobBankEmpty(){ return {bancos:[],cuentas:[],tarjetas:[]}; }
@@ -2126,9 +2129,10 @@ function cobMaskNum(n){ n=String(n||''); if(!n) return '—'; return n.length>4?
 function cobToggleBancos(){
   cobBanksOpen=!cobBanksOpen; cobBankForm=null;
   if(cobBanksOpen){
-    cobGastosOpen=false;
+    cobGastosOpen=false; cobEmpresasOpen=false;
     cobBankTab='bancos'; cobBankQ=''; cobBankEstado=''; cobBankBancoId=''; cobBankCuentaId='';
     cobBankLiveStart();
+    if(typeof empresasLoad==='function'&&!(typeof empAll==='function'&&empAll().length)) empresasLoad();   // nombres de empresa para agrupar
     /* se pinta de inmediato con lo que ya hay guardado y luego se refresca sin parpadeo */
     if(cobBankData===null){ cobBankData=cobBankNormalize(cobBankLocalGet()); render(); cobScrollTop(); cobBankLoad().catch(()=>{}); return; }
   } else cobBankLiveStop();
@@ -2198,7 +2202,7 @@ function cobBankRemove(kind,id){
 /* ---------- formularios ---------- */
 function cobBankFormOpen(kind,opts){
   opts=opts||{};
-  cobBankForm={kind, id:opts.id||null, bankId:opts.bankId||null, accountId:opts.accountId||null, draft:{}};
+  cobBankForm={kind, id:opts.id||null, bankId:opts.bankId||null, accountId:opts.accountId||null, empresaId:opts.empresaId||'', draft:{}};
   render(); setTimeout(()=>{ const f=document.querySelector('.cob-bform'); if(f&&f.scrollIntoView) f.scrollIntoView({block:'center',behavior:'smooth'}); },40);
 }
 function cobBankFormCancel(){ cobBankForm=null; render(); }
@@ -2229,7 +2233,7 @@ function cobBankFormSave(){
     if(clabe&&!/^[0-9]{18}$/.test(clabe)){ alert('La CLABE debe tener 18 dígitos.'); return; }
     if(numero&&d.cuentas.some(c=>c.id!==f.id&&c.bankId===bankId&&(c.numero||'')===numero)){ alert('Ese número de cuenta ya existe en este banco.'); return; }
     if(clabe&&d.cuentas.some(c=>c.id!==f.id&&(c.clabe||'')===clabe)){ alert('Esa CLABE ya está registrada en otra cuenta.'); return; }
-    const ent0={id:f.id||uid('ct_'),bankId,titular,numero,clabe,tipo:val('ba-tipo')||'Cheques',moneda:val('ba-moneda')||'MXN',estado:val('ba-estado')||'activa',descripcion:(val('ba-desc')||'').trim()};
+    const ent0={id:f.id||uid('ct_'),bankId,empresaId:val('ba-empresa')||'',titular,numero,clabe,tipo:val('ba-tipo')||'Cheques',moneda:val('ba-moneda')||'MXN',estado:val('ba-estado')||'activa',descripcion:(val('ba-desc')||'').trim()};
     const prev=f.id?d.cuentas.find(c=>c.id===f.id):null;
     if(prev) ent=Object.assign(prev,ent0); else { d.cuentas.push(ent0); ent=ent0; }
   } else {
@@ -2266,6 +2270,7 @@ function cobBankFormHTML(){
     title=f.id?'Editar cuenta bancaria':'Nueva cuenta bancaria';
     const tipo=bD('ba-tipo',cur.tipo||'Cheques'), mon=bD('ba-moneda',cur.moneda||'MXN'), est=bD('ba-estado',cur.estado||'activa');
     fields=`<div class="cob-field"><label>Banco *</label><select id="bc-banco">${d.bancos.map(b=>`<option value="${cE(b.id)}" ${bankId===b.id?'selected':''}>${cE(b.name)}</option>`).join('')}</select></div>
+      <div class="cob-field"><label>Empresa</label><select id="ba-empresa"><option value="">— sin empresa —</option>${(typeof empAll==='function'?empAll():[]).map(e=>`<option value="${e.id}" ${(bD('ba-empresa',cur.empresaId||f.empresaId||'')===e.id)?'selected':''}>${cE(e.nombre)}</option>`).join('')}</select></div>
       <div class="cob-field"><label>Titular *</label><input id="ba-titular" value="${cE(bD('ba-titular',cur.titular||''))}" placeholder="Nombre del titular"></div>
       <div class="cob-field"><label>Número de cuenta</label><input id="ba-num" value="${cE(bD('ba-num',cur.numero||''))}" placeholder="Ej. 0123456789"></div>
       <div class="cob-field"><label>CLABE interbancaria</label><input id="ba-clabe" maxlength="18" inputmode="numeric" value="${cE(bD('ba-clabe',cur.clabe||''))}" placeholder="18 dígitos"></div>
@@ -2388,9 +2393,10 @@ function cobBankNum(n,id){
 }
 function cobBankAccRow(b,a){
   const canEdit=cobCan('bancos'), cards=a.tarjetas||[], open=!!cobBankCards[a.id], est=a.estado==='activa';
+  const empN=(a.empresaId&&typeof empName==='function')?empName(a.empresaId):'';
   const cardsTxt=cards.length?(cards.length===1?`1 tarjeta (•••• ${cE(cards[0].last4||'')})`:`${cards.length} tarjetas`):'Sin tarjetas';
   return `<tr class="cob-acc-row">
-    <td><b>${cE(a.titular||'Sin titular')}</b>${a.descripcion?`<div class="cob-tbl-sub">${cE(a.descripcion)}</div>`:''}</td>
+    <td><b>${cE(a.titular||'Sin titular')}</b>${a.descripcion?`<div class="cob-tbl-sub">${cE(a.descripcion)}</div>`:''}${empN?`<div class="emp-chip">🏢 ${cE(empN)}</div>`:'<div class="cob-tbl-sub">Sin empresa</div>'}</td>
     <td><span class="cob-acc-num" id="cob-accnum-${a.id}">${cobBankNum(a.numero,a.id)}${a.clabe?' · CLABE '+cobBankNum(a.clabe,a.id):''}</span>
       <button class="cob-icon xs" title="Mostrar los datos completos (pide tu PIN)" onclick="cobBankReveal('${a.id}')">${cobBankRevealed[a.id]?'🙈':'👁'}</button></td>
     <td><span class="cob-mini-chip">${cE(a.tipo||'Cheques')} · ${cE(a.moneda||'MXN')}</span></td>
@@ -2423,7 +2429,7 @@ function cobBankAccRow(b,a){
       ${canEdit?`<button class="cob-add-card" onclick="cobBankFormOpen('tarjeta',{bankId:'${b.id}',accountId:'${a.id}'})">＋ Tarjeta</button>`:''}
     </div></td></tr>`:'');
 }
-function cobBankSection(b){
+function cobBankSection(b, empresaId){
   const canEdit=cobCan('bancos'), open=cobBankExpanded(b.id);
   const nAcc=(b.cuentas||[]).length, nCard=(b.cuentas||[]).reduce((n,a)=>n+(a.tarjetas||[]).length,0);
   return `<section class="cob-bank-sec">
@@ -2433,7 +2439,7 @@ function cobBankSection(b){
         <div class="cob-mut">${nAcc} cuenta(s) · ${nCard} tarjeta(s) ${cobBankBadge(b.activo!==false,'ACTIVO','INACTIVO')}</div></div>
       <div class="cob-btnrow" style="margin-left:auto">
         <button class="cob-mini caret" onclick="cobBankToggleOpen('${b.id}')" title="${open?'Contraer':'Expandir'}">${open?'▾':'▸'}</button>
-        ${canEdit?`<button class="cob-btn ghost sm" onclick="cobBankFormOpen('cuenta',{bankId:'${b.id}'})">＋ Agregar cuenta</button>
+        ${canEdit?`<button class="cob-btn ghost sm" onclick="cobBankFormOpen('cuenta',{bankId:'${b.id}'${empresaId?`,empresaId:'${empresaId}'`:''}})">＋ Agregar cuenta</button>
         <button class="cob-btn ghost sm" onclick="cobBankFormOpen('banco',{id:'${b.id}'})">✏️ Editar banco</button>
         <button class="cob-mini" onclick="cobBankToggle('banco','${b.id}')" title="${b.activo!==false?'Desactivar banco':'Activar banco'}">${b.activo!==false?'⏸':'▶'}</button>
         <button class="cob-mini danger" onclick="cobBankRemove('banco','${b.id}')" title="Eliminar banco">🗑️</button>`:''}
@@ -2473,7 +2479,17 @@ function cobBancosView(){
     </div>
     ${cobBankFormHTML()}
     ${cobBankPinBox()}
-    ${list.length?list.map(cobBankSection).join(''):emptyMsg}
+    ${list.length?(()=>{
+      /* agrupado por empresa (y dentro, por banco): cada cuenta pertenece a una empresa */
+      const emps=(typeof empAll==='function')?empAll().filter(e=>e.activo!==false):[];
+      const grupos=emps.map(e=>({id:e.id,nombre:e.nombre})).concat([{id:'',nombre:'Sin empresa'}]);
+      return grupos.map(gr=>{
+        const sub=list.map(b=>Object.assign({},b,{cuentas:(b.cuentas||[]).filter(a=>(a.empresaId||'')===gr.id)})).filter(b=>b.cuentas.length);
+        if(!sub.length) return '';
+        const n=sub.reduce((m,b)=>m+b.cuentas.length,0);
+        return `<div class="emp-grupo"><div class="emp-grupo-h">🏢 ${cE(gr.nombre)} <span>${n} cuenta(s) · ${sub.length} banco(s)</span></div>${sub.map(b=>cobBankSection(b,gr.id)).join('')}</div>`;
+      }).join('')||'';
+    })():emptyMsg}
     <div class="cob-mut" style="font-size:.74rem">${all.length} banco(s) registrados · ${nAcc} cuenta(s) · ${nCard} tarjeta(s) · Los cambios quedan registrados en la bitácora de auditoría</div>
   </div>`;
 }

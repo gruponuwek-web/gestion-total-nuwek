@@ -106,7 +106,7 @@ async function gastosLoad(){
 function cobToggleGastos(){
   if(!cobGastosOpen&&!cobEsFinanzas()){ alert('Solo Carlos, Estrella y Karen tienen acceso a Finanzas.'); return; }
   cobGastosOpen=!cobGastosOpen;
-  if(cobGastosOpen){ cobBanksOpen=false; if(typeof cobBankLiveStop==='function') cobBankLiveStop(); gasForm=null; gasPresForm=false; gastosLoad(); }
+  if(cobGastosOpen){ cobBanksOpen=false; cobEmpresasOpen=false; if(typeof cobBankLiveStop==='function') cobBankLiveStop(); gasForm=null; gasPresForm=false; gastosLoad(); }
   render();
   if(cobGastosOpen) cobScrollTop();
 }

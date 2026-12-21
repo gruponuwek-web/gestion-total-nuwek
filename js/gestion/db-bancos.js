@@ -14,14 +14,14 @@ function appToDbBanco(b){
 }
 function dbToAppCuenta(r){
   return {
-    id:r.id, bankId:r.banco_id, titular:r.titular||'', numero:r.numero||'', clabe:r.clabe||'',
+    id:r.id, bankId:r.banco_id, empresaId:r.empresa_id||'', titular:r.titular||'', numero:r.numero||'', clabe:r.clabe||'',
     tipo:r.tipo||'Cheques', moneda:r.moneda||'MXN', estado:r.estado||'activa', descripcion:r.descripcion||'',
     createdAt:r.created_at||null
   };
 }
 function appToDbCuenta(c){
   return {
-    id:c.id, banco_id:c.bankId, titular:(c.titular||'').trim(), numero:(c.numero||'').trim(), clabe:(c.clabe||'').trim(),
+    id:c.id, banco_id:c.bankId, empresa_id:c.empresaId||null, titular:(c.titular||'').trim(), numero:(c.numero||'').trim(), clabe:(c.clabe||'').trim(),
     tipo:c.tipo||'Cheques', moneda:c.moneda||'MXN', estado:c.estado||'activa', descripcion:c.descripcion||'',
     updated_at:new Date().toISOString()
   };
@@ -65,7 +65,13 @@ async function dbDeleteBanco(id){
   catch(e){ console.warn('bancos:',e&&e.message||e); return false; }
 }
 async function dbSaveCuenta(c){
-  try{ const {error}=await sb.from('cuentas_bancarias').upsert(appToDbCuenta(c)); if(error) throw error; return true; }
+  try{
+    const row=appToDbCuenta(c);
+    let {error}=await sb.from('cuentas_bancarias').upsert(row);
+    /* si la columna empresa_id aún no existe (no se corrió sql/empresas.sql), se guarda sin ella */
+    if(error&&/empresa_id/i.test(error.message||'')){ delete row.empresa_id; ({error}=await sb.from('cuentas_bancarias').upsert(row)); }
+    if(error) throw error; return true;
+  }
   catch(e){ console.warn('cuentas_bancarias:',e&&e.message||e); return false; }
 }
 async function dbDeleteCuenta(id){
