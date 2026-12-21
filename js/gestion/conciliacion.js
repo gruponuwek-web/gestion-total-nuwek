@@ -35,7 +35,7 @@ function concSetCuenta(id){
   if (!conc) return;
   const c = concCuentas().find(x => x.id === id) || null;
   conc.cuentaId = id; conc.cuentaLabel = c ? c.label : '';
-  render();
+  /* sin render: el <select> ya muestra la opción elegida y así no parpadea la ventana */
 }
 /* fecha/hora legible de un XML: 2026-12-21T09:45:00 → 21 dic · 09:45 */
 function concFecha(s){
@@ -93,12 +93,18 @@ function concXmlDemo(){
 }
 function cobOpenConciliacion(){
   if (typeof cobCan === 'function' && !cobCan('ver')) return;
-  concMov = concMovDemo();
-  conc = { cuentaId:concMov.cuentaId, cuentaLabel:concMov.cuenta, xml:null, xmlName:'', xmlErr:[], xmlWarn:[], match:null, aplicado:0, notas:'', adjunto:'', aclaracion:false };
-  cobModal = { kind:'conciliacion' };
-  render();
-  /* las cuentas de Bancos se cargan para poder elegirlas */
-  try{ if (typeof cobBankLoad === 'function' && cobBankData === null) cobBankLoad().then(() => { if (conc) render(); }).catch(() => {}); }catch(_){}
+  const abrir = () => {
+    if (conc) return;   // ya abierto (la carga de cuentas pudo llegar después)
+    concMov = concMovDemo();
+    conc = { cuentaId:concMov.cuentaId, cuentaLabel:concMov.cuenta, xml:null, xmlName:'', xmlErr:[], xmlWarn:[], match:null, aplicado:0, notas:'', adjunto:'', aclaracion:false };
+    cobModal = { kind:'conciliacion' };
+    render();
+  };
+  /* las cuentas se cargan ANTES de abrir, con límite de espera: el modal nunca se repinta al aparecer */
+  try{
+    if (typeof cobBankLoad === 'function' && cobBankData === null){ cobBankLoad().then(abrir).catch(abrir); setTimeout(abrir,1200); }
+    else abrir();
+  }catch(_){ abrir(); }
 }
 function concClose(){ conc = null; cobModal = null; render(); }
 function concNotas(v){ if (conc) conc.notas = String(v || ''); }
@@ -157,14 +163,14 @@ function concConfirm(){
       const nuevoAb = abonos.reduce((n, a) => n + (+a.monto || 0), 0);
       const patch = { abonos, cobro:{ monto:nuevoAb, fecha }, conciliadoFecha:new Date().toISOString(),
         estado: nuevoAb >= (+x.amount || 0) - 0.5 ? 'cobrado' : 'parcial',
-        nota:[x.nota, 'Conciliado banco ' + cMoney(banco) + ' · ' + ref + (Math.abs(dif) >= 0.005 ? ' · diferencia ' + cMoney(dif) : '')].filter(Boolean).join(' · ') };
+        nota:[x.nota, 'Conciliado banco ' + cMoney(banco) + (conc.cuentaLabel ? ' (' + conc.cuentaLabel + ')' : '') + ' · ' + ref + (Math.abs(dif) >= 0.005 ? ' · diferencia ' + cMoney(dif) : '')].filter(Boolean).join(' · ') };
       patch.paid = patch.estado === 'cobrado'; if (patch.paid) patch.paidDate = fecha;
       store.updatePayment(x.id, patch);
       if (typeof cobAudit === 'function') cobAudit('Concilió movimiento bancario', r.c.name + ' · ' + ref + ' · banco ' + cMoney(banco) + ' · aplicado ' + cMoney(aplicado) + (Math.abs(dif) >= 0.005 ? ' · diferencia ' + cMoney(dif) : ''), { projectId:r.p.id, clientId:r.c.id });
     } else if (m.tipo === 'gasto'){
       const g = gasAll().find(z => z.id === m.id); if (!g) throw new Error('El gasto ya no existe.');
       g.referencia = g.referencia || ref;
-      g.nota = [g.nota, 'Conciliado banco ' + cMoney(banco) + ' · ' + ref + (Math.abs(dif) >= 0.005 ? ' · diferencia ' + cMoney(dif) : '')].filter(Boolean).join(' · ');
+      g.nota = [g.nota, 'Conciliado banco ' + cMoney(banco) + (conc.cuentaLabel ? ' (' + conc.cuentaLabel + ')' : '') + ' · ' + ref + (Math.abs(dif) >= 0.005 ? ' · diferencia ' + cMoney(dif) : '')].filter(Boolean).join(' · ');
       if (typeof gasLocalSet === 'function') gasLocalSet();
       if (typeof dbSaveGasto === 'function') dbSaveGasto(g);
       if (typeof cobAudit === 'function') cobAudit('Concilió gasto con banco', g.concepto + ' · ' + ref + ' · banco ' + cMoney(banco) + ' · aplicado ' + cMoney(aplicado), {});
@@ -246,7 +252,7 @@ function conciliacionModal(){
         <div class="cob-field" style="margin:8px 0 0"><label>Monto aplicado</label><input id="conc-aplicado" type="number" min="0" step="0.01" value="${aplicado}" oninput="concCalc()"></div>
         ${concField('Saldo insoluto', `<span id="conc-saldo">${cMoney(saldo)}</span> MXN`)}
         <div class="cob-field" style="margin:8px 0 0"><label>Notas / observaciones (auditoría)</label>
-          <textarea id="conc-notes" rows="2" onchange="concNotas(this.value)" placeholder="Ej. XML extraído y conciliado contra SPEI…">${cE(conc.notas || '')}</textarea></div>
+          <textarea id="conc-notes" rows="2" oninput="concNotas(this.value)" placeholder="Ej. XML extraído y conciliado contra SPEI…">${cE(conc.notas || '')}</textarea></div>
         ` : `<div class="conciliacion-empty">Sube el XML del CFDI con «📎 Adjuntar comprobante / XML» y aquí se llenan solos folio, UUID, emisor, receptor, método PPD/PUE, importe, subtotal e IVA.</div>`}
       </section>
     </div>
@@ -258,7 +264,7 @@ function conciliacionModal(){
     </div>
     <div class="conciliacion-foot">
       <button class="cob-btn ghost sm" onclick="concAclaracion()">🚩 Marcar para aclaración</button>
-      <input type="file" id="conc-file" accept=".pdf,.jpg,.jpeg,.png,.xml" style="display:none" onchange="concFile(this);if(/\\.xml$/i.test(this.files[0]?this.files[0].name:''))concXmlFile(this)">
+      <input type="file" id="conc-file" accept=".pdf,.jpg,.jpeg,.png,.xml" style="display:none" onchange="concXmlFile(this)">
       <button class="cob-btn ghost sm" onclick="document.getElementById('conc-file').click()">📎 Adjuntar comprobante / XML</button>
       ${conc.adjunto ? `<span class="conciliacion-chip">📎 ${cE(conc.adjunto)}</span>` : ''}
       <div class="right">

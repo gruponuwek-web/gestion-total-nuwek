@@ -1,6 +1,6 @@
 /* ================== CONCILIACIÓN bancaria · modal de Finanzas ================== */
-.conciliacion-overlay{align-items:center!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
-.conciliacion-cardwrap{max-width:900px}
+.conciliacion-overlay{align-items:center!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);animation:none}
+.conciliacion-cardwrap{max-width:900px;animation:none}
 .conciliacion-head{display:flex;align-items:center;gap:10px;padding:15px 19px;border-bottom:1px solid var(--cob-line);background:linear-gradient(180deg,#fff,#FBFAF6);flex-wrap:wrap}
 .conciliacion-head h3{margin:0;font-size:1.04rem;font-weight:800;color:var(--cob-ink)}
 .conciliacion-head .x{margin-left:4px;background:none;border:none;color:var(--cob-mut);font-size:1.5rem;cursor:pointer;line-height:1;width:30px;height:30px;border-radius:8px;display:grid;place-items:center}
