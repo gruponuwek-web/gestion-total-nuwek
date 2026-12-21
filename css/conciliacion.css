@@ -1,0 +1,36 @@
+/* ================== CONCILIACIÓN bancaria · modal de Finanzas ================== */
+.conciliacion-overlay{align-items:center!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.conciliacion-cardwrap{max-width:900px}
+.conciliacion-head{display:flex;align-items:center;gap:10px;padding:15px 19px;border-bottom:1px solid var(--cob-line);background:linear-gradient(180deg,#fff,#FBFAF6);flex-wrap:wrap}
+.conciliacion-head h3{margin:0;font-size:1.04rem;font-weight:800;color:var(--cob-ink)}
+.conciliacion-head .x{margin-left:4px;background:none;border:none;color:var(--cob-mut);font-size:1.5rem;cursor:pointer;line-height:1;width:30px;height:30px;border-radius:8px;display:grid;place-items:center}
+.conciliacion-head .x:hover{background:var(--cob-redbg);color:var(--cob-red)}
+.conciliacion-badge{border-radius:999px;padding:3px 10px;font-size:.66rem;font-weight:800;border:1px solid;white-space:nowrap}
+.conciliacion-badge.ok{background:var(--cob-greenbg);color:#1F5B3E;border-color:#BFE1D1}
+.conciliacion-badge.warn{background:var(--cob-amberbg);color:#74570A;border-color:#EAD79A}
+.conciliacion-badge.bad{background:var(--cob-redbg);color:var(--cob-red);border-color:#E8B7AA}
+.conciliacion-body{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:16px 19px;overflow:auto;min-height:0}
+@media(max-width:820px){.conciliacion-body{grid-template-columns:1fr}}
+.conciliacion-col{border:1px solid var(--cob-line);border-radius:12px;padding:12px 14px;background:#fff;min-width:0}
+.conciliacion-col h4{margin:0 0 10px;font:700 .64rem 'Space Grotesk';letter-spacing:.08em;text-transform:uppercase;color:var(--cob-mut)}
+.conciliacion-dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0 0 10px;font-size:.76rem}
+.conciliacion-dl dt{color:var(--cob-mut);white-space:nowrap}
+.conciliacion-dl dd{margin:0;font-weight:600;text-align:right;word-break:break-word;min-width:0}
+.conciliacion-imp{font-family:'Syne';font-size:1.05rem;font-weight:800;color:var(--cob-green)}
+.conciliacion-ev{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px dashed var(--cob-line);padding-top:9px;font-size:.72rem}
+.conciliacion-ev b{font-size:.64rem;text-transform:uppercase;letter-spacing:.06em;color:var(--cob-mut)}
+.conciliacion-chip{display:inline-flex;align-items:center;gap:5px;background:#F4F1E7;border:1px solid var(--cob-line2);border-radius:8px;padding:3px 8px;font-size:.66rem;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conciliacion-link{color:var(--cob-green);font-weight:700;cursor:pointer;font-size:.7rem}
+.conciliacion-link:hover{text-decoration:underline}
+.conciliacion-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 19px;border-top:1px solid var(--cob-line);background:#FBFAF6;font-size:.75rem}
+.conciliacion-summary b{font-variant-numeric:tabular-nums}
+.conciliacion-dif{border-radius:8px;padding:2px 8px;font-weight:700}
+.conciliacion-dif.ok{color:#1F5B3E;background:var(--cob-greenbg)}
+.conciliacion-dif.bad{color:var(--cob-red);background:var(--cob-redbg)}
+.conciliacion-sumbadge{border-radius:999px;padding:2px 9px;font-size:.62rem;font-weight:800;white-space:nowrap}
+.conciliacion-sumbadge.ok{background:var(--cob-greenbg);color:#1F5B3E}
+.conciliacion-sumbadge.bad{background:var(--cob-redbg);color:var(--cob-red)}
+.conciliacion-sum-sub{width:100%;font-size:.67rem;color:var(--cob-mut);line-height:1.35}
+.conciliacion-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 19px;border-top:1px solid var(--cob-line)}
+.conciliacion-foot .right{margin-left:auto;display:flex;gap:8px}
+@media(max-width:560px){.conciliacion-foot .right{margin-left:0;width:100%;justify-content:flex-end}}

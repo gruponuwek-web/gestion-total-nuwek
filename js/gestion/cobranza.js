@@ -386,6 +386,9 @@ function cobHeader(){
       ${typeof cobToggleGastos==='function'?`<button type="button" class="cob-remind${cobGastosOpen?' has':''}" onclick="cobToggleGastos()" title="Gastos diarios" aria-label="Gastos diarios">
         <span class="cob-remind-bell" aria-hidden="true">💸</span><span class="cob-remind-txt">Gastos</span>
       </button>`:''}
+      ${typeof cobOpenConciliacion==='function'?`<button type="button" class="cob-remind" onclick="cobOpenConciliacion()" title="Conciliar movimientos bancarios con facturas y gastos" aria-label="Conciliación">
+        <span class="cob-remind-bell" aria-hidden="true">⇄</span><span class="cob-remind-txt">Conciliación</span>
+      </button>`:''}
       <button type="button" class="cob-remind${R.criticos?' has':''}" onclick="cobShowReminders()" title="${tip}" aria-label="${tip}">
         <span class="cob-remind-bell" aria-hidden="true">🔔</span><span class="cob-remind-txt">Recordatorios</span>${R.criticos?`<span class="cob-remind-n">${R.criticos}</span>`:''}
       </button>
@@ -1258,7 +1261,8 @@ function cobModals(){
   else if(k==='fac') card=cobFacturaModal();
   else if(k==='contrato') card=cobContractPanel(store.client(cobModal.cid)||{});
   else if(k==='detalle') card=cobDetalleModal();
-  return `<div class="cob-modal" onclick="if(event.target===this)cobCloseModal()"><div class="cob-modal-card${k==='detalle'?' wide':''}">${card}</div></div>`;
+  else if(k==='conciliacion'&&typeof conciliacionModal==='function') card=conciliacionModal();
+  return `<div class="cob-modal${k==='conciliacion'?' conciliacion-overlay':''}" onclick="if(event.target===this)cobCloseModal()"><div class="cob-modal-card${k==='detalle'?' wide':''}${k==='conciliacion'?' conciliacion-cardwrap':''}">${card}</div></div>`;
 }
 function cobCloseModal(){ cobPopClose(); cobModal=null; render(); }
 /* Esc cierra la ventana de cobranza (captura: evita que el atajo global cierre otra cosa). */
