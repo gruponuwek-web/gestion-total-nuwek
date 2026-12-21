@@ -647,7 +647,6 @@ function renderBase(){
     else if(view==='op_desempeno') body=viewMiDesempeno();
     else if(view==='op_kanban') body=viewOpKanban();
     else if(view==='op_agenda') body=viewAgenda();
-    else if(view==='registro_jornada') body=viewRegistroJornada();
     else body=viewMisPendientes();
     app.innerHTML = shellOp(body);
   } else {
@@ -660,14 +659,13 @@ function renderBase(){
     else if(view==='catalogos') body=viewCatalogos();
     else if(view==='importar') body=canImport()?viewImportar():viewClientes();
     else if(view==='gestion') body=viewGestion();
-    else if(view==='registro_jornada') body=viewRegistroJornada();
     else if(view==='cobranza') body=(typeof cobranzaBody==='function'?cobranzaBody():viewClientes());
     else body=viewClientes();
     app.innerHTML = shell(body);
   }
   // modal
   document.getElementById('modal-root').innerHTML = (puntosOpen ? puntosModal() : '') + (delAsk ? delAskModal() : '') + (trashOpen ? trashModal() : '') + (cliPeople ? cliPeopleModal() : '') + (modalTask ? taskModal() : (qm ? quickModal() : '')) + (libModal ? libraryModal() : '') + (wiz ? wizModal() : '') + (subEd ? subEditModal() : '') + (clientPop ? clientPopModal() : '') + (verbInfo ? verbInfoModal() : '') + (expS ? expModal() : '') + (pdfS ? pdfModal() : '') + (mnSum ? mnSumModal() : '') + (mnPreM ? mnPreModal() : '') + (mnAuth ? mnAuthModal() : '') + (joinAsk ? joinAskModal() : '') + (mnNew ? mnNewModal() : '') + (movT ? movTModal() : '') + (movS ? movModal() : '') + (dupS ? dupModal() : '') + (accEd ? accModal() : '') + (copyS ? copyModal() : '') + (depPrev ? depPrevModal() : '') + (lightbox ? lightboxModal() : '');
-  setTimeout(ganttAfter,0); setTimeout(rjSync,0);
+  setTimeout(ganttAfter,0);
 }
 function isMiEspacio(){ return view==='op_pendientes'||view==='op_kanban'||view==='op_agenda'||view==='op_desempeno'; }
 function openMiEspacio(){ view='op_pendientes'; opSelTask=null; modalTask=null; render(); }
@@ -810,17 +808,6 @@ function restoreSession(){
     applyRoute(location.hash);   // [URL POR SECCIÓN] si la dirección trae una sección (#/clientes/…), manda sobre lo guardado
     return true; }catch(_){ return false; } }
 function logout(){ if(typeof chStop==='function') chStop(); if(typeof gcalForget==='function') gcalForget(false); if(typeof notionForget==='function') notionForget(); session=null; loginUser=null; loginPin=''; loginErr=''; clearSession(); render(); }
-/* [REGISTRO DE JORNADA · DEMO] Sección dentro de Gestión. La maqueta es un archivo aparte con datos de prueba
-   (no lee ni escribe en Supabase). Se muestra en un marco fijo debajo de la barra, fuera de #app, para que
-   no se recargue (y pierda lo que llevas) cada vez que Gestión se vuelve a dibujar. */
-function viewRegistroJornada(){ return '<div class="rj-hueco"></div>'; }
-function rjSync(){
-  let f=document.getElementById('rj-frame');
-  if(view!=='registro_jornada'){ if(f) f.style.display='none'; return; }
-  if(!f){ f=document.createElement('iframe'); f.id='rj-frame'; f.title='Registro de jornada (demo)'; f.src='registro-jornada/index.html?embed=1'; document.body.appendChild(f); }
-  const tb=document.querySelector('.topbar'); const top=tb?Math.round(tb.getBoundingClientRect().bottom):0; f.style.top=top+'px'; f.style.height=Math.max(200,innerHeight-top)+'px'; f.style.display='block';
-}
-window.addEventListener('resize',()=>{ if(typeof view!=='undefined'&&view==='registro_jornada') rjSync(); });
 function shellOp(body){
   return `
     <div class="topbar"><div class="topbar-in">
@@ -831,7 +818,6 @@ function shellOp(body){
         <button class="${view==='op_kanban'?'active':''}" onclick="openKanban()">Kanban</button>
         ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='op_desempeno'?'active':''}" onclick="go('op_desempeno')">Mi desempeño</button>
-        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Registro de jornada en modo demo (datos de prueba, sin conexión a la base)">Registro de jornada <span style="font-size:.7em;opacity:.7">demo</span></button>
       </div>
       ${sessionBar()}
     </div></div>
@@ -848,7 +834,6 @@ function shell(body){
         ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='gestion'?'active':''}" onclick="openGestion()">Gestión</button>
         ${can('catalogos')?`<button class="${view==='catalogos'?'active':''}" onclick="go('catalogos')">Catálogos</button>`:''}
-        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Registro de jornada en modo demo (datos de prueba, sin conexión a la base)">Registro de jornada <span style="font-size:.7em;opacity:.7">demo</span></button>
       </div>
       ${sessionBar()}
     </div></div>
@@ -5745,8 +5730,8 @@ window.addEventListener('hashchange',()=>{ const ss=takeSesionHash(); if(ss){ pu
    - Al moverte, la URL cambia sola (sirven Atrás / Adelante del navegador).
    - Al recargar o abrir el link (con sesión), abre esa misma sección.
    - No toca los links compartidos #/tarea/… ni #/sesion/…, ni el portal de clientes. */
-const ROUTE_SLUG={op_pendientes:'mis-pendientes',op_agenda:'agenda',op_kanban:'kanban',op_desempeno:'mi-desempeno',clientes:'clientes',catalogos:'catalogos',importar:'importar',gestion:'gestion',registro_jornada:'registro-jornada'};
-const ROUTE_COLAB=['op_pendientes','op_agenda','op_kanban','op_desempeno','proyecto','registro_jornada'];
+const ROUTE_SLUG={op_pendientes:'mis-pendientes',op_agenda:'agenda',op_kanban:'kanban',op_desempeno:'mi-desempeno',clientes:'clientes',catalogos:'catalogos',importar:'importar',gestion:'gestion'};
+const ROUTE_COLAB=['op_pendientes','op_agenda','op_kanban','op_desempeno','proyecto'];
 const ROUTE_GEST=['cal','asig','citas','min','daily','dir'];
 let _routeFirst=true, _routeReplace=false;
 function routeEnc(x){ return encodeURIComponent(String(x)); }
