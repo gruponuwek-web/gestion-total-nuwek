@@ -605,9 +605,24 @@ function fixBadDates(){ if(window.__dfix||typeof store==='undefined'||!store.d||
 function render(){
   if(session&&typeof profileBase==='function'){ const b=profileBase(currentUser); if(b&&b!==role) role=b; }
   fixBadDates(); joinSyncAll(); parentSyncAll();
-  const sig=renderSig(); const keep=(sig===_rSig)&&!!document.getElementById('app').firstChild; const y=window.scrollY, snap=keep?scrollSnap():null; _rSig=sig;
+  const sig=renderSig(); const cambio=sig!==_rSig; const keep=(sig===_rSig)&&!!document.getElementById('app').firstChild; const y=window.scrollY, snap=keep?scrollSnap():null; _rSig=sig;
   renderBase();
+  if(cambio) programarAnimVista();   // solo al cambiar de apartado: las actualizaciones en vivo no animan (sin parpadeo)
   if(keep){ scrollRestore(snap); if(window.scrollY!==y) window.scrollTo(0,y); requestAnimationFrame(()=>{ if(Math.abs(window.scrollY-y)>2) window.scrollTo(0,y); }); }
+}
+/* entrada suave de cada apartado (solo opacidad: no rompe posiciones ni elementos fijos).
+   Se aplica en el siguiente tick, cuando ya terminó la ráfaga de renders de la navegación. */
+let __vistaAnimT=null;
+function programarAnimVista(){ clearTimeout(__vistaAnimT); __vistaAnimT=setTimeout(animarVista,0); }
+function animarVista(){
+  try{
+    if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if(!session&&!clientSess) return;                        // pantallas de acceso: sin animación
+    if(typeof view!=='undefined'&&view==='cobranza') return; // Cobranza ya tiene su propia animación de entrada
+    const host=document.querySelector('#app .wrap')||document.querySelector('#app');
+    if(!host||host.classList.contains('view-enter')) return;
+    host.classList.add('view-enter');
+  }catch(_){}
 }
 function renderBase(){
   const app=document.getElementById('app');
