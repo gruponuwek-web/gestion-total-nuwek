@@ -33,4 +33,22 @@
 .conciliacion-sum-sub{width:100%;font-size:.67rem;color:var(--cob-mut);line-height:1.35}
 .conciliacion-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 19px;border-top:1px solid var(--cob-line)}
 .conciliacion-foot .right{margin-left:auto;display:flex;gap:8px}
+.conciliacion-f{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:4px 0;font-size:.74rem;border-bottom:1px dashed #F1EEE4}
+.conciliacion-f>span{color:var(--cob-mut);flex:none}
+.conciliacion-f>div{text-align:right;font-weight:600;min-width:0;word-break:break-word}
+.conciliacion-subf{font-weight:500;color:var(--cob-mut);font-size:.66rem}
+.conciliacion-mono{font-family:'Space Grotesk';font-size:.7rem;letter-spacing:.02em}
+.conciliacion-xmlbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.conciliacion-xmlerr{background:var(--cob-redbg);border:1px solid #E8B7AA;color:var(--cob-red);border-radius:9px;padding:7px 10px;font-size:.7rem;font-weight:600;margin-bottom:8px}
+.conciliacion-hint{font-size:.64rem;color:var(--cob-mut);margin-top:3px}
+.conciliacion-empty{border:1.5px dashed var(--cob-line2);border-radius:10px;padding:14px;color:var(--cob-mut);font-size:.74rem;line-height:1.45;background:#FBFAF6}
+.conciliacion-origen{border:1px solid var(--cob-line2);background:#FBFAF6;border-radius:10px;padding:8px 10px;margin:9px 0;font-size:.72rem;display:flex;flex-direction:column;gap:2px}
+.conciliacion-origen b{color:var(--cob-ink)}
+.conciliacion-origen span{color:var(--cob-mut);font-size:.66rem}
+.conciliacion-origen.gasto{background:#F6F8FB;border-color:#C9DCF1}
+.conciliacion-origen.demo{background:#FFFBE9;border-color:#EAD79A}
+.conciliacion-origen.sin{background:#F4F1E7;border-style:dashed}
+.conciliacion-met{align-self:flex-start;border-radius:999px;padding:1px 8px;font-weight:800;font-size:.62rem!important}
+.conciliacion-met.ppd{background:var(--cob-amberbg);color:#74570A}
+.conciliacion-met.pue{background:var(--cob-greenbg);color:#1F5B3E}
 @media(max-width:560px){.conciliacion-foot .right{margin-left:0;width:100%;justify-content:flex-end}}

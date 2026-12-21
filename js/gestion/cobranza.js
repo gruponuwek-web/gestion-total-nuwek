@@ -1369,6 +1369,7 @@ function cobParseXml(text,r){
   const d=out.d;
   d.version=at(comp,'Version');
   d.tipo=at(comp,'TipoDeComprobante');
+  d.noCertificado=at(comp,'NoCertificado')||'';
   d.serie=at(comp,'Serie'); d.folio=at(comp,'Folio'); d.fecha=at(comp,'Fecha');
   d.moneda=at(comp,'Moneda')||'MXN';
   d.metodoPago=at(comp,'MetodoPago')||at(comp,'MetodoDePago');
