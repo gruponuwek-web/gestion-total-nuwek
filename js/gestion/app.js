@@ -645,6 +645,7 @@ function renderBase(){
     if(view==='cobranza') body=(typeof cobranzaBody==='function'?cobranzaBody():viewMisPendientes());
     else if(view==='proyecto') body=viewProyecto();
     else if(view==='op_desempeno') body=viewMiDesempeno();
+    else if(view==='limpieza') body=(typeof limpiezaView==='function'?limpiezaView():viewMisPendientes());
     else if(view==='op_kanban') body=viewOpKanban();
     else if(view==='op_agenda') body=viewAgenda();
     else body=viewMisPendientes();
@@ -659,6 +660,7 @@ function renderBase(){
     else if(view==='catalogos') body=viewCatalogos();
     else if(view==='importar') body=canImport()?viewImportar():viewClientes();
     else if(view==='gestion') body=viewGestion();
+    else if(view==='limpieza') body=(typeof limpiezaView==='function'?limpiezaView():viewClientes());
     else if(view==='cobranza') body=(typeof cobranzaBody==='function'?cobranzaBody():viewClientes());
     else body=viewClientes();
     app.innerHTML = shell(body);
@@ -818,6 +820,7 @@ function shellOp(body){
         <button class="${view==='op_kanban'?'active':''}" onclick="openKanban()">Kanban</button>
         ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='op_desempeno'?'active':''}" onclick="go('op_desempeno')">Mi desempeño</button>
+        <button class="${view==='limpieza'?'active':''}" onclick="go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">🧹 Orden y limpieza</button>
       </div>
       ${sessionBar()}
     </div></div>
@@ -834,6 +837,7 @@ function shell(body){
         ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='gestion'?'active':''}" onclick="openGestion()">Gestión</button>
         ${can('catalogos')?`<button class="${view==='catalogos'?'active':''}" onclick="go('catalogos')">Catálogos</button>`:''}
+        <button class="${view==='limpieza'?'active':''}" onclick="go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">🧹 Orden y limpieza</button>
       </div>
       ${sessionBar()}
     </div></div>
@@ -5730,8 +5734,8 @@ window.addEventListener('hashchange',()=>{ const ss=takeSesionHash(); if(ss){ pu
    - Al moverte, la URL cambia sola (sirven Atrás / Adelante del navegador).
    - Al recargar o abrir el link (con sesión), abre esa misma sección.
    - No toca los links compartidos #/tarea/… ni #/sesion/…, ni el portal de clientes. */
-const ROUTE_SLUG={op_pendientes:'mis-pendientes',op_agenda:'agenda',op_kanban:'kanban',op_desempeno:'mi-desempeno',clientes:'clientes',catalogos:'catalogos',importar:'importar',gestion:'gestion'};
-const ROUTE_COLAB=['op_pendientes','op_agenda','op_kanban','op_desempeno','proyecto'];
+const ROUTE_SLUG={op_pendientes:'mis-pendientes',op_agenda:'agenda',op_kanban:'kanban',op_desempeno:'mi-desempeno',clientes:'clientes',catalogos:'catalogos',importar:'importar',gestion:'gestion',limpieza:'orden-y-limpieza'};
+const ROUTE_COLAB=['op_pendientes','op_agenda','op_kanban','op_desempeno','proyecto','limpieza'];
 const ROUTE_GEST=['cal','asig','citas','min','daily','dir'];
 let _routeFirst=true, _routeReplace=false;
 function routeEnc(x){ return encodeURIComponent(String(x)); }
