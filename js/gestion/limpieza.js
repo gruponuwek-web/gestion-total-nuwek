@@ -23,6 +23,7 @@ let LZ=null, lzTab='hoy', lzMes=null, lzFiltro='', lzSheet=null, lzErr='', lzMis
 
 /* ---------- utilidades ---------- */
 function lzBlank(){ return {gente:[],personas:[],tareas:LP_DEF.slice(),reglas:Object.assign({},LP_RDEF),plan:null,cal:[],conf:false,falt:[],fcat:'Limpieza',cambios:[],added:[]}; }
+const lzE = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 function lzPad(n){ return String(n).padStart(2,'0'); }
 function lzKey(d){ return d.getFullYear()+'-'+lzPad(d.getMonth()+1)+'-'+lzPad(d.getDate()); }
 function lzParse(s){ const [a,b,c]=String(s).split('-').map(Number); return new Date(a,b-1,c||1); }
@@ -141,7 +142,7 @@ function limpiezaView(){
     <div class="limpieza-head"><div>
       <span class="limpieza-eyebrow">Actividades · Orden y limpieza</span>
       <h3 class="limpieza-title">🧹 Orden y limpieza</h3>
-      <div class="limpieza-sub">Turnos del equipo, tareas del día y faltantes · <b>${cE(lzMe()||'—')}</b>${lzEsAdm(lzMe())?' · administración':''} · ${lzLocal?'● Solo este navegador':'✓ Sincronizado con el equipo'}</div>
+      <div class="limpieza-sub">Turnos del equipo, tareas del día y faltantes · <b>${lzE(lzMe()||'—')}</b>${lzEsAdm(lzMe())?' · administración':''} · ${lzLocal?'● Solo este navegador':'✓ Sincronizado con el equipo'}</div>
     </div><div class="limpieza-btnrow"><button class="btn ghost sm" onclick="lzReload()">↻ Actualizar</button></div></div>
     <div class="limpieza-tabs">${tabs.map(([k,l,n])=>`<button class="limpieza-tab${lzTab===k?' on':''}" onclick="lzSetTab('${k}')">${l}${n?`<span class="n">${n}</span>`:''}</button>`).join('')}</div>
     ${!LZ.conf&&lzTab!=='equipo'?`<div class="limpieza-note">📌 Aún no hay plan de limpieza. Ve a <b>Equipo y reglas</b> para generarlo.</div>`:''}
@@ -161,11 +162,11 @@ function lzBanner(){
     return `<button class="limpieza-ban done" onclick="lzDiaOpen('${h}')"><span><b>Hoy: finalizado ✓</b><br><span>${lzPct(a)}% completado</span></span></button>`;
   }
   if(lzEsAdm(yo)){
-    if(a.auto) return `<button class="limpieza-ban miss" onclick="lzDiaOpen('${h}')"><span><b>${cE(lzNm(a))} no finalizó</b><br><span>${lzPct(a)}%</span></span><span class="go">Ver →</span></button>`;
-    if(a.fin) return `<button class="limpieza-ban done" onclick="lzDiaOpen('${h}')"><span><b>${cE(lzNm(a))} ya finalizó ✓</b><br><span>${lzPct(a)}%</span></span></button>`;
-    if(c-m<=lzR().aviso) return `<button class="limpieza-ban urg" onclick="lzDiaOpen('${h}')"><span><b>En riesgo: ${cE(lzNm(a))}</b><br><span>${lzPct(a)}% · faltan ${c-m} min</span></span><span class="go">Ver →</span></button>`;
+    if(a.auto) return `<button class="limpieza-ban miss" onclick="lzDiaOpen('${h}')"><span><b>${lzE(lzNm(a))} no finalizó</b><br><span>${lzPct(a)}%</span></span><span class="go">Ver →</span></button>`;
+    if(a.fin) return `<button class="limpieza-ban done" onclick="lzDiaOpen('${h}')"><span><b>${lzE(lzNm(a))} ya finalizó ✓</b><br><span>${lzPct(a)}%</span></span></button>`;
+    if(c-m<=lzR().aviso) return `<button class="limpieza-ban urg" onclick="lzDiaOpen('${h}')"><span><b>En riesgo: ${lzE(lzNm(a))}</b><br><span>${lzPct(a)}% · faltan ${c-m} min</span></span><span class="go">Ver →</span></button>`;
   }
-  return `<button class="limpieza-ban" onclick="lzDiaOpen('${h}')"><span>Hoy le toca a <b>${cE(lzNm(a))}</b> · ${lzPct(a)}%${lzEnRol(yo)?'':' · <span>no estás en el rol de este plan</span>'}</span><span class="go">Ver →</span></button>`;
+  return `<button class="limpieza-ban" onclick="lzDiaOpen('${h}')"><span>Hoy le toca a <b>${lzE(lzNm(a))}</b> · ${lzPct(a)}%${lzEnRol(yo)?'':' · <span>no estás en el rol de este plan</span>'}</span><span class="go">Ver →</span></button>`;
 }
 function lzViewHoy(){
   const h=lzHoy(), a=lzAsig(h);
@@ -175,10 +176,10 @@ function lzViewHoy(){
   return `<div${lzA()}>${lzBanner()}</div>
     <div class="limpieza-card${lzA(2)}" style="margin-top:12px">
       <h3>Tu próximo turno</h3>
-      <div class="limpieza-sub">${prox.length?`Es el <b>${cE(lzLarga(prox[0].f))}</b>· toca un día del calendario para ver los detalles.`:'No tienes turnos futuros en este plan.'}</div>
+      <div class="limpieza-sub">${prox.length?`Es el <b>${lzE(lzLarga(prox[0].f))}</b>· toca un día del calendario para ver los detalles.`:'No tienes turnos futuros en este plan.'}</div>
       <div class="limpieza-bar"><button class="btn ghost sm" onclick="lzSetTab('cal')">📅 Ver calendario</button></div>
     </div>
-    ${mis.length?`<div class="limpieza-card${lzA(3)}" style="margin-top:12px"><h3>Mis cambios de turno</h3><ul class="limpieza-mini">${mis.map(c=>`<li><span>${cE(lzFirst(c.a.n))} ${cE(lzCorta(c.a.f))} ⇄ ${cE(lzFirst(c.b.n))} ${cE(lzCorta(c.b.f))}</span>${tag(c)}</li>`).join('')}</ul></div>`:''}
+    ${mis.length?`<div class="limpieza-card${lzA(3)}" style="margin-top:12px"><h3>Mis cambios de turno</h3><ul class="limpieza-mini">${mis.map(c=>`<li><span>${lzE(lzFirst(c.a.n))} ${lzE(lzCorta(c.a.f))} ⇄ ${lzE(lzFirst(c.b.n))} ${lzE(lzCorta(c.b.f))}</span>${tag(c)}</li>`).join('')}</ul></div>`:''}
     ${lzEsAdm(lzMe())?`<div style="margin-top:12px">${lzAdminBox()}</div>`:''}`;
 }
 function lzAdminBox(){
@@ -189,9 +190,9 @@ function lzAdminBox(){
     <h3>Administración · ${LP_MES[lzParse(lzHoy()).getMonth()]}</h3>
     <div class="limpieza-kpis"><div class="limpieza-kpi"><b>${at}</b><span>Días a tiempo</span></div><div class="limpieza-kpi"><b>${au}</b><span>Cerrados solos</span></div><div class="limpieza-kpi"><b>${pr}%</b><span>Avance promedio</span></div></div>
     <h4>Cambios por aprobar${pend.length?` (${pend.length})`:''}</h4>
-    ${pend.length?`<ul class="limpieza-mini">${pend.map(c=>`<li><span><b>${cE(lzFirst(c.a.n))}</b> ${cE(lzCorta(c.a.f))} ⇄ <b>${cE(lzFirst(c.b.n))}</b> ${cE(lzCorta(c.b.f))}</span><span style="display:flex;gap:5px"><button class="btn ghost sm" onclick="lzRechazar('${c.id}')">No</button><button class="btn sm" onclick="lzAprobar('${c.id}')">Aprobar</button></span></li>`).join('')}</ul>`:'<div class="limpieza-empty">Nada pendiente.</div>'}
+    ${pend.length?`<ul class="limpieza-mini">${pend.map(c=>`<li><span><b>${lzE(lzFirst(c.a.n))}</b> ${lzE(lzCorta(c.a.f))} ⇄ <b>${lzE(lzFirst(c.b.n))}</b> ${lzE(lzCorta(c.b.f))}</span><span style="display:flex;gap:5px"><button class="btn ghost sm" onclick="lzRechazar('${c.id}')">No</button><button class="btn sm" onclick="lzAprobar('${c.id}')">Aprobar</button></span></li>`).join('')}</ul>`:'<div class="limpieza-empty">Nada pendiente.</div>'}
     <h4>No finalizaron</h4>
-    ${av.length?`<ul class="limpieza-mini">${av.map(x=>`<li><span>${cE(lzNm(x))} · ${cE(lzCorta(x.f))}</span><span class="limpieza-tag no">${lzPct(x)}%</span></li>`).join('')}</ul>`:'<div class="limpieza-empty">Nadie ha dejado su día sin cerrar.</div>'}
+    ${av.length?`<ul class="limpieza-mini">${av.map(x=>`<li><span>${lzE(lzNm(x))} · ${lzE(lzCorta(x.f))}</span><span class="limpieza-tag no">${lzPct(x)}%</span></li>`).join('')}</ul>`:'<div class="limpieza-empty">Nadie ha dejado su día sin cerrar.</div>'}
   </div>`;
 }
 /* ---------- faltantes ---------- */
@@ -205,8 +206,8 @@ function lzViewFalt(){
     <div class="limpieza-chips" style="margin:6px 0">${LP_CATS.map(c=>`<button class="limpieza-chip ${LZ.fcat===c?'on':''}" onclick="lzFcat('${c}')">${c}</button>`).join('')}</div>
     <div class="limpieza-err" id="lp-err"></div>
     <div class="limpieza-bar"><button class="btn" onclick="lzFaltAdd()">＋ Agregar a la lista</button></div>
-    ${LP_CATS.map(cat=>{ const xs=pend.filter(x=>x.cat===cat); if(!xs.length) return ''; return `<h4>${cat} <span class="limpieza-tag">${xs.length}</span></h4><ul class="limpieza-mini">${xs.map(x=>`<li><span><b>${cE(x.n)}${x.q?' · '+cE(x.q):''}</b><br><span style="font-size:.66rem;color:var(--mut)">${cE(lzFirst(x.por))} · ${cE(lzCorta(x.f))}</span></span><span style="display:flex;gap:5px;align-items:center">${adm?`<button class="btn ghost sm" title="Marcar comprado" onclick="lzFaltComprado('${x.id}')">✓ Comprar</button>`:''}${(x.por===lzMe()||adm)?`<button class="limpieza-x" title="Quitar" onclick="lzFaltDel('${x.id}')">×</button>`:''}</span></li>`).join('')}</ul>`; }).join('')}
-    ${comp.length?`<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;font-size:.8rem">Ya comprado (${comp.length})</summary><ul class="limpieza-mini" style="margin-top:8px">${comp.map(x=>`<li class="done"><span>${cE(x.n)}${x.q?' · '+cE(x.q):''}<br><span style="font-size:.64rem">${cE(x.cat)} · compró ${cE(lzFirst(x.cPor))} · ${cE(lzCorta(x.cEn))}</span></span>${adm?`<button class="btn ghost sm" onclick="lzFaltComprado('${x.id}')">↺</button>`:''}</li>`).join('')}</ul>${adm?`<div class="limpieza-bar"><button class="btn ghost sm" style="color:#A3341F" onclick="lzFaltLimpiar()">Vaciar comprados</button></div>`:''}</details>`:''}
+    ${LP_CATS.map(cat=>{ const xs=pend.filter(x=>x.cat===cat); if(!xs.length) return ''; return `<h4>${cat} <span class="limpieza-tag">${xs.length}</span></h4><ul class="limpieza-mini">${xs.map(x=>`<li><span><b>${lzE(x.n)}${x.q?' · '+lzE(x.q):''}</b><br><span style="font-size:.66rem;color:var(--mut)">${lzE(lzFirst(x.por))} · ${lzE(lzCorta(x.f))}</span></span><span style="display:flex;gap:5px;align-items:center">${adm?`<button class="btn ghost sm" title="Marcar comprado" onclick="lzFaltComprado('${x.id}')">✓ Comprar</button>`:''}${(x.por===lzMe()||adm)?`<button class="limpieza-x" title="Quitar" onclick="lzFaltDel('${x.id}')">×</button>`:''}</span></li>`).join('')}</ul>`; }).join('')}
+    ${comp.length?`<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;font-size:.8rem">Ya comprado (${comp.length})</summary><ul class="limpieza-mini" style="margin-top:8px">${comp.map(x=>`<li class="done"><span>${lzE(x.n)}${x.q?' · '+lzE(x.q):''}<br><span style="font-size:.64rem">${lzE(x.cat)} · compró ${lzE(lzFirst(x.cPor))} · ${lzE(lzCorta(x.cEn))}</span></span>${adm?`<button class="btn ghost sm" onclick="lzFaltComprado('${x.id}')">↺</button>`:''}</li>`).join('')}</ul>${adm?`<div class="limpieza-bar"><button class="btn ghost sm" style="color:#A3341F" onclick="lzFaltLimpiar()">Vaciar comprados</button></div>`:''}</details>`:''}
   </div>`;
 }
 function lzFcat(c){ LZ.fcat=c; render(); }
@@ -238,7 +239,7 @@ function lzViewCal(){
     else{
       const me=a.nom===lzMe(), cls=[me?'me':'', k===lzHoy()?'today':'', a.auto?'miss':(a.fin?'done':''), (lzFiltro&&a.nom!==lzFiltro&&!me)?'dim':''].join(' ');
       const st=a.auto?'Cerrado solo '+lzPct(a)+'%':a.fin?'✓ '+lzPct(a)+'%':(lzPct(a)?lzPct(a)+'%':'');
-      cells+=`<button class="limpieza-cell ${cls}" onclick="lzDiaOpen('${k}')"><span class="d">${d.getDate()}</span><span class="p">${cE(lzFirst(a.nom))}</span><span class="s">${st}</span></button>`;
+      cells+=`<button class="limpieza-cell ${cls}" onclick="lzDiaOpen('${k}')"><span class="d">${d.getDate()}</span><span class="p">${lzE(lzFirst(a.nom))}</span><span class="s">${st}</span></button>`;
     }
     d=lzAdD(d,1);
   }
@@ -250,7 +251,7 @@ function lzViewCal(){
       <button class="btn ghost sm limpieza-navbtn" onclick="lzMesNav(1)" ${ym>=rango[1]?'disabled':''}>›</button>
       <span class="limpieza-sub" style="margin-left:auto">${lzValida(LZ.cal)?'✓ Rotación validada: nadie repite día en turnos seguidos':'Ojo: por un cambio aprobado alguien repite día'}</span>
     </div>
-    <div class="limpieza-chips" style="margin-bottom:8px"><button class="limpieza-chip ${!lzFiltro?'on':''}" onclick="lzFiltro='';render()">Todos</button>${(LZ.personas||[]).map(p=>`<button class="limpieza-chip ${lzFiltro===p?'on':''}" onclick="lzFiltro='${cE(p)}';render()">${cE(lzFirst(p))}</button>`).join('')}</div>
+    <div class="limpieza-chips" style="margin-bottom:8px"><button class="limpieza-chip ${!lzFiltro?'on':''}" onclick="lzFiltro='';render()">Todos</button>${(LZ.personas||[]).map(p=>`<button class="limpieza-chip ${lzFiltro===p?'on':''}" onclick="lzFiltro='${lzE(p)}';render()">${lzE(lzFirst(p))}</button>`).join('')}</div>
     <div class="limpieza-cal">${LP_DC.map(x=>`<div class="hd">${x}</div>`).join('')}${cells}</div>
     <div class="limpieza-legend"><span><i style="background:#FFFDF2;border:1px solid var(--gold)"></i>Tu día</span><span><i style="background:#F2FAF5;border:1px solid #BFE1D1"></i>Finalizado</span><span><i style="background:#FFF3F0;border:1px solid #E8B7AA"></i>Cerrado solo</span><span><i style="background:#fff;border:1px solid var(--line)"></i>Turno</span></div>
   </div>`;
@@ -267,14 +268,14 @@ function lzDrawer(){
     body=`<div class="limpieza-empty">Ese día no tiene turno asignado.</div>`;
   } else {
     const p=lzPct(a), hech=a.t.filter(t=>t.h).length;
-    body=`${a.fin?`<div class="limpieza-ban ${a.auto?'miss':'done'}" style="margin-bottom:12px;cursor:default"><span>${a.auto?'Se cerró solo':'Finalizado'} · ${cE(a.finEn?lzCorta(a.finEn.slice(0,10))+' '+a.finEn.slice(11,16):'')}</span></div>`:''}
+    body=`${a.fin?`<div class="limpieza-ban ${a.auto?'miss':'done'}" style="margin-bottom:12px;cursor:default"><span>${a.auto?'Se cerró solo':'Finalizado'} · ${lzE(a.finEn?lzCorta(a.finEn.slice(0,10))+' '+a.finEn.slice(11,16):'')}</span></div>`:''}
       <div class="limpieza-prog"><div class="limpieza-ring" style="--p:${p}"><b>${p}%</b></div><div class="cnt">Hechas <b>${hech}</b> de <b>${a.t.length}</b><br>Pendientes <b>${a.t.length-hech}</b></div></div>
-      ${a.t.map((tk,i)=>`<button class="limpieza-task ${tk.h?'on':''}" onclick="lzTog(${i})" ${abierto?'':'disabled'}><span class="bx">${tk.h?'✓':''}</span><span class="tx">${cE(tk.n)}</span>${abierto&&!tk.h?`<span class="falta" onclick="event.stopPropagation();lzMissOpen(${i})">⚠ Falta</span>`:''}</button>${lzMissIdx===i?`<div class="limpieza-miss"><input id="lp-miss" placeholder="¿Qué faltó o no se pudo? (ej. no hay jabón)"><button class="btn sm" onclick="lzMissSave(${i})">Anotar</button><button class="btn ghost sm" onclick="lzMissCancel()">Cancelar</button></div>`:''}`).join('')}
+      ${a.t.map((tk,i)=>`<button class="limpieza-task ${tk.h?'on':''}" onclick="lzTog(${i})" ${abierto?'':'disabled'}><span class="bx">${tk.h?'✓':''}</span><span class="tx">${lzE(tk.n)}</span>${abierto&&!tk.h?`<span class="falta" onclick="event.stopPropagation();lzMissOpen(${i})">⚠ Falta</span>`:''}</button>${lzMissIdx===i?`<div class="limpieza-miss"><input id="lp-miss" placeholder="¿Qué faltó o no se pudo? (ej. no hay jabón)"><button class="btn sm" onclick="lzMissSave(${i})">Anotar</button><button class="btn ghost sm" onclick="lzMissCancel()">Cancelar</button></div>`:''}`).join('')}
       ${abierto?`<div class="limpieza-bar"><span class="sp"></span><button class="btn" onclick="lzFin()" ${(lzR().completo&&p<100)?'disabled':''}>Finalizar el día</button></div><div class="limpieza-sub" style="margin-top:6px">Cierre automático a las ${lzR().cierre}.${lzR().completo&&p<100?' Este plan exige el 100% para finalizar.':''}</div>`:''}
       ${mine&&f>h&&!a.fin?lzCambioPick(f):''}`;
   }
   return `<div class="limpieza-drawer-wrap" onclick="if(event.target===this)lzSheetClose()"><div class="limpieza-drawer${Date.now()-lzSheetEn<500 ? ' anim' : ''}">
-    <div class="limpieza-drawer-h"><div><div class="kick">${f?cE(lzLarga(f)):''}</div><h3>${a?(mine?'Tu turno':'Turno de '+cE(lzNm(a))):'Sin turno'}</h3></div><button class="limpieza-x" onclick="lzSheetClose()" aria-label="Cerrar">✕</button></div>
+    <div class="limpieza-drawer-h"><div><div class="kick">${f?lzE(lzLarga(f)):''}</div><h3>${a?(mine?'Tu turno':'Turno de '+lzE(lzNm(a))):'Sin turno'}</h3></div><button class="limpieza-x" onclick="lzSheetClose()" aria-label="Cerrar">✕</button></div>
     <div class="limpieza-drawer-b">${body}</div>
     <div class="limpieza-drawer-f"><button class="btn ghost" onclick="lzSheetClose()">Cerrar</button></div>
   </div></div>`;
@@ -285,7 +286,7 @@ function lzCambioPick(f){
   if(enCambio(f)) return `<div class="limpieza-note" style="margin-top:10px">Cambio en revisión con Administración.</div>`;
   const ops=(LZ.cal||[]).filter(o=>o.f>h&&o.f<=lim&&o.nom!==lzMe()&&!o.fin&&!enCambio(o.f)).sort((x,y)=>x.f<y.f?-1:1);
   return `<div style="margin-top:14px"><h4>¿No vas a estar?</h4><div class="limpieza-sub">Intercambia con alguien. Lo aprueba Administración.</div>
-    <div class="limpieza-pick">${ops.length?ops.map(o=>`<button onclick="lzPedir('${f}','${o.f}')">${cE(lzFirst(lzNm(o)))} · ${cE(lzCorta(o.f))}</button>`).join(''):'<span class="limpieza-sub">No hay turnos disponibles en 4 semanas.</span>'}</div></div>`;
+    <div class="limpieza-pick">${ops.length?ops.map(o=>`<button onclick="lzPedir('${f}','${o.f}')">${lzE(lzFirst(lzNm(o)))} · ${lzE(lzCorta(o.f))}</button>`).join(''):'<span class="limpieza-sub">No hay turnos disponibles en 4 semanas.</span>'}</div></div>`;
 }
 function lzTog(i){
   const a=lzAsig(lzSheet&&lzSheet.f); if(!a||a.nom!==lzMe()||a.f!==lzHoy()||a.fin) return;
@@ -331,8 +332,8 @@ function lzViewEquipo(){
     <div class="limpieza-team">
       <div class="limpieza-team-head"><span>Persona</span><span>Puesto</span><span>Rol</span><span>Admin</span><span></span></div>
       ${(LZ.gente||[]).map((g,i)=>`<div class="limpieza-trow">
-        <div class="limpieza-tperson"><span class="limpieza-av" style="background:hsl(${(String(g.n||'?').split('').reduce((n,ch)=>n+ch.charCodeAt(0),0))%360},42%,52%)">${cE(lzIni(g.n||'+'))}</span>
-          <input type="text" value="${cE(g.n)}" onchange="lzGenteNombre(${i},this.value)" placeholder="Nombre"></div>
+        <div class="limpieza-tperson"><span class="limpieza-av" style="background:hsl(${(String(g.n||'?').split('').reduce((n,ch)=>n+ch.charCodeAt(0),0))%360},42%,52%)">${lzE(lzIni(g.n||'+'))}</span>
+          <input type="text" value="${lzE(g.n)}" onchange="lzGenteNombre(${i},this.value)" placeholder="Nombre"></div>
         <select onchange="lzGentePue(${i},this.value)">${['Dirección','Gerencia','Administración','Equipo'].map(p=>`<option ${g.pue===p?'selected':''}>${p}</option>`).join('')}</select>
         ${lzNunca(g)?'<span class="limpieza-na" title="Dirección, Gerencia y Administración no entran al rol">🔒 No entra</span>':`<button class="limpieza-tog ${g.rol?'on':''}" onclick="lzGenteRol(${i})" title="${g.rol?'Está en el rol de limpieza':'Fuera del rol: clic para incluirlo'}">${g.rol?'✓ Rol':'Rol'}</button>`}
         <button class="limpieza-tog adm ${g.adm?'on':''}" onclick="lzGenteAdm(${i})" title="${g.adm?'Administra el rol':'No administra'}">${g.adm?'✓ Admin':'Admin'}</button>
@@ -342,7 +343,7 @@ function lzViewEquipo(){
     <div class="limpieza-bar"><button class="btn ghost sm" onclick="lzGenteAdd()">＋ Agregar persona</button><span class="limpieza-sub">${(LZ.gente||[]).filter(g=>g.rol&&!lzNunca(g)).length} en el rol · ${(LZ.gente||[]).filter(g=>!lzNunca(g)&&!g.rol).length} quitados · ${(LZ.gente||[]).filter(lzNunca).length} no entran</span></div>
 
     <h3 style="margin-top:16px">2 · Tareas de cada día</h3>
-    ${(LZ.tareas||[]).map((tx,i)=>`<div class="limpieza-row"><span class="limpieza-tag">${i+1}</span><input type="text" value="${cE(tx)}" onchange="lzTareaSet(${i},this.value)"><button class="limpieza-x" onclick="lzTareaDel(${i})" aria-label="Borrar tarea">✕</button></div>`).join('')}
+    ${(LZ.tareas||[]).map((tx,i)=>`<div class="limpieza-row"><span class="limpieza-tag">${i+1}</span><input type="text" value="${lzE(tx)}" onchange="lzTareaSet(${i},this.value)"><button class="limpieza-x" onclick="lzTareaDel(${i})" aria-label="Borrar tarea">✕</button></div>`).join('')}
     <div class="limpieza-row"><span class="limpieza-tag">＋</span><input id="lp-nueva" type="text" placeholder="Nueva tarea"><button class="btn sm" onclick="lzTareaAdd()">Agregar</button></div>
     <div class="limpieza-bar"><button class="btn ghost sm" onclick="lzTareasRestaurar()">Restaurar las de siempre</button></div>
 
@@ -358,7 +359,7 @@ function lzViewEquipo(){
     <div class="limpieza-chips"><button class="limpieza-chip ${!r.completo?'on':''}" onclick="lzRegla('completo',false)">Se permite incompleto</button><button class="limpieza-chip ${r.completo?'on':''}" onclick="lzRegla('completo',true)">Exigir 100%</button></div>
     ${conf?`<div class="limpieza-note" style="margin-top:12px">Ya hay un plan. Si lo generas de nuevo, los días cerrados se conservan,
       el resto se rehace desde hoy con las reglas nuevas y se borran las solicitudes pendientes.
-      <br>Rol actual: ${(LZ.plan.personas||[]).map(cE).join(', ')} · ${cE(lzCorta(LZ.plan.desde))} → ${cE(lzCorta(LZ.plan.hasta))}</div>`:''}
+      <br>Rol actual: ${(LZ.plan.personas||[]).map(cE).join(', ')} · ${lzE(lzCorta(LZ.plan.desde))} → ${lzE(lzCorta(LZ.plan.hasta))}</div>`:''}
     <div class="limpieza-bar"><span class="sp"></span><button class="btn" onclick="lzGenerarPlan()">✓ Generar plan</button></div>
     <div class="limpieza-bar"><button class="btn ghost sm" style="color:#A3341F" onclick="lzReset()">Borrar todo</button></div>
   </div>`;
