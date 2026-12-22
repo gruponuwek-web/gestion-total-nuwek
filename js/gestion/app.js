@@ -624,6 +624,11 @@ function animarVista(){
     host.classList.add('view-enter');
   }catch(_){}
 }
+/* animación de entrada UNA sola vez por ventana/acción: al repintar por interacción no se repite
+   (evita el efecto de "palpitar"). animReset k vuelve a permitirla al abrir de nuevo. */
+const __animOnce={};
+function animOnce(k){ if(__animOnce[k]) return ''; __animOnce[k]=1; return ' anim-once'; }
+function animReset(k){ delete __animOnce[k]; }
 function renderBase(){
   const app=document.getElementById('app');
   if(session){ saveSession(); saveNav(); setTimeout(syncUrl,0); }

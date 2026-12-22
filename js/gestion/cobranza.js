@@ -1265,7 +1265,7 @@ function cobModals(){
   else if(k==='contrato') card=cobContractPanel(store.client(cobModal.cid)||{});
   else if(k==='detalle') card=cobDetalleModal();
   else if(k==='conciliacion'&&typeof conciliacionModal==='function') card=conciliacionModal();
-  return `<div class="cob-modal${k==='conciliacion'?' conciliacion-overlay':''}" onclick="if(event.target===this)cobCloseModal()"><div class="cob-modal-card${k==='detalle'?' wide':''}${k==='conciliacion'?' conciliacion-cardwrap':''}">${card}</div></div>`;
+  return `<div class="cob-modal${k==='conciliacion'?' conciliacion-overlay':''}" onclick="if(event.target===this)cobCloseModal()"><div class="cob-modal-card${k==='detalle'?' wide':''}${k==='conciliacion'?' conciliacion-cardwrap':''}${k==='conciliacion'&&typeof concAbiertaEn!=='undefined'&&Date.now()-concAbiertaEn<600?' anim-once':''}">${card}</div></div>`;
 }
 function cobCloseModal(){ cobPopClose(); cobModal=null; render(); }
 /* Esc cierra la ventana de cobranza (captura: evita que el atajo global cierre otra cosa). */

@@ -17,6 +17,8 @@ const LP_NUNCA=['Dirección','Gerencia','Administración'];
 const LP_RDEF={dias:[0,1,2,3,4],cierre:'18:00',aviso:30,meses:2,completo:false};
 const LP_KEY='nuwekLimpieza', LP_AVISO='nuwekLimpiezaAviso';
 
+let lzAnimHasta=0, lzSheetEn=0;
+function lzA(d){ return Date.now()<lzAnimHasta?(' limpieza-anim'+(d?' limpieza-anim-'+d:'')):''; }
 let LZ=null, lzTab='hoy', lzMes=null, lzFiltro='', lzSheet=null, lzErr='', lzMissIdx=-1, lzLocal=false, lzSaveT=null;
 
 /* ---------- utilidades ---------- */
@@ -79,7 +81,7 @@ function lzSave(){
 }
 function lzTouch(){ lzSave(); render(); }
 function lzReload(){ lzSheet=null; lzLoad(); }
-function lzSetTab(k){ lzTab=k; lzSheet=null; render(); }
+function lzSetTab(k){ lzTab=k; lzSheet=null; lzAnimHasta=Date.now()+600; render(); }
 
 /* ---------- plan: generar, validar, cierre ---------- */
 function lzGenerar(){
@@ -131,7 +133,7 @@ function lzGenerarPlan(){
 
 /* ---------- vistas ---------- */
 function limpiezaView(){
-  if(!LZ){ if(typeof lzLoad==='function') setTimeout(lzLoad,0); return '<div class="limpieza-card limpieza-anim">Cargando el rol de limpieza…</div>'; }
+  if(!LZ){ if(typeof lzLoad==='function') setTimeout(lzLoad,0); return `<div class="limpieza-card${lzA()}">Cargando el rol de limpieza…</div>`; }
   lzAutoCierre();
   lzAviso();
   const tabs=[['hoy','🏠 Hoy'],['falt','🧺 Faltantes',lzFaltPend()],['cal','📅 Calendario'],['equipo','⚙️ Equipo y reglas']];
@@ -170,20 +172,20 @@ function lzViewHoy(){
   const prox=(LZ.cal||[]).filter(x=>x.nom===lzMe()&&x.f>h&&!x.fin).sort((x,y)=>x.f<y.f?-1:1);
   const mis=(LZ.cambios||[]).filter(c=>c.a.n===lzMe()||c.b.n===lzMe()).slice(-4).reverse();
   const tag=c=>c.est==='pend'?'<span class="limpieza-tag pend">En revisión</span>':c.est==='ok'?'<span class="limpieza-tag ok">Aprobado</span>':'<span class="limpieza-tag no">Rechazado</span>';
-  return `<div class="limpieza-anim">${lzBanner()}</div>
-    <div class="limpieza-card limpieza-anim limpieza-anim-2" style="margin-top:12px">
+  return `<div${lzA()}>${lzBanner()}</div>
+    <div class="limpieza-card${lzA(2)}" style="margin-top:12px">
       <h3>Tu próximo turno</h3>
       <div class="limpieza-sub">${prox.length?`Es el <b>${cE(lzLarga(prox[0].f))}</b>· toca un día del calendario para ver los detalles.`:'No tienes turnos futuros en este plan.'}</div>
       <div class="limpieza-bar"><button class="cob-btn ghost sm" onclick="lzSetTab('cal')">📅 Ver calendario</button></div>
     </div>
-    ${mis.length?`<div class="limpieza-card limpieza-anim limpieza-anim-3" style="margin-top:12px"><h3>Mis cambios de turno</h3><ul class="limpieza-mini">${mis.map(c=>`<li><span>${cE(lzFirst(c.a.n))} ${cE(lzCorta(c.a.f))} ⇄ ${cE(lzFirst(c.b.n))} ${cE(lzCorta(c.b.f))}</span>${tag(c)}</li>`).join('')}</ul></div>`:''}
+    ${mis.length?`<div class="limpieza-card${lzA(3)}" style="margin-top:12px"><h3>Mis cambios de turno</h3><ul class="limpieza-mini">${mis.map(c=>`<li><span>${cE(lzFirst(c.a.n))} ${cE(lzCorta(c.a.f))} ⇄ ${cE(lzFirst(c.b.n))} ${cE(lzCorta(c.b.f))}</span>${tag(c)}</li>`).join('')}</ul></div>`:''}
     ${lzEsAdm(lzMe())?`<div style="margin-top:12px">${lzAdminBox()}</div>`:''}`;
 }
 function lzAdminBox(){
   const mes=lzHoy().slice(0,7), dm=(LZ.cal||[]).filter(x=>x.f.indexOf(mes)===0&&x.fin);
   const at=dm.filter(x=>!x.auto).length, au=dm.filter(x=>x.auto).length, pr=dm.length?Math.round(dm.reduce((s,x)=>s+lzPct(x),0)/dm.length):0;
   const pend=(LZ.cambios||[]).filter(c=>c.est==='pend'), av=(LZ.cal||[]).filter(x=>x.auto).sort((x,y)=>x.f<y.f?1:-1).slice(0,6);
-  return `<div class="limpieza-card limpieza-anim">
+  return `<div class="limpieza-card${lzA()}">
     <h3>Administración · ${LP_MES[lzParse(lzHoy()).getMonth()]}</h3>
     <div class="limpieza-kpis"><div class="limpieza-kpi"><b>${at}</b><span>Días a tiempo</span></div><div class="limpieza-kpi"><b>${au}</b><span>Cerrados solos</span></div><div class="limpieza-kpi"><b>${pr}%</b><span>Avance promedio</span></div></div>
     <h4>Cambios por aprobar${pend.length?` (${pend.length})`:''}</h4>
@@ -196,7 +198,7 @@ function lzAdminBox(){
 function lzViewFalt(){
   const adm=lzEsAdm(lzMe());
   const pend=(LZ.falt||[]).filter(x=>!x.c), comp=(LZ.falt||[]).filter(x=>x.c).sort((a,b)=>a.cEn<b.cEn?1:-1);
-  return `<div class="limpieza-card limpieza-anim">
+  return `<div class="limpieza-card${lzA()}">
     <div class="limpieza-ban ${pend.length&&adm?'urg':'ok'}" style="cursor:default"><span><b>${pend.length?pend.length+' por comprar':'Nada pendiente'}</b><br><span>${adm?(pend.length?'palomea lo que ya se compró':'Todo comprado ✓'):'anota lo que falte con el formulario'}</span></span></div>
     <h4>Anotar qué falto</h4>
     <div class="limpieza-row"><input id="lp-fn" type="text" placeholder="Ej. jabón, papel, tijeras…"><input id="lp-fq" type="text" placeholder="Cant." style="max-width:80px"></div>
@@ -226,7 +228,7 @@ function lzFaltLimpiar(){ if(!lzEsAdm(lzMe())) return; if(!confirm('Se borrará 
 
 /* ---------- calendario ---------- */
 function lzViewCal(){
-  if(!LZ.conf||!LZ.cal.length) return `<div class="limpieza-card limpieza-anim"><h3>Sin calendario</h3><div class="limpieza-sub">Genera el plan en <b>Equipo y reglas</b>.</div><div class="limpieza-bar"><button class="cob-btn" onclick="lzSetTab('equipo')">Ir a configurar</button></div></div>`;
+  if(!LZ.conf||!LZ.cal.length) return `<div class="limpieza-card${lzA()}"><h3>Sin calendario</h3><div class="limpieza-sub">Genera el plan en <b>Equipo y reglas</b>.</div><div class="limpieza-bar"><button class="cob-btn" onclick="lzSetTab('equipo')">Ir a configurar</button></div></div>`;
   const ym=lzMes||lzHoy().slice(0,7), [y,m]=ym.split('-').map(Number), f1=new Date(y,m-1,1), last=new Date(y,m,0);
   let cells='', d=lzAdD(f1,-lzWd(f1));
   while(d<=last){
@@ -241,7 +243,7 @@ function lzViewCal(){
     d=lzAdD(d,1);
   }
   const rango=(()=>{ const fs=(LZ.cal||[]).map(a=>a.f).sort(); if(!fs.length) return [ym,ym]; return [fs[0].slice(0,7),fs[fs.length-1].slice(0,7)]; })();
-  return `<div class="limpieza-card limpieza-anim">
+  return `<div class="limpieza-card${lzA()}">
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
       <button class="cob-icon sm" onclick="lzMesNav(-1)" ${ym<=rango[0]?'disabled':''}>‹</button>
       <h3 style="margin:0">${LP_MES[m-1]} ${y}</h3>
@@ -256,7 +258,7 @@ function lzViewCal(){
 function lzMesNav(n){ const [y,m]=(lzMes||lzHoy().slice(0,7)).split('-').map(Number); lzMes=lzKey(new Date(y,m-1+n,1)).slice(0,7); render(); }
 
 /* ---------- drawer ---------- */
-function lzDiaOpen(f){ lzSheet={t:'dia',f}; lzMissIdx=-1; render(); }
+function lzDiaOpen(f){ lzSheet={t:'dia',f}; lzMissIdx=-1; lzSheetEn=Date.now(); render(); }
 function lzSheetClose(){ lzSheet=null; lzMissIdx=-1; render(); }
 function lzDrawer(){
   const f=lzSheet&&lzSheet.f, a=f?lzAsig(f):null, h=lzHoy(), yo=lzMe(), mine=!!a&&a.nom===yo, abierto=mine&&f===h&&!a.fin;
@@ -271,7 +273,7 @@ function lzDrawer(){
       ${abierto?`<div class="limpieza-bar"><span class="sp"></span><button class="cob-btn" onclick="lzFin()" ${(lzR().completo&&p<100)?'disabled':''}>Finalizar el día</button></div><div class="limpieza-sub" style="margin-top:6px">Cierre automático a las ${lzR().cierre}.${lzR().completo&&p<100?' Este plan exige el 100% para finalizar.':''}</div>`:''}
       ${mine&&f>h&&!a.fin?lzCambioPick(f):''}`;
   }
-  return `<div class="limpieza-drawer-wrap" onclick="if(event.target===this)lzSheetClose()"><div class="limpieza-drawer">
+  return `<div class="limpieza-drawer-wrap" onclick="if(event.target===this)lzSheetClose()"><div class="limpieza-drawer${Date.now()-lzSheetEn<500 ? ' anim' : ''}">
     <div class="limpieza-drawer-h"><div><div class="kick">${f?cE(lzLarga(f)):''}</div><h3>${a?(mine?'Tu turno':'Turno de '+cE(lzNm(a))):'Sin turno'}</h3></div><button class="limpieza-x" onclick="lzSheetClose()" aria-label="Cerrar">✕</button></div>
     <div class="limpieza-drawer-b">${body}</div>
     <div class="limpieza-drawer-f"><button class="cob-btn ghost" onclick="lzSheetClose()">Cerrar</button></div>
@@ -323,7 +325,7 @@ function lzRechazar(id){ const c=(LZ.cambios||[]).find(x=>x.id===id); if(!c) ret
 /* ---------- equipo y reglas ---------- */
 function lzViewEquipo(){
   const r=LZ.reglas, conf=LZ.conf;
-  return `<div class="limpieza-card limpieza-anim">
+  return `<div class="limpieza-card${lzA()}">
     <h3>1 · Equipo</h3>
     <div class="limpieza-note">Dirección, Gerencia y Administración aparecen en el sistema pero <b>no entran al rol</b>. A cualquier otra persona se le puede quitar del rol sin justificación.</div>
     <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">

@@ -4,7 +4,8 @@
 .emp-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 4px;font-family:'Syne';font-size:1.5rem;letter-spacing:-.02em;color:var(--cob-green)}
 .emp-count{font:800 .68rem 'Space Grotesk';color:var(--cob-mut);background:#F1EFE9;border:1px solid var(--cob-line2);border-radius:999px;padding:2px 9px}
 .emp-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.emp-form{background:#fff;border:1px solid var(--cob-line2);border-radius:14px;padding:14px;animation:cobPop .28s var(--cob-ease) both}
+.emp-form{background:#fff;border:1px solid var(--cob-line2);border-radius:14px;padding:14px;animation:none}
+.emp-form.anim-once{animation:animPop .32s cubic-bezier(.2,1.15,.3,1) both}
 .emp-form-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .emp-form-h b{font-size:.92rem}
 .emp-form-h .x{border:0;background:none;font-size:1.3rem;color:var(--cob-mut);cursor:pointer;line-height:1}

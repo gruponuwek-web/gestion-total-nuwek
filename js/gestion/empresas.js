@@ -47,6 +47,7 @@ function cobToggleEmpresas(){
 function empFormOpen(id){
   if(!cobEsFinanzas()) return;
   empErr='';
+  if(typeof animReset==='function') animReset('emp-form');
   empForm=id?JSON.parse(JSON.stringify(empOf(id)||{})):{id:'',nombre:'',alias:'',razonSocial:'',rfc:'',tipoPersona:'',regimenFiscal:'',cp:'',domicilio:'',email:'',telefono:'',activo:true};
   render();
   setTimeout(()=>{ const el=document.getElementById('emp-f-nombre'); if(el) el.focus(); },30);
@@ -103,7 +104,7 @@ function empFormHtml(){
   if(!empForm) return '';
   const f=empForm;
   const regs=Object.keys(COB_REGIMEN||{});
-  return `<div class="emp-form">
+  return `<div class="emp-form${typeof animOnce==='function'?animOnce('emp-form'):''}">
     <div class="emp-form-h"><b>${f.id?'✏️ Editar empresa':'🏢 Nueva empresa'}</b><button class="x" onclick="empFormClose()" title="Cerrar">×</button></div>
     ${empErr?`<div class="gas-err">⚠ ${cE(empErr)}</div>`:''}
     <div class="emp-form-grid">

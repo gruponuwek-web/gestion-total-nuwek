@@ -116,26 +116,18 @@ function concXmlFile(input){
   };
   rd.readAsText(f, 'UTF-8');
 }
-function concXmlDemo(){
-  if (!conc) return;
-  const d = { version:'4.0', tipo:'I', uuid:'8F2A3B4C-1D2E-4F6A-9BBC-7D6E5F4A3B2C', folio:'1042', serie:'F', noCertificado:'00001000000504485028',
-    metodoPago:'PUE', formaPago:'03', fecha:'2026-12-21T09:45:00', moneda:'MXN',
-    nombreEmisor:'NUWEK S.A. DE C.V.', rfcEmisor:'NUW150320A12', nombreReceptor:'CLIENTE EJEMPLO S.A. DE C.V.', rfcReceptor:'CEJ80421X1',
-    subtotal:20258.62, iva:3241.38, total:23500 };
-  conc.xml = d; conc.xmlName = 'F-1042.xml (ejemplo)'; conc.xmlErr = []; conc.xmlWarn = []; conc.match = { tipo:'demo', metodo:'PUE' };
-  conc.aplicado = concRound(+concMov.importe || 0);
-  conc.notas = conc.notas || 'XML extraído y conciliado exitosamente contra SPEI BBVA.';
-  render();
-}
+let concOpenReq = 0, concAbiertaEn = 0;   // evita que una apertura diferida reabra el modal ya cerrado
 function cobOpenConciliacion(){
   if (typeof cobCan === 'function' && !cobCan('ver')) return;
+  const req = ++concOpenReq;
   const abrir = () => {
-    if (conc) return;   // ya abierto (la carga de cuentas pudo llegar después)
+    if (req !== concOpenReq || conc) return;   // ya abierto o cerrado: no se repite
     concMov = concMovDemo();
     conc = { cuentaId:concMov.cuentaId, cuentaLabel:concMov.cuenta, xml:null, xmlName:'', xmlErr:[], xmlWarn:[], match:null, aplicado:0, notas:'', adjunto:'', aclaracion:false };
     cobModal = { kind:'conciliacion' };
+    concAbiertaEn = Date.now();
     render();
-    concHistLoad().then(()=>{ if(conc) render(); });   // historial de conciliaciones anteriores
+    concHistLoad().then(()=>{ if(conc && concHist.length) render(); });   // solo repinta si hay historial que mostrar
   };
   /* las cuentas se cargan ANTES de abrir, con límite de espera: el modal nunca se repinta al aparecer */
   try{
@@ -143,7 +135,7 @@ function cobOpenConciliacion(){
     else abrir();
   }catch(_){ abrir(); }
 }
-function concClose(){ conc = null; cobModal = null; render(); }
+function concClose(){ concOpenReq++; conc = null; cobModal = null; render(); }
 function concNotas(v){ if (conc) conc.notas = String(v || ''); }
 function concFile(input){
   const f = input && input.files && input.files[0]; if (!f || !conc) return;
@@ -275,7 +267,6 @@ function conciliacionModal(){
         <h4>Registro interno / Comprobante SAT (CFDI 4.0)</h4>
         <div class="conciliacion-xmlbar">
           <span class="conciliacion-chip">🧾 ${xml ? cE(conc.xmlName || 'XML cargado') : 'Sin comprobante XML'}</span>
-          <a class="conciliacion-link" onclick="concXmlDemo()">Probar con XML de ejemplo</a>
         </div>
         ${(conc.xmlErr || []).length ? `<div class="conciliacion-xmlerr">⚠ ${conc.xmlErr.map(cE).join('<br>⚠ ')}</div>` : ''}
         ${(conc.xmlWarn || []).length ? `<div class="conciliacion-hint">Avisos: ${conc.xmlWarn.map(cE).join(' · ')}</div>` : ''}

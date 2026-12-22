@@ -1867,3 +1867,8 @@ body:not(.mv-on)[data-top=nf] #notif-root,body[data-top=pp] #pp-root,body[data-t
 .view-enter > *:nth-child(4){ animation-delay:.13s }
 .view-enter > *:nth-child(n+5){ animation-delay:.16s }
 @media (prefers-reduced-motion: reduce){ .view-enter > *{ animation:none !important } }
+
+/* animación de entrada una sola vez (se quita al interactuar: sin parpadeo) */
+@keyframes animPop{ from{ opacity:0; transform:translateY(10px) scale(.985) } to{ opacity:1; transform:none } }
+.anim-once{ animation:animPop .32s cubic-bezier(.2,1.15,.3,1) both }
+@media (prefers-reduced-motion: reduce){ .anim-once{ animation:none !important } }
