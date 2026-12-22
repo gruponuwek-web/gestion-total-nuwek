@@ -787,7 +787,7 @@ function viewRegistroJornada(){ return '<div class="rj-hueco"></div>'; }
 function rjSync(){
   let f=document.getElementById('rj-frame');
   if(view!=='registro_jornada'){ if(f) f.style.display='none'; return; }
-  if(!f){ f=document.createElement('iframe'); f.id='rj-frame'; f.title='Registro de jornada'; document.body.appendChild(f); }
+  if(!f){ f=document.createElement('iframe'); f.id='rj-frame'; f.title='Jornadas'; document.body.appendChild(f); }
   const ver=((document.querySelector('meta[name="app-version"]')||{}).content||'1');
   const src='registro-jornada/index.html?embed=1&v='+encodeURIComponent(ver);
   if(f.getAttribute('src')!==src) f.src=src;   // siempre la maqueta actualizada (sin caché vieja)
@@ -803,7 +803,7 @@ function shellOp(body){
         <button class="${view==='op_agenda'?'active':''}" onclick="openAgenda()">Agenda</button>
         <button class="${view==='op_kanban'?'active':''}" onclick="openKanban()">Kanban</button>
         <button class="${view==='op_desempeno'?'active':''}" onclick="go('op_desempeno')">Mi desempeño</button>
-        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Registro de jornada del equipo">Registro de jornada</button>
+        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Jornadas del equipo">Jornadas</button>
       </div>
       ${sessionBar()}
     </div></div>
@@ -819,7 +819,7 @@ function shell(body){
         <button class="${view==='clientes'||view==='cliente'||view==='proyecto'||view==='wizard'?'active':''}" onclick="go('clientes')">Clientes</button>
         <button class="${view==='gestion'?'active':''}" onclick="openGestion()">Gestión</button>
         ${can('catalogos')?`<button class="${view==='catalogos'?'active':''}" onclick="go('catalogos')">Catálogos</button>`:''}
-        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Registro de jornada del equipo">Registro de jornada</button>
+        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Jornadas del equipo">Jornadas</button>
       </div>
       ${sessionBar()}
     </div></div>

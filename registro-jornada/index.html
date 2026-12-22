@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Registro de Jornada Nuwek</title>
+<title>Jornadas · Nuwek</title>
 <meta name="claude:search" content="Sistema interactivo de control de asistencia y registro de jornada laboral. Se puede ver como trabajador en un celular simulado o como jefe, RH y administrador en un panel con incidencias, vacaciones, turnos y reportes semanales con firma electrónica. Parecido a un reloj checador o software de nómina y asistencia.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
@@ -1269,8 +1269,8 @@ function invTelForm(id){return `No tiene celular registrado. Captúralo para env
 function invTel(id){const t=$m('#invTel').value.trim();if(t.replace(/\D/g,'').length<10){$m('#invTelErr').textContent='Escribe el celular a 10 dígitos.';return}const e=E(id);e.tel=t;log('Configuración',`Capturó el WhatsApp de ${e.nombre} (${t})`);invSend(id);render();invDlg(id);toast(`WhatsApp guardado · invitación enviada a ${esc(e.nombre.split(' ')[0])}`)}
 const invUrl=id=>`nuwek.app/activar/${INV(id).cod.slice(4)}-${id.toUpperCase()}`;
 const ivUrl=v=>`nuwek.app/alta/${v.cod.slice(4)}-${v.id.toUpperCase()}`;
-function invMsg(id){const e=E(id),v=INV(id);return `Hola ${e.nombre.split(' ')[0]}, este es tu link para activar tu cuenta del Registro de Jornada Nuwek: https://${invUrl(id)}\nSi no abre, entra a la app y escribe el código ${v.cod}. Vence el ${fTs(v.vence)}.`}
-function ivMsg(v){return `Hola ${v.nombre.split(' ')[0]}, este es tu link para darte de alta en el Registro de Jornada Nuwek: https://${ivUrl(v)}\nAhí llenas tus datos; Recursos Humanos los revisa. Si no abre, entra a la app y escribe el código ${v.cod}. Vence el ${fTs(v.vence)}.`}
+function invMsg(id){const e=E(id),v=INV(id);return `Hola ${e.nombre.split(' ')[0]}, este es tu link para activar tu cuenta del Jornadas · Nuwek: https://${invUrl(id)}\nSi no abre, entra a la app y escribe el código ${v.cod}. Vence el ${fTs(v.vence)}.`}
+function ivMsg(v){return `Hola ${v.nombre.split(' ')[0]}, este es tu link para darte de alta en el Jornadas · Nuwek: https://${ivUrl(v)}\nAhí llenas tus datos; Recursos Humanos los revisa. Si no abre, entra a la app y escribe el código ${v.cod}. Vence el ${fTs(v.vence)}.`}
 function copyTxt(t,msg){try{navigator.clipboard.writeText(t).catch(()=>{})}catch(_){}toast(msg)}
 function invPend(){return ALLP().filter(e=>invEst(e.id)!=='activo')}
 function accPanel(){const L=ALLP(),c={};L.forEach(e=>{const k=invEst(e.id);c[k]=(c[k]||0)+1});const act=c.activo||0,pct=Math.round(act/L.length*100),porEnv=L.filter(e=>['sinenviar','vencida'].includes(invEst(e.id))).length;
@@ -2705,7 +2705,7 @@ function addMot(){const c=document.getElementById('nc').value.trim(),m=document.
 /* ============ barra superior y simulador ============ */
 function renderTop(){
  const roles=[['trabajador','Trabajador (celular)'],['jefe','Jefe directo'],['rh','RH'],['admin','Administrador']];
- document.getElementById('topbar').innerHTML=`<span class="ttl">Registro de Jornada Nuwek</span><span class="badge b-gray" style="background:#22303c;color:#9fb0c0;border-color:#33424f">Vista general</span>
+ document.getElementById('topbar').innerHTML=`<span class="ttl">Jornadas · Nuwek</span><span class="badge b-gray" style="background:#22303c;color:#9fb0c0;border-color:#33424f">Vista general</span>
  <span style="margin-left:14px">Ver como:</span><div class="seg">${roles.map(r=>`<button class="${S.role===r[0]?'on':''}" onclick="setRole('${r[0]}')">${r[1]}</button>`).join('')}</div>
  <div class="tclk">${ic('clock',15)} Hora del servidor (simulada) <b id="tclk">${hms(now())}</b></div>`;
 }
