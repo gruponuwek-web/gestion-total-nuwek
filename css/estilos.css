@@ -14,7 +14,7 @@
 
   /* topbar */
   .topbar{position:sticky;top:0;z-index:50;background:var(--green-deep);color:#eef2ee}
-  .topbar-in{max-width:1160px;margin:0 auto;padding:11px 22px;display:flex;align-items:center;gap:18px}
+  .topbar-in{max-width:1160px;margin:0 auto;padding:11px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;row-gap:6px}
   .brand{display:flex;align-items:center;gap:9px;font-family:'Syne';font-weight:800;font-size:1rem;cursor:pointer}
   .brand .mark{width:26px;height:26px;border-radius:7px;background:var(--yellow);color:var(--green);display:grid;place-items:center;font-weight:800}
   .nav{display:flex;gap:4px;margin-left:8px}
