@@ -328,12 +328,16 @@ function lzViewEquipo(){
   return `<div class="limpieza-card${lzA()}">
     <h3>1 · Equipo</h3>
     <div class="limpieza-note">Dirección, Gerencia y Administración aparecen en el sistema pero <b>no entran al rol</b>. A cualquier otra persona se le puede quitar del rol sin justificación.</div>
-    <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
-      ${(LZ.gente||[]).map((g,i)=>`<div class="limpieza-row"><input type="text" value="${cE(g.n)}" onchange="lzGenteNombre(${i},this.value)" placeholder="Nombre">
-        <select onchange="lzGentePue(${i},this.value)" style="max-width:150px">${['Dirección','Gerencia','Administración','Equipo'].map(p=>`<option ${g.pue===p?'selected':''}>${p}</option>`).join('')}</select>
-        ${lzNunca(g)?'<span class="limpieza-tag">No entra</span>':`<button class="limpieza-chip ${g.rol?'on':''}" onclick="lzGenteRol(${i})">Rol</button>`}
-        <button class="limpieza-chip ${g.adm?'on':''}" onclick="lzGenteAdm(${i})">Admin</button>
-        <button class="limpieza-x" onclick="lzGenteDel(${i})" aria-label="Quitar persona">✕</button></div>`).join('')}
+    <div class="limpieza-team">
+      <div class="limpieza-team-head"><span>Persona</span><span>Puesto</span><span>Rol</span><span>Admin</span><span></span></div>
+      ${(LZ.gente||[]).map((g,i)=>`<div class="limpieza-trow">
+        <div class="limpieza-tperson"><span class="limpieza-av" style="background:hsl(${(String(g.n||'?').split('').reduce((n,ch)=>n+ch.charCodeAt(0),0))%360},42%,52%)">${cE(lzIni(g.n||'+'))}</span>
+          <input type="text" value="${cE(g.n)}" onchange="lzGenteNombre(${i},this.value)" placeholder="Nombre"></div>
+        <select onchange="lzGentePue(${i},this.value)">${['Dirección','Gerencia','Administración','Equipo'].map(p=>`<option ${g.pue===p?'selected':''}>${p}</option>`).join('')}</select>
+        ${lzNunca(g)?'<span class="limpieza-na" title="Dirección, Gerencia y Administración no entran al rol">🔒 No entra</span>':`<button class="limpieza-tog ${g.rol?'on':''}" onclick="lzGenteRol(${i})" title="${g.rol?'Está en el rol de limpieza':'Fuera del rol: clic para incluirlo'}">${g.rol?'✓ Rol':'Rol'}</button>`}
+        <button class="limpieza-tog adm ${g.adm?'on':''}" onclick="lzGenteAdm(${i})" title="${g.adm?'Administra el rol':'No administra'}">${g.adm?'✓ Admin':'Admin'}</button>
+        <button class="limpieza-x" onclick="lzGenteDel(${i})" aria-label="Quitar persona">✕</button>
+      </div>`).join('')}
     </div>
     <div class="limpieza-bar"><button class="cob-btn ghost sm" onclick="lzGenteAdd()">＋ Agregar persona</button><span class="limpieza-sub">${(LZ.gente||[]).filter(g=>g.rol&&!lzNunca(g)).length} en el rol · ${(LZ.gente||[]).filter(g=>!lzNunca(g)&&!g.rol).length} quitados · ${(LZ.gente||[]).filter(lzNunca).length} no entran</span></div>
 

@@ -104,3 +104,25 @@
 .limpieza-pick button{border:1px solid var(--line2);background:#fff;border-radius:9px;padding:7px 9px;font:600 .72rem 'Inter',sans-serif;cursor:pointer;text-align:left;transition:background .18s,border-color .18s}
 .limpieza-pick button:hover{border-color:var(--green);background:#F6FAF7}
 @media(max-width:760px){.limpieza-kpis{grid-template-columns:1fr 1fr}.limpieza-cal{gap:4px}.limpieza-cell{min-height:54px;padding:4px}.limpieza-pick{grid-template-columns:1fr}}
+
+/* equipo (configuracion): fila ordenada tipo tabla */
+.limpieza-team{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;margin-top:10px}
+.limpieza-team-head,.limpieza-trow{display:grid;grid-template-columns:minmax(140px,1fr) minmax(110px,150px) 90px 90px 30px;gap:6px;align-items:center;padding:7px 8px}
+.limpieza-team-head{background:#FBFAF6;font:700 .6rem 'Space Grotesk';letter-spacing:.07em;text-transform:uppercase;color:var(--mut);border-bottom:1px solid var(--line)}
+.limpieza-trow+.limpieza-trow{border-top:1px solid #F3F0E7}
+.limpieza-trow:hover{background:#FFFDF4}
+.limpieza-trow input[type=text],.limpieza-trow select{min-width:0;width:100%;max-width:100%}
+.limpieza-tperson{display:flex;align-items:center;gap:8px;min-width:0}
+.limpieza-tperson input{flex:1;min-width:0}
+.limpieza-av{width:26px;height:26px;border-radius:50%;background:hsl(150,32%,52%);color:#fff;display:grid;place-items:center;font-size:.58rem;font-weight:800;flex:none}
+.limpieza-tog{border:1px solid var(--line2);background:#fff;border-radius:999px;padding:4px 10px;font:700 .68rem 'Inter',sans-serif;color:var(--mut);cursor:pointer;transition:background .18s,color .18s,border-color .18s}
+.limpieza-tog:hover{border-color:var(--green)}
+.limpieza-tog.on{background:var(--green);border-color:var(--green);color:#fff}
+.limpieza-tog.adm.on{background:#223c36}
+.limpieza-na{justify-self:start;font-size:.62rem;font-weight:800;color:var(--mut);background:#F1EFE9;border:1px solid var(--line2);border-radius:999px;padding:3px 8px;white-space:nowrap}
+@media(max-width:760px){
+  .limpieza-team-head{display:none}
+  .limpieza-trow{grid-template-columns:1fr 1fr;padding:10px}
+  .limpieza-tperson{grid-column:1/-1}
+  .limpieza-trow .limpieza-x{justify-self:end}
+}
