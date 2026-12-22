@@ -6,7 +6,7 @@
 
 function dbToAppEmpresa(r){
   return {
-    id:r.id, nombre:r.nombre||'', razonSocial:r.razon_social||'', rfc:r.rfc||'',
+    id:r.id, nombre:r.nombre||'', alias:r.alias||'', razonSocial:r.razon_social||'', rfc:r.rfc||'',
     tipoPersona:r.tipo_persona||'', regimenFiscal:r.regimen_fiscal||'',
     cp:r.cp||'', domicilio:r.domicilio||'', email:r.email||'', telefono:r.telefono||'',
     activo:r.activo!==false, ts:r.created_at||''
@@ -14,7 +14,7 @@ function dbToAppEmpresa(r){
 }
 function appToDbEmpresa(e){
   return {
-    id:e.id, nombre:(e.nombre||'').trim(), razon_social:(e.razonSocial||'').trim(),
+    id:e.id, nombre:(e.nombre||'').trim(), alias:(e.alias||'').trim().toUpperCase(), razon_social:(e.razonSocial||'').trim(),
     rfc:(e.rfc||'').trim().toUpperCase(), tipo_persona:e.tipoPersona||'',
     regimen_fiscal:e.regimenFiscal||'', cp:e.cp||'', domicilio:e.domicilio||'',
     email:e.email||'', telefono:e.telefono||'', activo:e.activo!==false,

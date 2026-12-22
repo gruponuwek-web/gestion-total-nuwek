@@ -380,17 +380,17 @@ function cobHeader(){
     </div>
     <div class="cob-top-ctl">
       ${cliDD}
+      ${typeof cobToggleEmpresas==='function'?`<button type="button" class="cob-remind${cobEmpresasOpen?' has':''}" onclick="cobToggleEmpresas()" title="Empresas y razones sociales" aria-label="Empresas">
+        <span class="cob-remind-bell" aria-hidden="true">🏢</span><span class="cob-remind-txt">Empresas</span>
+      </button>`:''}
       <button type="button" class="cob-remind${cobBanksOpen?' has':''}" onclick="cobToggleBancos()" title="Bancos, cuentas y tarjetas" aria-label="Bancos, cuentas y tarjetas">
         <span class="cob-remind-bell" aria-hidden="true">🏦</span><span class="cob-remind-txt">Bancos</span>
       </button>
-      ${typeof cobToggleGastos==='function'?`<button type="button" class="cob-remind${cobGastosOpen?' has':''}" onclick="cobToggleGastos()" title="Movimientos: gastos diarios" aria-label="Movimientos">
+      ${typeof cobToggleGastos==='function'?`<button type="button" class="cob-remind${cobGastosOpen?' has':''}" onclick="cobToggleGastos()" title="Movimientos: ingresos, egresos y transferencias" aria-label="Movimientos">
         <span class="cob-remind-bell" aria-hidden="true">💸</span><span class="cob-remind-txt">Movimientos</span>
       </button>`:''}
       ${typeof cobOpenConciliacion==='function'?`<button type="button" class="cob-remind" onclick="cobOpenConciliacion()" title="Conciliar movimientos bancarios con facturas y gastos" aria-label="Conciliación">
         <span class="cob-remind-bell" aria-hidden="true">⇄</span><span class="cob-remind-txt">Conciliación</span>
-      </button>`:''}
-      ${typeof cobToggleEmpresas==='function'?`<button type="button" class="cob-remind${cobEmpresasOpen?' has':''}" onclick="cobToggleEmpresas()" title="Empresas y razones sociales" aria-label="Empresas">
-        <span class="cob-remind-bell" aria-hidden="true">🏢</span><span class="cob-remind-txt">Empresas</span>
       </button>`:''}
       <button type="button" class="cob-remind${R.criticos?' has':''}" onclick="cobShowReminders()" title="${tip}" aria-label="${tip}">
         <span class="cob-remind-bell" aria-hidden="true">🔔</span><span class="cob-remind-txt">Recordatorios</span>${R.criticos?`<span class="cob-remind-n">${R.criticos}</span>`:''}

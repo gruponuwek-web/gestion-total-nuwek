@@ -47,7 +47,7 @@ function cobToggleEmpresas(){
 function empFormOpen(id){
   if(!cobEsFinanzas()) return;
   empErr='';
-  empForm=id?JSON.parse(JSON.stringify(empOf(id)||{})):{id:'',nombre:'',razonSocial:'',rfc:'',tipoPersona:'',regimenFiscal:'',cp:'',domicilio:'',email:'',telefono:'',activo:true};
+  empForm=id?JSON.parse(JSON.stringify(empOf(id)||{})):{id:'',nombre:'',alias:'',razonSocial:'',rfc:'',tipoPersona:'',regimenFiscal:'',cp:'',domicilio:'',email:'',telefono:'',activo:true};
   render();
   setTimeout(()=>{ const el=document.getElementById('emp-f-nombre'); if(el) el.focus(); },30);
 }
@@ -55,7 +55,7 @@ function empFormClose(){ empForm=null; empErr=''; render(); }
 function empFormRead(){
   if(!empForm) return;
   const v=id=>val(id);
-  Object.assign(empForm,{nombre:v('emp-f-nombre'),razonSocial:v('emp-f-razon'),rfc:(v('emp-f-rfc')||'').toUpperCase(),tipoPersona:v('emp-f-tipo'),regimenFiscal:v('emp-f-reg'),cp:v('emp-f-cp'),domicilio:v('emp-f-domicilio'),email:v('emp-f-email'),telefono:v('emp-f-tel')});
+  Object.assign(empForm,{nombre:v('emp-f-nombre'),alias:v('emp-f-alias'),razonSocial:v('emp-f-razon'),rfc:(v('emp-f-rfc')||'').toUpperCase(),tipoPersona:v('emp-f-tipo'),regimenFiscal:v('emp-f-reg'),cp:v('emp-f-cp'),domicilio:v('emp-f-domicilio'),email:v('emp-f-email'),telefono:v('emp-f-tel')});
 }
 function empFormSave(){
   if(!cobEsFinanzas()||!empForm) return;
@@ -108,6 +108,7 @@ function empFormHtml(){
     ${empErr?`<div class="gas-err">⚠ ${cE(empErr)}</div>`:''}
     <div class="emp-form-grid">
       <div class="cob-field"><label>Nombre comercial *</label><input id="emp-f-nombre" value="${cE(f.nombre||'')}" placeholder="Ej. Grupo Nuwek"></div>
+      <div class="cob-field"><label>Nombre corto / alias</label><input id="emp-f-alias" value="${cE(f.alias||'')}" placeholder="Ej. AORC, GNBDMS, ELOAN" style="text-transform:uppercase"></div>
       <div class="cob-field"><label>Razón social / nombre fiscal</label><input id="emp-f-razon" value="${cE(f.razonSocial||'')}" placeholder="Ej. Nuwek S.A. de C.V."></div>
       <div class="cob-field"><label>RFC</label><input id="emp-f-rfc" value="${cE(f.rfc||'')}" maxlength="13" placeholder="Ej. NUW150320A12" style="text-transform:uppercase"></div>
       <div class="cob-field"><label>Tipo de persona</label><input id="emp-f-tipo" list="emp-tipos" value="${cE(f.tipoPersona||'')}" placeholder="Elige o escribe una figura"><datalist id="emp-tipos">${EMP_TIPOS.map(x=>`<option value="${cE(x)}">`).join('')}</datalist></div>
@@ -123,7 +124,7 @@ function empFormHtml(){
 function empresasView(){
   const list=empAll();
   const q=empQ.trim().toLowerCase();
-  const vis=list.filter(e=>!q||[e.nombre,e.razonSocial,e.rfc].join(' ').toLowerCase().indexOf(q)>=0);
+  const vis=list.filter(e=>!q||[e.nombre,e.alias,e.razonSocial,e.rfc].join(' ').toLowerCase().indexOf(q)>=0);
   let d={bancos:[],cuentas:[],tarjetas:[]}; try{ d=(typeof cobBankDataGet==='function')?cobBankDataGet():d; }catch(_){}
   const cuentasDe=id=>d.cuentas.filter(c=>(c.empresaId||'')===id).length;
   const bancoDe=id=>[...new Set(d.cuentas.filter(c=>(c.empresaId||'')===id).map(c=>c.bankId))].length;
@@ -145,7 +146,7 @@ function empresasView(){
     ${sinEmpresa?`<div class="gas-demo off">Hay ${sinEmpresa} cuenta(s) bancaria(s) sin empresa. Asígnalas entrando a Bancos → editar cuenta.</div>`:''}
     ${vis.length?`<div class="emp-tbl-wrap"><table class="cob-tbl emp-tbl"><thead><tr><th>Empresa</th><th>RFC</th><th>Tipo de persona</th><th>Régimen</th><th class="num">Bancos</th><th class="num">Cuentas</th><th>Estado</th><th class="num">Acciones</th></tr></thead><tbody>
       ${vis.map(e=>`<tr class="${e.activo===false?'emp-off':''}">
-        <td><b>${cE(e.nombre)}</b>${e.razonSocial?`<div class="cob-tbl-sub">${cE(e.razonSocial)}</div>`:''}${e.cp?`<div class="cob-tbl-sub">C.P. ${cE(e.cp)}</div>`:''}</td>
+        <td><b>${cE(e.nombre)}</b>${e.alias?` <span class="cob-tbl-sub" style="display:inline">(${cE(e.alias)})</span>`:''}${e.razonSocial?`<div class="cob-tbl-sub">${cE(e.razonSocial)}</div>`:''}${e.cp?`<div class="cob-tbl-sub">C.P. ${cE(e.cp)}</div>`:''}</td>
         <td>${e.rfc?cE(e.rfc):'<span class="cob-mut">—</span>'}</td>
         <td>${e.tipoPersona?cE(e.tipoPersona):'<span class="cob-mut">—</span>'}</td>
         <td>${e.regimenFiscal?cE(empRegimenLbl(e.regimenFiscal)):'<span class="cob-mut">—</span>'}</td>

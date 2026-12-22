@@ -26,6 +26,7 @@ create table if not exists empresas (
   updated_at timestamptz not null default now()
 );
 -- el mismo RFC no puede repetirse (sin distinguir mayúsculas)
+alter table empresas add column if not exists alias text not null default '';
 create unique index if not exists empresas_rfc_uniq on empresas (upper(rfc)) where rfc <> '';
 create index if not exists empresas_nombre on empresas (lower(nombre));
 

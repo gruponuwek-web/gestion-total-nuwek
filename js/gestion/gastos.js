@@ -283,7 +283,7 @@ function gasFormHtml(){
   return `<div class="cob-modal gas-modal" onclick="if(event.target===this)gasFormClose()"><div class="cob-modal-card gas-modal-card">
     <div class="cob-modal-head"><div><h3>${edit?'✏️ Editar movimiento':((f.tipo||'gasto')==='ingreso'?'💰 Nuevo ingreso':'💸 Nuevo gasto')}</h3><div class="cob-mut" style="font-size:.76rem;margin-top:2px">Solo Concepto y Monto son obligatorios ★</div></div><button class="x" onclick="gasFormClose()" title="Cerrar">×</button></div>
     <div class="cob-modal-body">
-    ${edit?'':`<div class="gas-form-sec">Tipo de movimiento</div><div class="gas-form-grid"><div class="cob-field" style="grid-column:1/-1"><label>Tipo</label>${gasTipoSel((gasForm&&gasForm.tipo)||'gasto')}<div class="gas-hint">Gasto = sale dinero · Ingreso = entra dinero · Transferencia = lo mueves entre tus cuentas.</div></div></div>`}
+    ${edit?'':`<div class="gas-form-sec">Tipo de movimiento</div><div class="gas-form-grid"><div class="cob-field" style="grid-column:1/-1"><label>Tipo</label>${gasTipoSel((gasForm&&gasForm.tipo)||'gasto')}<div class="gas-hint">Egreso = sale dinero · Ingreso = entra dinero · Transferencia = lo mueves entre tus cuentas.</div></div></div>`}
     <div class="gas-form-help">Lo demás es para saber <b>quién</b> gastó, <b>cómo</b> se pagó y si hay <b>comprobante</b>. Ejemplo: «Gasolina camioneta reparto» · $1,200 · Viáticos · TDC BBVA *4821.</div>
     ${gasFormErr?`<div class="gas-err">⚠ ${cE(gasFormErr)}</div>`:''}
     <div class="gas-form-sec">1 · ¿Qué ${(f.tipo||'gasto')==='ingreso'?'ingresó':'se gastó'} y cuánto?</div>
@@ -318,7 +318,7 @@ function gasFormHtml(){
 /* ---------- transferencia entre cuentas propias ---------- */
 function gasTipoSel(tipo){
   return `<select id="gas-f-tipo" onchange="gasTipoSet(this.value)">
-    <option value="gasto" ${tipo==='gasto'?'selected':''}>💸 Gasto</option>
+    <option value="gasto" ${tipo==='gasto'?'selected':''}>💸 Egreso (gasto)</option>
     <option value="ingreso" ${tipo==='ingreso'?'selected':''}>💰 Ingreso</option>
     <option value="transferencia" ${tipo==='transferencia'?'selected':''}>⇄ Transferencia entre cuentas propias</option>
   </select>`;
@@ -425,7 +425,7 @@ function gastosView(){
         <select class="gas-sel" onchange="gasSet('cat',this.value)"><option value="">Categoría</option>${Object.keys(GAS_CATS).map(k=>`<option value="${k}" ${gasCat===k?'selected':''}>${GAS_CATS[k]}</option>`).join('')}</select>
         <select class="gas-sel" onchange="gasSet('who',this.value)"><option value="">Miembro del equipo</option>${gasStaff().map(u=>`<option value="${u.id}" ${gasWho===u.id?'selected':''}>${cE(u.name)}</option>`).join('')}</select>
         <select class="gas-sel" onchange="gasSet('met',this.value)"><option value="">Método</option>${Object.keys(GAS_MET).map(k=>`<option value="${k}" ${gasMet===k?'selected':''}>${GAS_MET[k]}</option>`).join('')}</select>
-        <select class="gas-sel" onchange="gasSet('tipo',this.value)"><option value="">Tipo</option><option value="gasto" ${gasTipoF==='gasto'?'selected':''}>Gastos</option><option value="ingreso" ${gasTipoF==='ingreso'?'selected':''}>Ingresos</option><option value="transferencia" ${gasTipoF==='transferencia'?'selected':''}>Transferencias</option></select>
+        <select class="gas-sel" onchange="gasSet('tipo',this.value)"><option value="">Tipo</option><option value="gasto" ${gasTipoF==='gasto'?'selected':''}>Egresos</option><option value="ingreso" ${gasTipoF==='ingreso'?'selected':''}>Ingresos</option><option value="transferencia" ${gasTipoF==='transferencia'?'selected':''}>Transferencias</option></select>
         ${gasComp?`<button class="cob-fchip on" onclick="gasComprobFilter('')">Por comprobar ✕</button>`:''}
         <button class="cob-btn ghost sm" onclick="gasExportCsv()" title="Descargar el mes filtrado en CSV">⬇ CSV</button>
         <button class="cob-btn" onclick="gasFormOpen()">＋ Nuevo movimiento</button>
