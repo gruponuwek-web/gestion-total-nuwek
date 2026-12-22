@@ -33,6 +33,12 @@
 .conciliacion-sum-sub{width:100%;font-size:.67rem;color:var(--cob-mut);line-height:1.35}
 .conciliacion-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 19px;border-top:1px solid var(--cob-line)}
 .conciliacion-foot .right{margin-left:auto;display:flex;gap:8px}
+.conciliacion-hist{border-top:1px solid var(--cob-line);padding:8px 19px;background:#FCFBF7;font-size:.74rem;max-height:160px;overflow:auto}
+.conciliacion-hist summary{cursor:pointer;font-weight:700;color:var(--cob-ink);font-size:.72rem}
+.conciliacion-htbl{width:100%;border-collapse:collapse;margin-top:7px}
+.conciliacion-htbl th{font:700 .6rem 'Space Grotesk';text-transform:uppercase;letter-spacing:.05em;color:var(--cob-mut);text-align:left;padding:3px 6px;border-bottom:1px solid var(--cob-line2);white-space:nowrap}
+.conciliacion-htbl td{padding:4px 6px;border-bottom:1px solid #F1EEE4;white-space:nowrap}
+.conciliacion-htbl .num{text-align:right;font-variant-numeric:tabular-nums}
 .conciliacion-f{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:4px 0;font-size:.74rem;border-bottom:1px dashed #F1EEE4}
 .conciliacion-f>span{color:var(--cob-mut);flex:none}
 .conciliacion-f>div{text-align:right;font-weight:600;min-width:0;word-break:break-word}

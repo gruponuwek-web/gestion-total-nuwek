@@ -7,7 +7,43 @@
    - calcula en vivo diferencia (banco − aplicado, 2 decimales) y saldo insoluto
    - al confirmar con un registro real: aplica el abono a la obligación o anota
      la conciliación en el gasto, y la deja en la bitácora */
-let conc = null, concMov = null;
+let conc = null, concMov = null, concHist = [];
+
+function concLocalRead(){ try{ return JSON.parse(localStorage.getItem('nuwekConciliaciones')||'null'); }catch(_){ return null; } }
+function concLocalSet(){ try{ localStorage.setItem('nuwekConciliaciones',JSON.stringify(concHist)); }catch(_){} }
+async function concHistLoad(){
+  try{
+    if(typeof dbLoadConciliaciones==='function'){
+      const r=await dbLoadConciliaciones();
+      if(Array.isArray(r)) concHist=r;
+      else { const l=concLocalRead(); if(Array.isArray(l)) concHist=l; }
+    } else { const l=concLocalRead(); if(Array.isArray(l)) concHist=l; }
+  }catch(_){}
+}
+/* guarda la conciliación en el historial (base o este navegador) */
+async function concSave(banco, aplicado, dif, estado){
+  const m=conc.match||{}, mov=concMov||{};
+  const rec={ id:'con_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), fecha:mov.fecha||todayISO(),
+    cuentaId:conc.cuentaId||'', cuentaLabel:conc.cuentaLabel||'', referencia:'SPEI '+(mov.clave||''), uuid:(conc.xml&&conc.xml.uuid)||'',
+    folio:((conc.xml&&conc.xml.serie)||'')+' '+((conc.xml&&conc.xml.folio)||''), montoBanco:banco, montoSistema:aplicado, diferencia:dif,
+    estado, tipoDoc:m.tipo||'sin', docId:m.id||'', notas:conc.notas||'', cep:conc.adjunto||'', por:currentUser, ts:new Date().toISOString() };
+  const partida={ id:'cp_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), conciliacionId:rec.id, tipo:rec.tipoDoc, refId:rec.docId, uuid:rec.uuid, folio:rec.folio,
+    importeEsperado:concRound(conc.xml?+conc.xml.total||0:0), importeAplicado:aplicado, saldoInsoluto:Math.max(0,concRound((conc.xml?+conc.xml.total||0:0)-aplicado)) };
+  concHist=[rec].concat(concHist).slice(0,200);
+  concLocalSet();
+  if(typeof dbSaveConciliacion==='function'){
+    const ok=await dbSaveConciliacion(rec,partida);
+    if(!ok&&typeof shareToast==='function') shareToast('⚠ Conciliación guardada solo en este navegador (sin tablas en la base).');
+  }
+}
+function concHistHtml(){
+  const est=s=>s==='cuadrada'?['ok','Cuadrada']:s==='parcial'?['warn','Parcial']:s==='aclaracion'?['bad','Aclaración']:['warn','Diferencia'];
+  if(!concHist.length) return `<details class="conciliacion-hist"><summary>📚 Historial de conciliaciones</summary><div class="conciliacion-hint">Aún no hay conciliaciones registradas.</div></details>`;
+  return `<details class="conciliacion-hist"><summary>📚 Historial de conciliaciones (${concHist.length})</summary>
+    <table class="conciliacion-htbl"><thead><tr><th>Fecha</th><th>Cuenta</th><th>Referencia</th><th class="num">Banco</th><th class="num">Sistema</th><th class="num">Diferencia</th><th>Estado</th></tr></thead><tbody>
+    ${concHist.slice(0,8).map(h=>{ const e=est(h.estado); return `<tr><td>${cFechaCorta(h.fecha)}</td><td>${cE(h.cuentaLabel||'—')}</td><td>${cE(h.referencia||'')}</td><td class="num">${cMoney(h.montoBanco)}</td><td class="num">${cMoney(h.montoSistema)}</td><td class="num">${cMoney(h.diferencia)}</td><td><span class="conciliacion-badge ${e[0]}">${e[1]}</span></td></tr>`; }).join('')}
+    </tbody></table></details>`;
+}
 
 function concRound(n){ return Math.round((+n || 0) * 100) / 100; }
 /* cuentas y tarjetas ya registradas en Bancos */
@@ -99,6 +135,7 @@ function cobOpenConciliacion(){
     conc = { cuentaId:concMov.cuentaId, cuentaLabel:concMov.cuenta, xml:null, xmlName:'', xmlErr:[], xmlWarn:[], match:null, aplicado:0, notas:'', adjunto:'', aclaracion:false };
     cobModal = { kind:'conciliacion' };
     render();
+    concHistLoad().then(()=>{ if(conc) render(); });   // historial de conciliaciones anteriores
   };
   /* las cuentas se cargan ANTES de abrir, con límite de espera: el modal nunca se repinta al aparecer */
   try{
@@ -144,10 +181,12 @@ function concCalc(){
 }
 function concAclaracion(){
   if (!conc) return;
+  const banco = concRound(concMov ? concMov.importe : 0), aplicado = concRound(conc.aplicado || 0), dif = concRound(banco - aplicado);
   try{ if (typeof cobAudit === 'function') cobAudit('Marcó movimiento para aclaración', (concMov ? concMov.clave : '') + (conc.xml ? ' · UUID ' + conc.xml.uuid : ''), {}); }catch(_){}
-  concClose(); shareToast('🚩 Movimiento marcado para aclaración (quedó en la bitácora).');
+  concSave(banco, aplicado, dif, 'aclaracion');
+  concClose(); shareToast('🚩 Movimiento marcado para aclaración (quedó en la bitácora y el historial).');
 }
-function concConfirm(){
+async function concConfirm(){
   if (!conc || !conc.xml){ alert('Sube el comprobante XML del CFDI para conciliar.'); return; }
   if ((conc.xmlErr || []).length){ alert('El XML tiene errores: corrige el comprobante antes de conciliar.'); return; }
   const banco = concRound(concMov.importe), aplicado = concRound(conc.aplicado), dif = concRound(banco - aplicado);
@@ -161,9 +200,11 @@ function concConfirm(){
       const abonos = (x.abonos || []).concat([{ id:'ab_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), fecha, monto:aplicado, formaPago:'03', referencia:ref,
         nota:'Conciliación bancaria' + (conc.notas ? ' · ' + conc.notas : ''), por:currentUser, ts:new Date().toISOString() }]);
       const nuevoAb = abonos.reduce((n, a) => n + (+a.monto || 0), 0);
-      const patch = { abonos, cobro:{ monto:nuevoAb, fecha }, conciliadoFecha:new Date().toISOString(),
+      const patch = { abonos, cobro:{ monto:nuevoAb, fecha },
         estado: nuevoAb >= (+x.amount || 0) - 0.5 ? 'cobrado' : 'parcial',
         nota:[x.nota, 'Conciliado banco ' + cMoney(banco) + (conc.cuentaLabel ? ' (' + conc.cuentaLabel + ')' : '') + ' · ' + ref + (Math.abs(dif) >= 0.005 ? ' · diferencia ' + cMoney(dif) : '')].filter(Boolean).join(' · ') };
+      /* solo se marca como conciliado cuando cuadra exactamente: con diferencia queda pendiente */
+      if (Math.abs(dif) < 0.005) patch.conciliadoFecha = new Date().toISOString();
       patch.paid = patch.estado === 'cobrado'; if (patch.paid) patch.paidDate = fecha;
       store.updatePayment(x.id, patch);
       if (typeof cobAudit === 'function') cobAudit('Concilió movimiento bancario', r.c.name + ' · ' + ref + ' · banco ' + cMoney(banco) + ' · aplicado ' + cMoney(aplicado) + (Math.abs(dif) >= 0.005 ? ' · diferencia ' + cMoney(dif) : ''), { projectId:r.p.id, clientId:r.c.id });
@@ -176,8 +217,10 @@ function concConfirm(){
       if (typeof cobAudit === 'function') cobAudit('Concilió gasto con banco', g.concepto + ' · ' + ref + ' · banco ' + cMoney(banco) + ' · aplicado ' + cMoney(aplicado), {});
     } else {
       if (typeof cobAudit === 'function') cobAudit('Conciliación de ejemplo', (concMov.cuenta || '') + ' · ' + ref + ' · ' + cMoney(banco), {});
+      await concSave(banco, aplicado, dif, Math.abs(dif) < 0.005 ? 'cuadrada' : 'diferencia');
       concClose(); shareToast('🧪 Conciliación de ejemplo completada (' + cMoney(banco) + '). Sin registro interno que modificar.'); return;
     }
+    await concSave(banco, aplicado, dif, Math.abs(dif) < 0.005 ? ((conc.xml && +conc.xml.total - aplicado > 0.5) ? 'parcial' : 'cuadrada') : 'diferencia');
     concClose();
     shareToast('✓ Conciliación registrada · ' + cMoney(aplicado) + (Math.abs(dif) >= 0.005 ? ' (diferencia ' + cMoney(dif) + ')' : ''));
   }catch(e){ alert('No se pudo conciliar: ' + (e.message || e)); }
@@ -256,6 +299,7 @@ function conciliacionModal(){
         ` : `<div class="conciliacion-empty">Sube el XML del CFDI con «📎 Adjuntar comprobante / XML» y aquí se llenan solos folio, UUID, emisor, receptor, método PPD/PUE, importe, subtotal e IVA.</div>`}
       </section>
     </div>
+    ${concHistHtml()}
     <div class="conciliacion-summary">
       <span>Banco: <b id="conc-sumbank">${cMoney(banco)}</b> — Sistema: <b id="conc-sumsys">${cMoney(aplicado)}</b> | Diferencia:</span>
       <span id="conc-difbox" class="conciliacion-dif ${ok ? 'ok' : 'bad'}"><b id="conc-dif">${(dif < 0 ? '−' : '') + cMoney(Math.abs(dif))}</b> MXN ${ok ? '(Cuadrado ✓)' : ''}</span>
