@@ -126,3 +126,7 @@
   .limpieza-tperson{grid-column:1/-1}
   .limpieza-trow .limpieza-x{justify-self:end}
 }
+
+.limpieza-btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.limpieza-eyebrow{font-family:'Space Grotesk';text-transform:uppercase;letter-spacing:.16em;font-size:.62rem;font-weight:700;color:#8a6a06}
+.limpieza-navbtn{padding:2px 8px!important;min-width:0}
