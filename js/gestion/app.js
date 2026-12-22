@@ -595,6 +595,7 @@ function taskEtapaIds(t){
 
 /* ================== RENDER DISPATCH ================== */
 let _rSig='';
+let _rLastView='';
 function renderSig(){ return [view,selClient,selProject,selTab,(typeof cpView!=='undefined'&&clientSess&&!session)?cpView:'',session?'s':(clientSess?'c':'p'),(typeof gestSub!=='undefined')?gestSub:''].join('|'); }
 function domPath(e){ const a=[]; while(e&&e.id!=='app'&&e.id!=='modal-root'&&e.parentElement){ a.push(Array.prototype.indexOf.call(e.parentElement.children,e)); e=e.parentElement; } a.push(e&&e.id==='app'?'a':'m'); return a.reverse().join('.'); }
 function scrollSnap(){ const out=[]; document.querySelectorAll('#app *, #modal-root *').forEach(e=>{ if(e.scrollTop>0||e.scrollLeft>0) out.push({p:domPath(e),c:e.tagName+'|'+e.className,t:e.scrollTop,l:e.scrollLeft}); }); return out; }
@@ -605,6 +606,8 @@ function fixBadDates(){ if(window.__dfix||typeof store==='undefined'||!store.d||
 function render(){
   if(session&&typeof profileBase==='function'){ const b=profileBase(currentUser); if(b&&b!==role) role=b; }
   fixBadDates(); joinSyncAll(); parentSyncAll();
+  /* al VOLVER a Cobranza desde otro apartado se vuelve a animar su entrada */
+  if(typeof view!=='undefined'&&view!==_rLastView){ _rLastView=view; if(view==='cobranza'&&typeof cobAnimKey!=='undefined') cobAnimKey=''; }
   const sig=renderSig(); const cambio=sig!==_rSig; const keep=(sig===_rSig)&&!!document.getElementById('app').firstChild; const y=window.scrollY, snap=keep?scrollSnap():null; _rSig=sig;
   renderBase();
   if(cambio) programarAnimVista();   // solo al cambiar de apartado: las actualizaciones en vivo no animan (sin parpadeo)
