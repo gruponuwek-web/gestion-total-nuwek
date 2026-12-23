@@ -43,3 +43,5 @@
 .jn-tbl th{font:700 .6rem 'Space Grotesk';text-transform:uppercase;letter-spacing:.05em;color:var(--mut);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line2)}
 .jn-tbl td{padding:6px 8px;border-bottom:1px solid #F3F0E7}
 .jn-tbl .num{text-align:right;font-variant-numeric:tabular-nums}
+
+.jn-link{border:0;background:none;color:var(--green);font:700 .68rem 'Inter',system-ui,sans-serif;cursor:pointer;padding:2px 0;text-decoration:underline;text-underline-offset:2px;align-self:flex-start}

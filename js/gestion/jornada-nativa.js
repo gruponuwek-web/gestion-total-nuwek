@@ -4,7 +4,7 @@
    - Lugares de trabajo (home office, oficina) con coordenadas, radio (geocerca) y mapa.
    - Google Maps si hay llave (window.GMAPS_KEY); si no, mapa de OpenStreetMap y enlace a Google Maps.
    - Sin la tabla, guarda en este navegador y lo avisa. */
-let JN=null, jnMsg='', jnLugarMsg='', jnCargando=false, jnBorrador=null;
+let JN=null, jnMsg='', jnLugarMsg='', jnCargando=false, jnBorrador=null, jnLibre=false;
 
 const JN_LKEY='nuwekJornadas', JN_LLKEY='nuwekJornadaLugares';
 function jnId(p){ return p+Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
@@ -136,7 +136,7 @@ function jnMapsReady(){
 function jnAttachPlaces(){
   try{
     const inp=document.getElementById('jn-l-dir');
-    if(!inp||inp.dataset.pac||!(window.google&&google.maps)) return;
+    if(!inp||inp.dataset.pac||jnLibre||!(window.google&&google.maps)) return;
     if(google.maps.places&&google.maps.places.PlaceAutocompleteElement){
       /* widget nuevo (Places API New) */
       const el=new google.maps.places.PlaceAutocompleteElement({ includedRegionCodes:['mx'] });
@@ -168,16 +168,43 @@ function jnAttachPlaces(){
     }
   }catch(_){}
 }
+/* OpenStreetMap · Nominatim: 1 solicitud por segundo como máximo; si falla, se reintenta una vez */
+async function jnNominatim(url){
+  for(let i=0;i<2;i++){
+    try{ const r=await fetch(url,{ headers:{ 'Accept':'application/json' } }); if(r.ok) return await r.json(); }catch(_){}
+    await new Promise(x=>setTimeout(x,1200));
+  }
+  return null;
+}
 function jnGeocodifica(lat,lng){
+  /* dirección desde coordenadas: Google si hay facturación; si no, OpenStreetMap (gratis, sin llave) */
+  const porOSM=async()=>{
+    const j=await jnNominatim('https://nominatim.openstreetmap.org/reverse?format=json&accept-language=es&lat='+lat+'&lon='+lng);
+    if(j&&j.display_name&&jnBorrador){ jnBorrador.direccion=j.display_name; render(); }
+  };
   try{
-    if(!(window.google&&google.maps&&google.maps.Geocoder)) return;
-    new google.maps.Geocoder().geocode({ location:{ lat, lng } }, (res,st)=>{
-      if(st==='OK'&&res&&res[0]&&jnBorrador){
-        jnBorrador.direccion=res[0].formatted_address||jnBorrador.direccion||'';
-        render();
-      }
-    });
+    if(window.google&&google.maps&&google.maps.Geocoder){
+      new google.maps.Geocoder().geocode({ location:{ lat, lng } }, (res,st)=>{
+        if(st==='OK'&&res&&res[0]&&jnBorrador){ jnBorrador.direccion=res[0].formatted_address||jnBorrador.direccion||''; render(); }
+        else porOSM();
+      });
+      return;
+    }
   }catch(_){}
+  porOSM();
+}
+/* búsqueda de direcciones gratuita (OpenStreetMap · Nominatim), sin llave ni pago */
+function jnToggleLibre(){ jnLibre=!jnLibre; jnLugarMsg=''; render(); }
+async function jnBuscarDir(){
+  const q=String(val('jn-l-dir')||'').trim();
+  if(!q){ jnLugarMsg='Escribe una dirección o lugar para buscar.'; render(); return; }
+  jnLugarMsg='Buscando «'+q+'»…'; render();
+  const j=await jnNominatim('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=es&q='+encodeURIComponent(q));
+  if(j&&j[0]){
+    jnBorrador=Object.assign({},jnBorrador||{nombre:'Home office',radio:150},{ lat:+j[0].lat, lng:+j[0].lon, direccion:j[0].display_name });
+    jnLugarMsg='Encontrado: '+j[0].display_name;
+  } else jnLugarMsg='No se encontró esa dirección. Intenta con calle, colonia y ciudad.';
+  render();
 }
 
 /* ---------- vista ---------- */
@@ -221,12 +248,14 @@ function jornadaNativaView(){
         ${(JN.lugares||[]).length?`<ul class="jn-lugares">${JN.lugares.map(l=>`<li><div><b>${cE(l.nombre)}</b><span>${cE(l.direccion||'Sin dirección')} · radio ${l.radio} m · ${(+l.lat).toFixed(4)}, ${(+l.lng).toFixed(4)}</span></div><div class="jn-lugar-acts"><button class="jn-mini" title="Editar" onclick="jnEditarLugar('${l.id}')">✏️</button><button class="jn-mini danger" title="Eliminar" onclick="jnLugarBorrar('${l.id}')">🗑</button></div></li>`).join('')}</ul>`:'<div class="jn-empty">Aún no tienes un lugar registrado.</div>'}
         <div class="jn-form">
           <div class="jn-row"><input id="jn-l-nombre" placeholder="Nombre (ej. Home office)" value="${cE((jnBorrador&&jnBorrador.nombre)||'Home office')}"><input id="jn-l-radio" type="number" min="50" max="2000" step="10" placeholder="Radio m" value="${(jnBorrador&&jnBorrador.radio)||150}" style="max-width:110px"></div>
-          <input id="jn-l-dir" placeholder="Dirección o referencia (opcional)" value="${cE((jnBorrador&&jnBorrador.direccion)||'')}">
+          <input id="jn-l-dir" placeholder="Dirección o referencia (opcional)" value="${cE((jnBorrador&&jnBorrador.direccion)||'')}" onkeydown="if(event.key==='Enter'){event.preventDefault();jnBuscarDir();}">
           <div class="limpieza-btnrow" style="margin-top:6px">
             <button class="btn sm" onclick="jnUsarUbicacion()">📍 Usar mi ubicación actual</button>
+            <button class="btn ghost sm" onclick="jnBuscarDir()">🔎 Buscar la dirección escrita</button>
             <button class="btn sm" onclick="jnLugarGuardar()" ${(jnBorrador&&jnBorrador.lat!=null)?'':'disabled'}>💾 Guardar lugar</button>
             ${jnBorrador&&jnBorrador.id?'<button class="btn ghost sm" onclick="jnBorrador=null;render()">Cancelar edición</button>':''}
           </div>
+          ${window.GMAPS_KEY?`<button class="jn-link" onclick="jnToggleLibre()">${jnLibre?'Usar Google Places para buscar':'Usar búsqueda gratuita (OpenStreetMap)'}</button>`:''}
           ${jnLugarMsg?`<div class="jn-hint">${cE(jnLugarMsg)}</div>`:''}
           ${jnMapaHtml(bLat,bLng)}
         </div>
