@@ -130,10 +130,34 @@ function jnCargarGmaps(){
 }
 /* con la llave puesta: mapa, autocompletado de direcciones (Places) y dirección desde coordenadas (Geocoding) */
 function jnMapsReady(){
+  jnAttachPlaces();
+  jnInitMap();
+}
+function jnAttachPlaces(){
   try{
     const inp=document.getElementById('jn-l-dir');
-    if(inp&&google.maps.places&&google.maps.places.Autocomplete){
+    if(!inp||inp.dataset.pac||!(window.google&&google.maps)) return;
+    if(google.maps.places&&google.maps.places.PlaceAutocompleteElement){
+      /* widget nuevo (Places API New) */
+      const el=new google.maps.places.PlaceAutocompleteElement({ includedRegionCodes:['mx'] });
+      el.id='jn-l-dir-pac';
+      el.style.width='100%';
+      inp.style.display='none';
+      inp.parentNode.insertBefore(el, inp.nextSibling);
+      inp.dataset.pac='1';
+      el.addEventListener('gmp-select', async ev=>{
+        try{
+          const place=ev.placePrediction.toPlace();
+          await place.fetchFields({ fields:['location','formattedAddress','displayName'] });
+          const loc=place.location;
+          jnBorrador=Object.assign({},jnBorrador||{nombre:'Home office',radio:150},{ lat:+loc.lat().toFixed(6), lng:+loc.lng().toFixed(6), direccion:place.formattedAddress||(place.displayName&&place.displayName.text)||'' });
+          jnLugarMsg='Dirección elegida en Google Maps.';
+          render();
+        }catch(_){}
+      });
+    } else if(google.maps.places&&google.maps.places.Autocomplete){
       const ac=new google.maps.places.Autocomplete(inp,{ fields:['geometry','formatted_address','name'] });
+      inp.dataset.pac='1';
       ac.addListener('place_changed',()=>{
         const pl=ac.getPlace(), g=pl.geometry&&pl.geometry.location;
         if(!g) return;
@@ -143,7 +167,6 @@ function jnMapsReady(){
       });
     }
   }catch(_){}
-  jnInitMap();
 }
 function jnGeocodifica(lat,lng){
   try{
@@ -160,7 +183,7 @@ function jnGeocodifica(lat,lng){
 /* ---------- vista ---------- */
 function jornadaNativaView(){
   if(!JN){ if(typeof jnLoad==='function') setTimeout(jnLoad,0); return '<div class="jn-card">Cargando tu jornada…</div>'; }
-  setTimeout(jnCargarGmaps,0);
+  setTimeout(()=>{ if(window.google&&google.maps) jnMapsReady(); else jnCargarGmaps(); },0);
   const me=jnMe(), a=jnHoy();
   const hecho=k=>!!(a&&a[k]);
   const puedeEntrada=!hecho('entrada'), puedeComida=hecho('entrada')&&!hecho('salidaComida'), puedeRegreso=hecho('salidaComida')&&!hecho('regresoComida'), puedeSalida=hecho('entrada')&&!hecho('salida');
