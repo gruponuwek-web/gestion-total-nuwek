@@ -83,6 +83,7 @@ async function jnUsarUbicacion(){
   jnBorrador=Object.assign({},jnBorrador||{nombre:'Home office',direccion:'',radio:150},p);
   jnLugarMsg='Ubicación capturada (±'+p.acc+' m). Ponle nombre y guarda.';
   render();
+  jnGeocodifica(p.lat,p.lng);   // si hay llave: llena la dirección sola
 }
 async function jnLugarGuardar(){
   if(!jnBorrador||jnBorrador.lat==null){ jnLugarMsg='Primero toca «Usar mi ubicación actual».'; render(); return; }
@@ -120,11 +121,40 @@ function jnInitMap(){
   try{ const c={ lat:+el.dataset.lat, lng:+el.dataset.lng }; const mp=new google.maps.Map(el,{ center:c, zoom:16 }); new google.maps.Marker({ position:c, map:mp }); }catch(_){}
 }
 function jnCargarGmaps(){
-  if(!window.GMAPS_KEY||window.google&&google.maps) { jnInitMap(); return; }
+  if(!window.GMAPS_KEY) return;
+  if(window.google&&google.maps){ jnMapsReady(); return; }
   if(document.getElementById('jn-gmaps-script')) return;
   const sc=document.createElement('script'); sc.id='jn-gmaps-script';
-  sc.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(window.GMAPS_KEY)+'&callback=jnInitMap';
+  sc.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(window.GMAPS_KEY)+'&libraries=places&loading=async&callback=jnMapsReady';
   sc.async=true; document.head.appendChild(sc);
+}
+/* con la llave puesta: mapa, autocompletado de direcciones (Places) y dirección desde coordenadas (Geocoding) */
+function jnMapsReady(){
+  try{
+    const inp=document.getElementById('jn-l-dir');
+    if(inp&&google.maps.places&&google.maps.places.Autocomplete){
+      const ac=new google.maps.places.Autocomplete(inp,{ fields:['geometry','formatted_address','name'] });
+      ac.addListener('place_changed',()=>{
+        const pl=ac.getPlace(), g=pl.geometry&&pl.geometry.location;
+        if(!g) return;
+        jnBorrador=Object.assign({},jnBorrador||{nombre:'Home office',radio:150},{ lat:+g.lat().toFixed(6), lng:+g.lng().toFixed(6), direccion:pl.formatted_address||pl.name||inp.value });
+        jnLugarMsg='Dirección elegida en Google Maps.';
+        render();
+      });
+    }
+  }catch(_){}
+  jnInitMap();
+}
+function jnGeocodifica(lat,lng){
+  try{
+    if(!(window.google&&google.maps&&google.maps.Geocoder)) return;
+    new google.maps.Geocoder().geocode({ location:{ lat, lng } }, (res,st)=>{
+      if(st==='OK'&&res&&res[0]&&jnBorrador){
+        jnBorrador.direccion=res[0].formatted_address||jnBorrador.direccion||'';
+        render();
+      }
+    });
+  }catch(_){}
 }
 
 /* ---------- vista ---------- */
