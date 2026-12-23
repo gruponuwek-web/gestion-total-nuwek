@@ -1,0 +1,45 @@
+/* ================== MI JORNADA · checador y lugares ================== */
+.jn-wrap{display:flex;flex-direction:column;gap:12px}
+.jn-head{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.jn-title{margin:2px 0;font-family:'Syne';font-size:1.45rem;letter-spacing:-.02em;color:var(--green)}
+.jn-sub{font-size:.76rem;color:var(--mut)}
+.jn-msg{background:#F2FAF5;border:1px solid #BFE1D1;color:#1F5B3E;border-radius:10px;padding:8px 11px;font-size:.76rem;font-weight:600}
+.jn-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+@media(max-width:980px){.jn-grid{grid-template-columns:1fr}}
+.jn-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 1px 2px rgba(34,60,54,.05),0 10px 24px -22px rgba(34,60,54,.4);animation:lzUp .3s cubic-bezier(.22,.61,.36,1) both}
+.jn-card h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:.92rem}
+.jn-fecha{margin-left:auto;font:700 .62rem 'Space Grotesk';text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.jn-times{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.jn-times>div{border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:#FBFAF6}
+.jn-times span{display:block;font-size:.6rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);font-weight:700}
+.jn-times b{font-family:'Space Grotesk';font-size:.92rem;color:var(--ink)}
+.jn-times .tot{background:#F2FAF5;border-color:#BFE1D1}
+.jn-times .tot b{color:#1F5B3E}
+.jn-empty{color:var(--mut);font-size:.78rem;padding:6px 0}
+.jn-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jn-b{flex:1;min-width:110px;border:1px solid var(--line2);background:#fff;border-radius:10px;padding:8px 10px;font:700 .74rem 'Inter',system-ui,sans-serif;color:var(--ink);cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.jn-b:hover:not(:disabled){border-color:var(--green);transform:translateY(-1px)}
+.jn-b.pri{background:var(--green);border-color:var(--green);color:#fff}
+.jn-b:disabled{opacity:.45;cursor:not-allowed}
+.jn-hint{font-size:.66rem;color:var(--mut);margin-top:8px;line-height:1.4}
+.jn-lugares{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}
+.jn-lugares li{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:#FBFAF6}
+.jn-lugares b{font-size:.78rem;display:block}
+.jn-lugares span{font-size:.64rem;color:var(--mut)}
+.jn-lugar-acts{display:flex;gap:4px}
+.jn-mini{border:1px solid var(--line2);background:#fff;border-radius:7px;width:25px;height:25px;cursor:pointer;font-size:.68rem}
+.jn-mini:hover{border-color:var(--gold);background:var(--goldbg,#FFFBE9)}
+.jn-mini.danger:hover{border-color:#E8B7AA;background:#FDECEA}
+.jn-form{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.jn-row{display:flex;gap:6px}
+.jn-form input{flex:1;min-width:0}
+.jn-map{height:190px;border-radius:11px;overflow:hidden;border:1px solid var(--line2);margin-top:8px;background:#F1EFE7}
+.jn-map iframe{display:block}
+.jn-map-vacio{border:1.5px dashed var(--line2);border-radius:11px;height:90px;display:grid;place-items:center;color:var(--mut);font-size:.72rem;margin-top:8px;text-align:center;padding:0 12px}
+.jn-map-pie{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.64rem;color:var(--mut);margin-top:4px}
+.jn-map-pie a{color:var(--green);font-weight:700}
+.jn-tbl-wrap{overflow:auto}
+.jn-tbl{width:100%;border-collapse:collapse;font-size:.74rem}
+.jn-tbl th{font:700 .6rem 'Space Grotesk';text-transform:uppercase;letter-spacing:.05em;color:var(--mut);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line2)}
+.jn-tbl td{padding:6px 8px;border-bottom:1px solid #F3F0E7}
+.jn-tbl .num{text-align:right;font-variant-numeric:tabular-nums}

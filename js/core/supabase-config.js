@@ -39,3 +39,6 @@ async function sbAll(build){
 
 // Pequeña señal en consola para confirmar que cargó bien
 console.log("✅ Supabase conectado:", SUPABASE_URL);
+/* Llave de Google Maps (Maps JavaScript API) para el mapa de lugares de trabajo de Jornadas.
+   Pégala aquí cuando la tengas; si queda vacía, el mapa usa OpenStreetMap y enlaza a Google Maps. */
+window.GMAPS_KEY = '';

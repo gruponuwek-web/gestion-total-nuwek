@@ -1,0 +1,187 @@
+/* ================== MI JORNADA · checador real + lugar de trabajo ==================
+   Datos reales en Supabase (sql/jornadas.sql):
+   - Checador (entrada, comida, regreso, salida) con la HORA DEL SERVIDOR vía RPC.
+   - Lugares de trabajo (home office, oficina) con coordenadas, radio (geocerca) y mapa.
+   - Google Maps si hay llave (window.GMAPS_KEY); si no, mapa de OpenStreetMap y enlace a Google Maps.
+   - Sin la tabla, guarda en este navegador y lo avisa. */
+let JN=null, jnMsg='', jnLugarMsg='', jnCargando=false, jnBorrador=null;
+
+const JN_LKEY='nuwekJornadas', JN_LLKEY='nuwekJornadaLugares';
+function jnId(p){ return p+Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
+function jnLocal(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(_){ return null; } }
+function jnLocalSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_){} }
+function jnHoyISO(){ return todayISO(); }
+function jnHora(ts){ if(!ts) return '—'; const d=new Date(ts); return isNaN(d)?'—':String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function jnFecha(ts){ if(!ts) return ''; const d=new Date(ts); return isNaN(d)?'':d.toLocaleDateString('es-MX',{day:'2-digit',month:'short'}); }
+function jnMe(){ return { id:currentUser, nombre:String(((store.person&&store.person(currentUser))||{}).name||'').trim() }; }
+function jnHoy(){ return ((JN&&JN.jornadas)||[]).find(j=>j.fecha===jnHoyISO()&&j.personaId===currentUser)||null; }
+function jnMinutos(a){
+  if(!a) return 0;
+  const t=s=>s?new Date(s).getTime():0;
+  const fin=t(a.salida)||Date.now();
+  let ms=fin-(t(a.entrada)||fin);
+  if(a.salidaComida&&a.regresoComida) ms-=Math.max(0,t(a.regresoComida)-t(a.salidaComida));
+  return Math.max(0,Math.round(ms/60000));
+}
+function jnHoras(min){ const m=Math.max(0,+min||0); return Math.floor(m/60)+' h '+(m%60)+' min'; }
+
+async function jnLoad(){
+  if(jnCargando) return; jnCargando=true;
+  const desde=cDayAdd(jnHoyISO(),-31)||jnHoyISO();
+  const lugares=(typeof dbLoadLugares==='function')?await dbLoadLugares():null;
+  const jornadas=(typeof dbLoadJornadas==='function')?await dbLoadJornadas(desde):null;
+  const lLocal=jnLocal(JN_LLKEY), jLocal=jnLocal(JN_LKEY);
+  JN={
+    lugares:Array.isArray(lugares)?lugares:(Array.isArray(lLocal)?lLocal:[]),
+    jornadas:Array.isArray(jornadas)?jornadas:(Array.isArray(jLocal)?jLocal:[]),
+    base:Array.isArray(lugares)&&Array.isArray(jornadas)
+  };
+  jnCargando=false;
+  render();
+}
+async function jnChecar(tipo){
+  const me=jnMe(); if(!me.id) return;
+  jnMsg='Obteniendo tu ubicación y la hora del servidor…'; render();
+  const pos=await jnUbicacion(true);
+  const r=(typeof dbChecarJornada==='function')?await dbChecarJornada(me.id,tipo,pos&&pos.lat,pos&&pos.lng):null;
+  if(r&&r.id){
+    const arr=(JN.jornadas||[]).filter(j=>j.id!==r.id).concat([{ id:r.id, personaId:me.id, fecha:String(r.fecha||'').slice(0,10), entrada:r.entrada, salidaComida:r.salida_comida, regresoComida:r.regreso_comida, salida:r.salida }]);
+    JN.jornadas=arr; JN.base=true;
+    const paso=tipo==='entrada'?'Entrada':tipo==='salida_comida'?'Salida a comer':tipo==='regreso_comida'?'Regreso de comer':'Salida';
+    const hora=jnHora(tipo==='entrada'?r.entrada:tipo==='salida_comida'?r.salida_comida:tipo==='regreso_comida'?r.regreso_comida:r.salida);
+    jnMsg='✓ '+paso+' registrada a las '+hora+(r.dentro_geocerca===false?' · ⚠ estás a '+Math.round(r.distancia_m)+' m del lugar (fuera del radio)':'');
+  } else {
+    /* respaldo local (sin tablas o sin conexión) */
+    const hoy=jnHoyISO(), arr=(JN.jornadas||[]).slice(); let j=arr.find(x=>x.fecha===hoy&&x.personaId===me.id);
+    if(!j){ j={ id:jnId('jr_'), personaId:me.id, fecha:hoy, entrada:null, salidaComida:null, regresoComida:null, salida:null }; arr.push(j); }
+    const ahora=new Date().toISOString();
+    if(tipo==='entrada'&&!j.entrada) j.entrada=ahora;
+    else if(tipo==='salida_comida'&&!j.salidaComida) j.salidaComida=ahora;
+    else if(tipo==='regreso_comida'&&!j.regresoComida) j.regresoComida=ahora;
+    else if(tipo==='salida'&&!j.salida) j.salida=ahora;
+    else { jnMsg='Ese paso ya está registrado hoy.'; render(); return; }
+    JN.jornadas=arr; jnLocalSet(JN_LKEY,arr);
+    jnMsg='⚠ Sin conexión a las tablas: se guardó en este navegador ('+jnHora(ahora)+').';
+  }
+  render();
+}
+/* devuelve {lat,lng,acc} si el navegador lo permite; con silencioso=true no se queja */
+function jnUbicacion(silencioso){
+  return new Promise(res=>{
+    if(!navigator.geolocation){ if(!silencioso) jnMsg='Este navegador no da ubicación.'; res(null); return; }
+    navigator.geolocation.getCurrentPosition(
+      p=>res({ lat:+p.coords.latitude.toFixed(6), lng:+p.coords.longitude.toFixed(6), acc:Math.round(p.coords.accuracy||0) }),
+      e=>{ if(!silencioso) jnMsg='No se pudo obtener la ubicación: '+e.message; res(null); },
+      { enableHighAccuracy:true, timeout:10000, maximumAge:30000 }
+    );
+  });
+}
+async function jnUsarUbicacion(){
+  jnLugarMsg='Pidiendo tu ubicación…'; render();
+  const p=await jnUbicacion(false);
+  if(!p){ render(); return; }
+  jnBorrador=Object.assign({},jnBorrador||{nombre:'Home office',direccion:'',radio:150},p);
+  jnLugarMsg='Ubicación capturada (±'+p.acc+' m). Ponle nombre y guarda.';
+  render();
+}
+async function jnLugarGuardar(){
+  if(!jnBorrador||jnBorrador.lat==null){ jnLugarMsg='Primero toca «Usar mi ubicación actual».'; render(); return; }
+  const nombre=(val('jn-l-nombre')||'').trim()||'Mi lugar';
+  const direccion=(val('jn-l-dir')||'').trim();
+  const radio=Math.max(50,Math.min(2000,+val('jn-l-radio')||150));
+  const l={ id:jnBorrador.id||jnId('lg_'), personaId:currentUser, nombre, direccion, lat:jnBorrador.lat, lng:jnBorrador.lng, radio, activo:true };
+  const idx=(JN.lugares||[]).findIndex(x=>x.id===l.id);
+  const arr=(JN.lugares||[]).slice(); if(idx>=0) arr[idx]=l; else arr.push(l);
+  JN.lugares=arr; jnLocalSet(JN_LLKEY,arr);
+  if(typeof dbSaveLugar==='function'){ const ok=await dbSaveLugar(l); if(!ok) jnLugarMsg='⚠ Guardado solo en este navegador.'; else jnLugarMsg=''; }
+  jnBorrador=null; jnLugarMsg=jnLugarMsg||'Lugar guardado ✓'; render();
+}
+async function jnLugarBorrar(id){
+  if(!confirm('¿Eliminar este lugar de trabajo?')) return;
+  JN.lugares=(JN.lugares||[]).filter(x=>x.id!==id); jnLocalSet(JN_LLKEY,JN.lugares);
+  if(typeof dbDeleteLugar==='function') await dbDeleteLugar(id);
+  render();
+}
+function jnEditarLugar(id){
+  const l=(JN.lugares||[]).find(x=>x.id===id); if(!l) return;
+  jnBorrador=Object.assign({},l); jnLugarMsg=''; render();
+}
+/* mapa: Google Maps si hay llave; si no, OpenStreetMap (sin llave) + enlace a Google Maps */
+function jnMapaHtml(lat,lng){
+  if(lat==null||lng==null) return '<div class="jn-map-vacio">Sin ubicación todavía. Toca «Usar mi ubicación actual» o edita un lugar.</div>';
+  if(window.GMAPS_KEY) return `<div class="jn-map" id="jn-map" data-lat="${+lat}" data-lng="${+lng}"></div>`;
+  const b=[(lng-0.004).toFixed(4),(lat-0.003).toFixed(4),(lng+0.004).toFixed(4),(lat+0.003).toFixed(4)].join('%2C');
+  return `<div class="jn-map"><iframe title="Mapa del lugar" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${b}&layer=mapnik&marker=${+lat}%2C${+lng}" style="width:100%;height:100%;border:0"></iframe></div>
+    <div class="jn-map-pie"><a href="https://www.google.com/maps/search/?api=1&query=${+lat},${+lng}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a><span>Mapa alterno: agrega tu llave de Google Maps para verlo aquí.</span></div>`;
+}
+function jnInitMap(){
+  const el=document.getElementById('jn-map');
+  if(!el||!window.GMAPS_KEY||!window.google||!google.maps) return;
+  try{ const c={ lat:+el.dataset.lat, lng:+el.dataset.lng }; const mp=new google.maps.Map(el,{ center:c, zoom:16 }); new google.maps.Marker({ position:c, map:mp }); }catch(_){}
+}
+function jnCargarGmaps(){
+  if(!window.GMAPS_KEY||window.google&&google.maps) { jnInitMap(); return; }
+  if(document.getElementById('jn-gmaps-script')) return;
+  const sc=document.createElement('script'); sc.id='jn-gmaps-script';
+  sc.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(window.GMAPS_KEY)+'&callback=jnInitMap';
+  sc.async=true; document.head.appendChild(sc);
+}
+
+/* ---------- vista ---------- */
+function jornadaNativaView(){
+  if(!JN){ if(typeof jnLoad==='function') setTimeout(jnLoad,0); return '<div class="jn-card">Cargando tu jornada…</div>'; }
+  setTimeout(jnCargarGmaps,0);
+  const me=jnMe(), a=jnHoy();
+  const hecho=k=>!!(a&&a[k]);
+  const puedeEntrada=!hecho('entrada'), puedeComida=hecho('entrada')&&!hecho('salidaComida'), puedeRegreso=hecho('salidaComida')&&!hecho('regresoComida'), puedeSalida=hecho('entrada')&&!hecho('salida');
+  const min=jnMinutos(a);
+  const lugarSel=(JN.lugares||[])[0]||null;
+  const bLat=jnBorrador&&jnBorrador.lat!=null?jnBorrador.lat:(lugarSel?lugarSel.lat:null);
+  const bLng=jnBorrador&&jnBorrador.lng!=null?jnBorrador.lng:(lugarSel?lugarSel.lng:null);
+  const ult=(JN.jornadas||[]).filter(j=>j.personaId===currentUser).slice(0,10);
+  return `<div class="jn-wrap">
+    <div class="jn-head"><div>
+      <span class="limpieza-eyebrow">Actividades · Jornadas</span>
+      <h3 class="jn-title">📍 Mi jornada</h3>
+      <div class="jn-sub">${cE(me.nombre||'—')} · ${JN.base?'✓ Datos reales del equipo':'● Guardado en este navegador'} · checaje con la hora del servidor</div>
+    </div><div class="limpieza-btnrow"><button class="btn ghost sm" onclick="jnLoad()">↻ Actualizar</button></div></div>
+    ${jnMsg?`<div class="jn-msg">${cE(jnMsg)}</div>`:''}
+    <div class="jn-grid">
+      <div class="jn-card">
+        <h3>🕒 Checador de hoy <span class="jn-fecha">${cE(jnFecha(jnHoyISO()))}</span></h3>
+        ${a?`<div class="jn-times">
+          <div><span>Entrada</span><b>${jnHora(a.entrada)}</b></div>
+          <div><span>Comida</span><b>${jnHora(a.salidaComida)}${a.regresoComida?' → '+jnHora(a.regresoComida):''}</b></div>
+          <div><span>Salida</span><b>${jnHora(a.salida)}</b></div>
+          <div class="tot"><span>Trabajado</span><b>${jnHoras(min)}</b></div>
+        </div>`:'<div class="jn-empty">Aún no has checado hoy.</div>'}
+        <div class="jn-btns">
+          <button class="jn-b ${puedeEntrada?'pri':''}" onclick="jnChecar('entrada')" ${puedeEntrada?'':'disabled'}>▶ Entrada</button>
+          <button class="jn-b" onclick="jnChecar('salida_comida')" ${puedeComida?'':'disabled'}>🍽 Salir a comer</button>
+          <button class="jn-b" onclick="jnChecar('regreso_comida')" ${puedeRegreso?'':'disabled'}>↩ Regreso</button>
+          <button class="jn-b ${puedeSalida?'pri':''}" onclick="jnChecar('salida')" ${puedeSalida?'':'disabled'}>⏹ Salida</button>
+        </div>
+        <div class="jn-hint">La hora la pone el servidor (no el reloj del celular). Si tienes un lugar registrado, se valida la distancia.</div>
+      </div>
+      <div class="jn-card">
+        <h3>🏠 Mi lugar de trabajo <span class="jn-fecha">home office / oficina</span></h3>
+        ${(JN.lugares||[]).length?`<ul class="jn-lugares">${JN.lugares.map(l=>`<li><div><b>${cE(l.nombre)}</b><span>${cE(l.direccion||'Sin dirección')} · radio ${l.radio} m · ${(+l.lat).toFixed(4)}, ${(+l.lng).toFixed(4)}</span></div><div class="jn-lugar-acts"><button class="jn-mini" title="Editar" onclick="jnEditarLugar('${l.id}')">✏️</button><button class="jn-mini danger" title="Eliminar" onclick="jnLugarBorrar('${l.id}')">🗑</button></div></li>`).join('')}</ul>`:'<div class="jn-empty">Aún no tienes un lugar registrado.</div>'}
+        <div class="jn-form">
+          <div class="jn-row"><input id="jn-l-nombre" placeholder="Nombre (ej. Home office)" value="${cE((jnBorrador&&jnBorrador.nombre)||'Home office')}"><input id="jn-l-radio" type="number" min="50" max="2000" step="10" placeholder="Radio m" value="${(jnBorrador&&jnBorrador.radio)||150}" style="max-width:110px"></div>
+          <input id="jn-l-dir" placeholder="Dirección o referencia (opcional)" value="${cE((jnBorrador&&jnBorrador.direccion)||'')}">
+          <div class="limpieza-btnrow" style="margin-top:6px">
+            <button class="btn sm" onclick="jnUsarUbicacion()">📍 Usar mi ubicación actual</button>
+            <button class="btn sm" onclick="jnLugarGuardar()" ${(jnBorrador&&jnBorrador.lat!=null)?'':'disabled'}>💾 Guardar lugar</button>
+            ${jnBorrador&&jnBorrador.id?'<button class="btn ghost sm" onclick="jnBorrador=null;render()">Cancelar edición</button>':''}
+          </div>
+          ${jnLugarMsg?`<div class="jn-hint">${cE(jnLugarMsg)}</div>`:''}
+          ${jnMapaHtml(bLat,bLng)}
+        </div>
+      </div>
+    </div>
+    <div class="jn-card">
+      <h3>🧾 Últimos registros</h3>
+      ${ult.length?`<div class="jn-tbl-wrap"><table class="jn-tbl"><thead><tr><th>Fecha</th><th>Entrada</th><th>Comida</th><th>Salida</th><th class="num">Horas</th></tr></thead><tbody>${ult.map(j=>`<tr><td>${cE(jnFecha(j.fecha))}</td><td>${jnHora(j.entrada)}</td><td>${jnHora(j.salidaComida)}${j.regresoComida?' → '+jnHora(j.regresoComida):''}</td><td>${jnHora(j.salida)}</td><td class="num">${jnHoras(jnMinutos(j))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="jn-empty">Sin registros todavía.</div>'}
+    </div>
+  </div>`;
+}
