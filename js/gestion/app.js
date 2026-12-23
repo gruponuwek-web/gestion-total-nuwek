@@ -657,7 +657,6 @@ function renderBase(){
     else if(view==='op_kanban') body=viewOpKanban();
     else if(view==='op_agenda') body=viewAgenda();
     else if(view==='registro_jornada') body=viewRegistroJornada();
-    else if(view==='mi_jornada') body=(typeof jornadaNativaView==='function'?jornadaNativaView():body);
     else body=viewMisPendientes();
     app.innerHTML = shellOp(body);
   } else {
@@ -671,7 +670,6 @@ function renderBase(){
     else if(view==='importar') body=canImport()?viewImportar():viewClientes();
     else if(view==='gestion') body=viewGestion();
     else if(view==='registro_jornada') body=viewRegistroJornada();
-    else if(view==='mi_jornada') body=(typeof jornadaNativaView==='function'?jornadaNativaView():body);
     else if(view==='limpieza') body=(typeof limpiezaView==='function'?limpiezaView():viewClientes());
     else if(view==='cobranza') body=(typeof cobranzaBody==='function'?cobranzaBody():viewClientes());
     else body=viewClientes();
@@ -825,7 +823,7 @@ function logout(){ if(typeof chStop==='function') chStop(); if(typeof gcalForget
 /* [JORNADAS] Sección dentro de Gestión. La maqueta es un archivo aparte con datos de prueba
    (no lee ni escribe en Supabase). Se muestra en un marco fijo debajo de la barra, fuera de #app, para que
    no se recargue (y pierda lo que llevas) cada vez que el portal se vuelve a dibujar. */
-function viewRegistroJornada(){ return '<div class="rj-hueco"></div>'; }
+function viewRegistroJornada(){ return `<div class="jn-strip" id="jn-strip">${typeof jornadaNativaView==='function'?jornadaNativaView():''}</div>`; }
 function rjSync(){
   let f=document.getElementById('rj-frame');
   if(view!=='registro_jornada'){ if(f) f.style.display='none'; return; }
@@ -833,7 +831,10 @@ function rjSync(){
   const ver=((document.querySelector('meta[name="app-version"]')||{}).content||'1');
   const src='registro-jornada/index.html?embed=1&v='+encodeURIComponent(ver);
   if(f.getAttribute('src')!==src) f.src=src;
-  const tb=document.querySelector('.topbar'); const top=tb?Math.round(tb.getBoundingClientRect().bottom):0; f.style.top=top+'px'; f.style.height=Math.max(200,innerHeight-top)+'px'; f.style.display='block';
+  const tb=document.querySelector('.topbar'), strip=document.getElementById('jn-strip');
+  const base=tb?Math.round(tb.getBoundingClientRect().bottom):0;
+  const top=base+(strip?Math.round(strip.getBoundingClientRect().height):0);
+  f.style.top=top+'px'; f.style.height=Math.max(200,innerHeight-top)+'px'; f.style.display='block';
 }
 window.addEventListener('resize',()=>{ if(typeof view!=='undefined'&&view==='registro_jornada') rjSync(); });
 function shellOp(body){
@@ -846,7 +847,7 @@ function shellOp(body){
         <button class="${view==='op_kanban'?'active':''}" onclick="openKanban()">Kanban</button>
         ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='op_desempeno'?'active':''}" onclick="go('op_desempeno')">Mi desempeño</button>
-        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Jornadas del equipo">Jornadas</button><button class="${view==='mi_jornada'?'active':''}" onclick="go('mi_jornada')" title="Checador y lugar de trabajo (home office)">📍 Mi jornada</button>
+        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Jornadas del equipo">Jornadas</button>
         <button class="${view==='limpieza'?'active':''}" onclick="go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">🧹 Orden y limpieza</button>
       </div>
       ${sessionBar()}
@@ -864,7 +865,7 @@ function shell(body){
         ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='gestion'?'active':''}" onclick="openGestion()">Gestión</button>
         ${can('catalogos')?`<button class="${view==='catalogos'?'active':''}" onclick="go('catalogos')">Catálogos</button>`:''}
-        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Jornadas del equipo">Jornadas</button><button class="${view==='mi_jornada'?'active':''}" onclick="go('mi_jornada')" title="Checador y lugar de trabajo (home office)">📍 Mi jornada</button>
+        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Jornadas del equipo">Jornadas</button>
         <button class="${view==='limpieza'?'active':''}" onclick="go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">🧹 Orden y limpieza</button>
       </div>
       ${sessionBar()}
@@ -5762,8 +5763,8 @@ window.addEventListener('hashchange',()=>{ const ss=takeSesionHash(); if(ss){ pu
    - Al moverte, la URL cambia sola (sirven Atrás / Adelante del navegador).
    - Al recargar o abrir el link (con sesión), abre esa misma sección.
    - No toca los links compartidos #/tarea/… ni #/sesion/…, ni el portal de clientes. */
-const ROUTE_SLUG={op_pendientes:'mis-pendientes',op_agenda:'agenda',op_kanban:'kanban',op_desempeno:'mi-desempeno',clientes:'clientes',catalogos:'catalogos',importar:'importar',gestion:'gestion',limpieza:'orden-y-limpieza',registro_jornada:'registro-jornada',mi_jornada:'mi-jornada'};
-const ROUTE_COLAB=['op_pendientes','op_agenda','op_kanban','op_desempeno','proyecto','limpieza','registro_jornada','mi_jornada'];
+const ROUTE_SLUG={op_pendientes:'mis-pendientes',op_agenda:'agenda',op_kanban:'kanban',op_desempeno:'mi-desempeno',clientes:'clientes',catalogos:'catalogos',importar:'importar',gestion:'gestion',limpieza:'orden-y-limpieza',registro_jornada:'registro-jornada'};
+const ROUTE_COLAB=['op_pendientes','op_agenda','op_kanban','op_desempeno','proyecto','limpieza','registro_jornada'];
 const ROUTE_GEST=['cal','asig','citas','min','daily','dir'];
 let _routeFirst=true, _routeReplace=false;
 function routeEnc(x){ return encodeURIComponent(String(x)); }

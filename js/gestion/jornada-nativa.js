@@ -109,8 +109,8 @@ function jnEditarLugar(id){
 }
 /* mapa: Google Maps si hay llave; si no, OpenStreetMap (sin llave) + enlace a Google Maps */
 function jnMapaHtml(lat,lng){
+  if(window.GMAPS_KEY) return `<div class="jn-map" id="jn-map" data-lat="${lat==null?'':+lat}" data-lng="${lng==null?'':+lng}"></div>${lat==null?'<div class="jn-map-pie"><span>Haz clic en el mapa para marcar tu punto, o usa «Usar mi ubicación actual».</span></div>':''}`;
   if(lat==null||lng==null) return '<div class="jn-map-vacio">Sin ubicación todavía. Toca «Usar mi ubicación actual» o edita un lugar.</div>';
-  if(window.GMAPS_KEY) return `<div class="jn-map" id="jn-map" data-lat="${+lat}" data-lng="${+lng}"></div>`;
   const b=[(lng-0.004).toFixed(4),(lat-0.003).toFixed(4),(lng+0.004).toFixed(4),(lat+0.003).toFixed(4)].join('%2C');
   return `<div class="jn-map"><iframe title="Mapa del lugar" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${b}&layer=mapnik&marker=${+lat}%2C${+lng}" style="width:100%;height:100%;border:0"></iframe></div>
     <div class="jn-map-pie"><a href="https://www.google.com/maps/search/?api=1&query=${+lat},${+lng}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a><span>Mapa alterno: agrega tu llave de Google Maps para verlo aquí.</span></div>`;
@@ -118,7 +118,17 @@ function jnMapaHtml(lat,lng){
 function jnInitMap(){
   const el=document.getElementById('jn-map');
   if(!el||!window.GMAPS_KEY||!window.google||!google.maps) return;
-  try{ const c={ lat:+el.dataset.lat, lng:+el.dataset.lng }; const mp=new google.maps.Map(el,{ center:c, zoom:16 }); new google.maps.Marker({ position:c, map:mp }); }catch(_){}
+  try{
+    const lat=el.dataset.lat?+el.dataset.lat:null, lng=el.dataset.lng?+el.dataset.lng:null;
+    const centro=(lat!=null&&lng!=null)?{lat,lng}:{lat:32.5089,lng:-114.9186};
+    const mp=new google.maps.Map(el,{ center:centro, zoom:(lat!=null?16:13), mapTypeControl:false, streetViewControl:false });
+    if(lat!=null&&lng!=null) new google.maps.Marker({ position:centro, map:mp });
+    mp.addListener('click', ev=>{
+      jnBorrador=Object.assign({},jnBorrador||{nombre:'Home office',direccion:'',radio:150},{ lat:+ev.latLng.lat().toFixed(6), lng:+ev.latLng.lng().toFixed(6) });
+      jnLugarMsg='Punto marcado en el mapa. Ponle nombre, dirección y guarda.';
+      render();
+    });
+  }catch(_){}
 }
 function jnCargarGmaps(){
   if(!window.GMAPS_KEY) return;

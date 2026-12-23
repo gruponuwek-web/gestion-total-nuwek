@@ -45,3 +45,7 @@
 .jn-tbl .num{text-align:right;font-variant-numeric:tabular-nums}
 
 .jn-link{border:0;background:none;color:var(--green);font:700 .68rem 'Inter',system-ui,sans-serif;cursor:pointer;padding:2px 0;text-decoration:underline;text-underline-offset:2px;align-self:flex-start}
+
+/* tira nativa dentro de Jornadas (checador + mapa) arriba del panel de diseño */
+.jn-strip{max-height:44vh;overflow:auto;padding:12px 0 14px;border-bottom:1px solid var(--line2);background:#FBFAF6}
+.jn-strip .jn-head h3{font-size:1.2rem}
