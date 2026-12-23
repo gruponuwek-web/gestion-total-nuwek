@@ -823,7 +823,7 @@ function logout(){ if(typeof chStop==='function') chStop(); if(typeof gcalForget
 /* [JORNADAS] Sección dentro de Gestión. La maqueta es un archivo aparte con datos de prueba
    (no lee ni escribe en Supabase). Se muestra en un marco fijo debajo de la barra, fuera de #app, para que
    no se recargue (y pierda lo que llevas) cada vez que el portal se vuelve a dibujar. */
-function viewRegistroJornada(){ return `<div class="jn-strip${typeof jnStripMin!=='undefined'&&jnStripMin?' min':''}" id="jn-strip">${typeof jornadaNativaView==='function'?jornadaNativaView():''}</div>`; }
+function viewRegistroJornada(){ return '<div class="rj-hueco"></div>'; }
 function rjSync(){
   const active=(typeof view!=='undefined'&&view==='registro_jornada');
   try{ document.body.classList.toggle('rj-on', active); }catch(_){}
@@ -835,7 +835,7 @@ function rjSync(){
   if(f.getAttribute('src')!==src) f.src=src;
   const tb=document.querySelector('.topbar'), strip=document.getElementById('jn-strip');
   /* el marco empieza exactamente donde termina la tira (o la barra si aún no existe) */
-  const top=strip?Math.round(strip.getBoundingClientRect().bottom):(tb?Math.round(tb.getBoundingClientRect().bottom):0);
+  const top=tb?Math.round(tb.getBoundingClientRect().bottom):0;
   f.style.top=top+'px'; f.style.height=Math.max(200,innerHeight-top)+'px'; f.style.display='block';
   /* si la tira cambia de alto (carga del checador, mapa…), el marco se recoloca solo: sin traslapes */
   if(strip&&window.ResizeObserver){
