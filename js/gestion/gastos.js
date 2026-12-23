@@ -109,13 +109,15 @@ function gasTipoSet(v){ if(!gasForm) return; gasFormRead(); gasForm.tipo=v||'gas
 /* guarda lo tecleado en el borrador: si hay un error, al redibujar no se pierde nada */
 function gasFormRead(){
   if(!gasForm) return;
-  const v=id=>val(id);
-  const cta=document.getElementById('gas-f-cuenta'), cta2=document.getElementById('gas-f-cuenta2'), tp=document.getElementById('gas-f-tipo');
-  const lbl=el=>el&&el.selectedOptions&&el.selectedOptions[0]?(el.value?el.selectedOptions[0].textContent:''):'';
-  Object.assign(gasForm,{fecha:v('gas-f-fecha'),categoria:v('gas-f-cat'),concepto:v('gas-f-conc'),monto:v('gas-f-monto'),personaId:v('gas-f-persona'),metodo:v('gas-f-met'),referencia:v('gas-f-ref'),comprobante:v('gas-f-comp'),uuid:v('gas-f-uuid'),proyectoId:v('gas-f-proy'),nota:v('gas-f-nota'),
-    tipo:tp?(tp.value||'gasto'):(gasForm.tipo||'gasto'),
-    cuentaId:cta?cta.value:(gasForm.cuentaId||''), cuentaLabel:cta?lbl(cta):(gasForm.cuentaLabel||''),
-    cuentaDestinoId:cta2?cta2.value:(gasForm.cuentaDestinoId||''), cuentaDestinoLabel:cta2?lbl(cta2):(gasForm.cuentaDestinoLabel||'')});
+  const el=id=>document.getElementById(id);
+  const get=(id,fn)=>{ const e=el(id); if(e) gasForm[fn||id]=e.value; };   // solo lo que está en pantalla: no vacía lo demás
+  get('gas-f-fecha'); get('gas-f-cat','categoria'); get('gas-f-conc','concepto'); get('gas-f-monto','monto');
+  get('gas-f-persona','personaId'); get('gas-f-met','metodo'); get('gas-f-ref','referencia'); get('gas-f-comp','comprobante');
+  get('gas-f-uuid','uuid'); get('gas-f-proy','proyectoId'); get('gas-f-nota','nota');
+  const lbl=e=>e&&e.selectedOptions&&e.selectedOptions[0]?(e.value?e.selectedOptions[0].textContent:''):'';
+  const cta=el('gas-f-cuenta'); if(cta){ gasForm.cuentaId=cta.value; gasForm.cuentaLabel=lbl(cta); }
+  const cta2=el('gas-f-cuenta2'); if(cta2){ gasForm.cuentaDestinoId=cta2.value; gasForm.cuentaDestinoLabel=lbl(cta2); }
+  const tp=el('gas-f-tipo'); if(tp) gasForm.tipo=tp.value||'gasto';
 }
 function gasIvaCalc(){
   const m=+val('gas-f-monto')||0, iva=Math.round((m-m/1.16)*100)/100, el=document.getElementById('gas-f-iva');

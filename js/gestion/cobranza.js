@@ -2491,6 +2491,9 @@ function cobBancosView(){
       const emps=(typeof empAll==='function')?empAll().filter(e=>e.activo!==false):[];
       const base=cobBankEmpFiltro?emps.filter(e=>e.id===cobBankEmpFiltro):emps;
       const grupos=base.map(e=>({id:e.id,nombre:e.nombre})).concat(cobBankEmpFiltro?[]:[{id:'',nombre:'Sin empresa'}]);
+      /* red de seguridad: si una cuenta trae una empresa que no está en la lista (aún no cargada o borrada),
+         se muestra igual en su grupo para que ninguna cuenta quede oculta */
+      list.forEach(b=>(b.cuentas||[]).forEach(a=>{ const id=a.empresaId||''; if(!grupos.some(g=>g.id===id)) grupos.push({id, nombre:id?('Empresa sin registrar ('+id+')'):'Sin empresa'}); }));
       const vistos={};
       const partes=[];
       grupos.forEach(gr=>{
