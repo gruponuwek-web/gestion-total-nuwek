@@ -4,7 +4,9 @@
    - Lugares de trabajo (home office, oficina) con coordenadas, radio (geocerca) y mapa.
    - Google Maps si hay llave (window.GMAPS_KEY); si no, mapa de OpenStreetMap y enlace a Google Maps.
    - Sin la tabla, guarda en este navegador y lo avisa. */
-let JN=null, jnMsg='', jnLugarMsg='', jnCargando=false, jnBorrador=null, jnLibre=false;
+let JN=null, jnMsg='', jnLugarMsg='', jnCargando=false, jnBorrador=null, jnLibre=true;
+let jnStripMin=(()=>{ try{ return localStorage.getItem('jnStripMin')==='1'; }catch(_){ return false; } })();
+function jnStripToggle(){ jnStripMin=!jnStripMin; try{ localStorage.setItem('jnStripMin', jnStripMin?'1':'0'); }catch(_){} render(); }
 
 const JN_LKEY='nuwekJornadas', JN_LLKEY='nuwekJornadaLugares';
 function jnId(p){ return p+Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
@@ -109,25 +111,37 @@ function jnEditarLugar(id){
 }
 /* mapa: Google Maps si hay llave; si no, OpenStreetMap (sin llave) + enlace a Google Maps */
 function jnMapaHtml(lat,lng){
-  if(window.GMAPS_KEY) return `<div class="jn-map" id="jn-map" data-lat="${lat==null?'':+lat}" data-lng="${lng==null?'':+lng}"></div>${lat==null?'<div class="jn-map-pie"><span>Haz clic en el mapa para marcar tu punto, o usa «Usar mi ubicación actual».</span></div>':''}`;
-  if(lat==null||lng==null) return '<div class="jn-map-vacio">Sin ubicación todavía. Toca «Usar mi ubicación actual» o edita un lugar.</div>';
-  const b=[(lng-0.004).toFixed(4),(lat-0.003).toFixed(4),(lng+0.004).toFixed(4),(lat+0.003).toFixed(4)].join('%2C');
-  return `<div class="jn-map"><iframe title="Mapa del lugar" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${b}&layer=mapnik&marker=${+lat}%2C${+lng}" style="width:100%;height:100%;border:0"></iframe></div>
-    <div class="jn-map-pie"><a href="https://www.google.com/maps/search/?api=1&query=${+lat},${+lng}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a><span>Mapa alterno: agrega tu llave de Google Maps para verlo aquí.</span></div>`;
+  const tiene=(lat!=null&&lng!=null);
+  return `<div class="jn-map" id="jn-map" data-lat="${tiene?+lat:''}" data-lng="${tiene?+lng:''}"></div>
+    <div class="jn-map-pie">${tiene?`<a href="https://www.google.com/maps/search/?api=1&query=${+lat},${+lng}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a>`:'<span>Haz clic en el mapa para marcar tu punto, o usa «Usar mi ubicación actual».</span>'}<span>Mapa gratuito OpenStreetMap</span></div>`;
+}
+/* Leaflet + OpenStreetMap (gratis, sin llave): mapa interactivo con marcador y clic para marcar */
+function jnCargarMapa(){
+  if(window.L){ jnInitMap(); return; }
+  if(!document.getElementById('jn-leaflet-css')){
+    const lk=document.createElement('link'); lk.id='jn-leaflet-css'; lk.rel='stylesheet'; lk.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(lk);
+  }
+  if(document.getElementById('jn-leaflet-js')) return;
+  const sc=document.createElement('script'); sc.id='jn-leaflet-js'; sc.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+  sc.onload=()=>{ try{ jnInitMap(); }catch(_){} }; document.head.appendChild(sc);
 }
 function jnInitMap(){
   const el=document.getElementById('jn-map');
-  if(!el||!window.GMAPS_KEY||!window.google||!google.maps) return;
+  if(!el||!window.L||el.dataset.lmap) return;
   try{
     const lat=el.dataset.lat?+el.dataset.lat:null, lng=el.dataset.lng?+el.dataset.lng:null;
-    const centro=(lat!=null&&lng!=null)?{lat,lng}:{lat:32.5089,lng:-114.9186};
-    const mp=new google.maps.Map(el,{ center:centro, zoom:(lat!=null?16:13), mapTypeControl:false, streetViewControl:false });
-    if(lat!=null&&lng!=null) new google.maps.Marker({ position:centro, map:mp });
-    mp.addListener('click', ev=>{
-      jnBorrador=Object.assign({},jnBorrador||{nombre:'Home office',direccion:'',radio:150},{ lat:+ev.latLng.lat().toFixed(6), lng:+ev.latLng.lng().toFixed(6) });
+    const centro=(lat!=null&&lng!=null)?[lat,lng]:[32.5089,-114.9186];
+    const mp=L.map(el,{ zoomControl:true, attributionControl:true }).setView(centro, lat!=null?16:13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{ maxZoom:19, attribution:'© OpenStreetMap' }).addTo(mp);
+    let mk=null;
+    if(lat!=null&&lng!=null) mk=L.marker(centro).addTo(mp);
+    mp.on('click', ev=>{
+      jnBorrador=Object.assign({},jnBorrador||{nombre:'Home office',direccion:'',radio:150},{ lat:+ev.latlng.lat.toFixed(6), lng:+ev.latlng.lng.toFixed(6) });
       jnLugarMsg='Punto marcado en el mapa. Ponle nombre, dirección y guarda.';
       render();
     });
+    el.dataset.lmap='1';
+    window.__jnMapa=mp;
   }catch(_){}
 }
 function jnCargarGmaps(){
@@ -220,7 +234,7 @@ async function jnBuscarDir(){
 /* ---------- vista ---------- */
 function jornadaNativaView(){
   if(!JN){ if(typeof jnLoad==='function') setTimeout(jnLoad,0); return '<div class="jn-card">Cargando tu jornada…</div>'; }
-  setTimeout(()=>{ if(window.google&&google.maps) jnMapsReady(); else jnCargarGmaps(); },0);
+  setTimeout(jnCargarMapa,0);
   const me=jnMe(), a=jnHoy();
   const hecho=k=>!!(a&&a[k]);
   const puedeEntrada=!hecho('entrada'), puedeComida=hecho('entrada')&&!hecho('salidaComida'), puedeRegreso=hecho('salidaComida')&&!hecho('regresoComida'), puedeSalida=hecho('entrada')&&!hecho('salida');
@@ -234,7 +248,7 @@ function jornadaNativaView(){
       <span class="limpieza-eyebrow">Actividades · Jornadas</span>
       <h3 class="jn-title">📍 Mi jornada</h3>
       <div class="jn-sub">${cE(me.nombre||'—')} · ${JN.base?'✓ Datos reales del equipo':'● Guardado en este navegador'} · checaje con la hora del servidor</div>
-    </div><div class="limpieza-btnrow"><button class="btn ghost sm" onclick="jnLoad()">↻ Actualizar</button></div></div>
+    </div><div class="limpieza-btnrow"><button class="btn ghost sm" onclick="jnStripToggle()">${jnStripMin?'⇲ Expandir':'⇱ Minimizar'}</button><button class="btn ghost sm" onclick="jnLoad()">↻ Actualizar</button></div></div>
     ${jnMsg?`<div class="jn-msg">${cE(jnMsg)}</div>`:''}
     <div class="jn-grid">
       <div class="jn-card">
@@ -265,7 +279,6 @@ function jornadaNativaView(){
             <button class="btn sm" onclick="jnLugarGuardar()" ${(jnBorrador&&jnBorrador.lat!=null)?'':'disabled'}>💾 Guardar lugar</button>
             ${jnBorrador&&jnBorrador.id?'<button class="btn ghost sm" onclick="jnBorrador=null;render()">Cancelar edición</button>':''}
           </div>
-          ${window.GMAPS_KEY?`<button class="jn-link" onclick="jnToggleLibre()">${jnLibre?'Usar Google Places para buscar':'Usar búsqueda gratuita (OpenStreetMap)'}</button>`:''}
           ${jnLugarMsg?`<div class="jn-hint">${cE(jnLugarMsg)}</div>`:''}
           ${jnMapaHtml(bLat,bLng)}
         </div>

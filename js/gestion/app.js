@@ -823,18 +823,27 @@ function logout(){ if(typeof chStop==='function') chStop(); if(typeof gcalForget
 /* [JORNADAS] Sección dentro de Gestión. La maqueta es un archivo aparte con datos de prueba
    (no lee ni escribe en Supabase). Se muestra en un marco fijo debajo de la barra, fuera de #app, para que
    no se recargue (y pierda lo que llevas) cada vez que el portal se vuelve a dibujar. */
-function viewRegistroJornada(){ return `<div class="jn-strip" id="jn-strip">${typeof jornadaNativaView==='function'?jornadaNativaView():''}</div>`; }
+function viewRegistroJornada(){ return `<div class="jn-strip${typeof jnStripMin!=='undefined'&&jnStripMin?' min':''}" id="jn-strip">${typeof jornadaNativaView==='function'?jornadaNativaView():''}</div>`; }
 function rjSync(){
+  const active=(typeof view!=='undefined'&&view==='registro_jornada');
+  try{ document.body.classList.toggle('rj-on', active); }catch(_){}
   let f=document.getElementById('rj-frame');
-  if(view!=='registro_jornada'){ if(f) f.style.display='none'; return; }
+  if(!active){ if(f) f.style.display='none'; return; }
   if(!f){ f=document.createElement('iframe'); f.id='rj-frame'; f.title='Jornadas'; document.body.appendChild(f); }
   const ver=((document.querySelector('meta[name="app-version"]')||{}).content||'1');
   const src='registro-jornada/index.html?embed=1&v='+encodeURIComponent(ver);
   if(f.getAttribute('src')!==src) f.src=src;
   const tb=document.querySelector('.topbar'), strip=document.getElementById('jn-strip');
-  const base=tb?Math.round(tb.getBoundingClientRect().bottom):0;
-  const top=base+(strip?Math.round(strip.getBoundingClientRect().height):0);
+  /* el marco empieza exactamente donde termina la tira (o la barra si aún no existe) */
+  const top=strip?Math.round(strip.getBoundingClientRect().bottom):(tb?Math.round(tb.getBoundingClientRect().bottom):0);
   f.style.top=top+'px'; f.style.height=Math.max(200,innerHeight-top)+'px'; f.style.display='block';
+  /* si la tira cambia de alto (carga del checador, mapa…), el marco se recoloca solo: sin traslapes */
+  if(strip&&window.ResizeObserver){
+    try{
+      if(!window.__rjRO) window.__rjRO=new ResizeObserver(()=>{ try{ rjSync(); }catch(_){} });
+      if(window.__rjObsEl!==strip){ if(window.__rjObsEl) window.__rjRO.unobserve(window.__rjObsEl); window.__rjRO.observe(strip); window.__rjObsEl=strip; }
+    }catch(_){}
+  }
 }
 window.addEventListener('resize',()=>{ if(typeof view!=='undefined'&&view==='registro_jornada') rjSync(); });
 function shellOp(body){
