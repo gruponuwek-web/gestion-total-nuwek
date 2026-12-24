@@ -1630,7 +1630,9 @@ function rjMapa(id){
   const pintar=()=>{
     if(!window.L||!document.getElementById(id)||el.dataset.ok) return;
     el.dataset.ok='1';
-    const map=L.map(id,{zoomControl:true,attributionControl:false}).setView([32.5,-114.9],13);
+    const fp=(o.pins||[]).find(p=>p.l==='Nueva'||p.l==='Aquí');
+    const ctr=fp?rjXy2Ll(fp.x||300,fp.y||200):{lat:32.5,lng:-114.9};
+    const map=L.map(id,{zoomControl:true,attributionControl:false}).setView([ctr.lat,ctr.lng],fp?15:13);
     window.__rjMaps=window.__rjMaps||{}; window.__rjMaps[id]=map;
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
     (o.pins||[]).forEach(p=>{ const ll=rjXy2Ll(p.x||300,p.y||200); L.circleMarker([ll.lat,ll.lng],{radius:8,color:p.c||'#2f6fed',fillColor:p.c||'#2f6fed',fillOpacity:.95,weight:2}).addTo(map).bindTooltip(p.l||''); });
@@ -2530,13 +2532,55 @@ function vHome(){
  ${e.hoLocs.map((l,i)=>`<div class="rowb list-item" style="padding:10px 0;gap:10px"><div class="row" style="gap:8px;flex-wrap:nowrap;min-width:0">${ic('pin',16)}<div style="min-width:0"><b>${esc(l.n)}</b><div class="small mut">${l.dir?esc(l.dir)+' · ':''}${l.src==='trab'?'propuesta por el trabajador':l.src==='rh'?'alta por RH':'registrada'}</div></div></div><div class="row small mut" style="flex-wrap:nowrap">radio ${S.cfg.radioHO} m <button class="btn sm red" onclick="hoQuitar('${e.id}',${i})">Quitar</button></div></div>`).join('')||'<p class="mut">Sin ubicaciones. Sin al menos una, no podrá checar en home office.</p>'}
  <div class="alert blue small" style="margin-top:12px">${ic('shield',16)}<div>La ubicación y la distancia de cada registro se guardan. Fuera del radio el registro se bloquea, igual que en la oficina.</div></div></div></div>`;
 }
-/* Buscador de direcciones (simula el autocompletado de Google Maps / Mapbox) */
-const HODIRS=[{d:'Calle Hidalgo 45, Col. Centro, Pachuca',x:36,y:26},{d:'Av. Revolución 812, Col. Periodistas, Pachuca',x:505,y:118},{d:'Privada Los Pinos 17, Fracc. Los Álamos, Mineral de la Reforma',x:38,y:108},{d:'Calle Minería 102, Col. Real de Minas, Pachuca',x:40,y:198},{d:'Blvd. Colosio 2210, Col. Arboledas, Pachuca',x:160,y:198},{d:'Av. Industrial 515, Col. Industrial, Pachuca',x:312,y:28},{d:'Calle Guerrero 9, Col. San Javier, Pachuca',x:312,y:372},{d:'Paseo de los Duraznos 77, Fracc. Valle Verde, Pachuca',x:572,y:372},{d:'Av. Juárez 1203, Col. Doctores, Pachuca',x:160,y:372}];
-const sinAc=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
-function hoBuscar(q){const b=document.getElementById('hosug');if(!b)return;const t=sinAc(q.trim());if(t.length<2){b.innerHTML=q.trim()?'':'<div class="hosi mut">Escribe al menos 2 letras (prueba “Hidalgo”, “Juárez” o “Pinos”).</div>';return}
- const L=HODIRS.map((x,i)=>({...x,i})).filter(x=>t.split(/\s+/).every(w=>sinAc(x.d).includes(w)));
- b.innerHTML=L.length?L.slice(0,5).map(x=>`<button class="hosi" onmousedown="event.preventDefault();hoPick(${x.i})">${ic('pin',14)}<span>${esc(x.d)}</span></button>`).join(''):'<div class="hosi mut">Sin resultados. Marca el punto directo en el mapa.</div>'}
-function hoPick(i){const x=HODIRS[i];S.hoCand={dir:x.d,x:x.x,y:x.y,n:''};render();const n=document.getElementById('hon');if(n)n.focus()}
+/* [BUSQUEDA REAL] las sugerencias de direccion salen de Geoapify (si hay llave) u OpenStreetMap,
+   en lugar de una lista fija. Al elegir una, se marca su punto en el mapa (x/y de la maqueta). */
+let __hoT=null, __hoRes=[], __hoSeq=0;
+function hoKey(){ try{ const k=String((window.parent&&window.parent.GEOAPIFY_KEY)||window.GEOAPIFY_KEY||'').trim(); return k.length>10?k:''; }catch(_){ const k=String(window.GEOAPIFY_KEY||'').trim(); return k.length>10?k:''; } }
+function hoBuscar(q){
+  const b=document.getElementById('hosug'); if(!b) return;
+  const txt=String(q||'').trim();
+  clearTimeout(__hoT);
+  if(txt.length<2){ ++__hoSeq; b.innerHTML='<div class="hosi mut">Escribe al menos 2 letras.</div>'; return; }
+  b.innerHTML='<div class="hosi mut">Buscando «'+esc(txt)+'»…</div>';
+  __hoT=setTimeout(()=>hoBuscarReal(txt),650);
+}
+async function hoBuscarReal(txt){
+  const seq=++__hoSeq;
+  let res=[];
+  const key=hoKey();
+  if(key){
+    try{
+      const u='https://api.geoapify.com/v1/geocode/search?'+new URLSearchParams({text:txt,limit:'5',lang:'es',filter:'countrycode:mx',apiKey:key}).toString();
+      const r=await fetch(u);
+      if(r.ok){
+        const j=await r.json();
+        res=(j.features||[]).map(f=>{ const p=f.properties||{}, co=f.geometry&&f.geometry.coordinates; return co&&co.length>=2?{d:p.formatted||'', lat:+co[1], lng:+co[0]}:null; }).filter(Boolean);
+      }
+    }catch(_){ res=[]; }
+  }
+  if(!res.length){
+    try{
+      const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=es&countrycodes=mx&q='+encodeURIComponent(txt));
+      if(r.ok){
+        const j=await r.json();
+        res=(j||[]).map(x=>({ d:x.display_name, lat:+x.lat, lng:+x.lon }));
+      }
+    }catch(_){ res=[]; }
+  }
+  if(seq!==__hoSeq) return;
+  __hoRes=res.filter(x=>x.d&&isFinite(x.lat)&&isFinite(x.lng));
+  const b=document.getElementById('hosug'); if(!b) return;
+  b.innerHTML=__hoRes.length
+    ?__hoRes.map((x,i)=>`<button class="hosi" onmousedown="event.preventDefault();hoPickR(${i})">${ic('pin',14)}<span>${esc(x.d)}</span></button>`).join('')
+    :'<div class="hosi mut">Sin resultados. Marca el punto directo en el mapa.</div>';
+}
+function hoPickR(i){
+  const x=__hoRes[i]; if(!x) return;
+  const p=rjLl2Xy(x.lat,x.lng);
+  S.hoCand={ dir:x.d, x:p.x, y:p.y, n:'' };
+  render();
+  const n=document.getElementById('hon'); if(n) n.focus();
+}
 function hoGuardar(){const e=E(S.selHO),c=S.hoCand;if(!c)return;if(e.hoLocs.length>=5)return toast('Máximo 5 ubicaciones de home office por persona.');
  const o=PLACES[0];if(Math.hypot(c.x-o.x,c.y-o.y)<o.radio+S.cfg.radioHO)return toast('Ese punto está en la oficina: no puede ser una ubicación de home office.');
  const dup=e.hoLocs.find(l=>Math.hypot(c.x-l.x,c.y-l.y)<=S.cfg.radioHO);if(dup)return toast(`Ese punto queda dentro de “${dup.n}”, que ya está registrada.`);const n=(c.n||'').trim()||'Ubicación '+(e.hoLocs.length+1);e.hoLocs.push({n,x:c.x,y:c.y,dir:c.dir,src:'rh'});S.hoCand=null;log('Configuración',`Agregó ubicación de home office "${n}" (${c.dir}) a ${e.nombre}`);render();toast(`Ubicación “${n}” guardada.`)}

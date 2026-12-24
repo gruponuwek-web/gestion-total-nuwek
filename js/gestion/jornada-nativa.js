@@ -200,33 +200,54 @@ async function jnNominatim(url){
   }
   return null;
 }
+/* Geoapify (opcional, plan gratuito): se usa solo si hay llave configurada */
+function jnGeoKey(){ return !!(window.GEOAPIFY_KEY&&String(window.GEOAPIFY_KEY).length>10); }
+function jnGeoapifyUrl(path,params){
+  return 'https://api.geoapify.com/v1/'+path+'?'+new URLSearchParams(Object.assign({ apiKey:window.GEOAPIFY_KEY, lang:'es' },params||{})).toString();
+}
+async function jnGeoapifyBuscar(q){
+  try{
+    const r=await fetch(jnGeoapifyUrl('geocode/search',{ text:q, limit:'1', filter:'countrycode:mx' }));
+    const j=await r.json(); const f=j&&j.features&&j.features[0];
+    if(!f) return null;
+    const p=f.properties||{}, co=f.geometry&&f.geometry.coordinates;
+    return { lat:+co[1], lng:+co[0], dir:p.formatted||q };
+  }catch(_){ return null; }
+}
+async function jnGeoapifyReversa(lat,lng){
+  try{
+    const r=await fetch(jnGeoapifyUrl('geocode/reverse',{ lat:String(lat), lon:String(lng) }));
+    const j=await r.json(); const f=j&&j.features&&j.features[0];
+    return f?((f.properties||{}).formatted||null):null;
+  }catch(_){ return null; }
+}
 function jnGeocodifica(lat,lng){
-  /* dirección desde coordenadas: Google si hay facturación; si no, OpenStreetMap (gratis, sin llave) */
+  /* dirección desde coordenadas: Geoapify si hay llave; si no, OpenStreetMap (gratis, sin llave) */
   const porOSM=async()=>{
     const j=await jnNominatim('https://nominatim.openstreetmap.org/reverse?format=json&accept-language=es&lat='+lat+'&lon='+lng);
     if(j&&j.display_name&&jnBorrador){ jnBorrador.direccion=j.display_name; render(); }
   };
-  try{
-    if(window.google&&google.maps&&google.maps.Geocoder){
-      new google.maps.Geocoder().geocode({ location:{ lat, lng } }, (res,st)=>{
-        if(st==='OK'&&res&&res[0]&&jnBorrador){ jnBorrador.direccion=res[0].formatted_address||jnBorrador.direccion||''; render(); }
-        else porOSM();
-      });
-      return;
-    }
-  }catch(_){}
+  const porGeo=async()=>{
+    const dir=await jnGeoapifyReversa(lat,lng);
+    if(dir&&jnBorrador){ jnBorrador.direccion=dir; render(); } else porOSM();
+  };
+  if(jnGeoKey()){ porGeo(); return; }
   porOSM();
 }
-/* búsqueda de direcciones gratuita (OpenStreetMap · Nominatim), sin llave ni pago */
-function jnToggleLibre(){ jnLibre=!jnLibre; jnLugarMsg=''; render(); }
+/* búsqueda de direcciones: Geoapify si hay llave; si no, OpenStreetMap · Nominatim */
 async function jnBuscarDir(){
   const q=String(val('jn-l-dir')||'').trim();
   if(!q){ jnLugarMsg='Escribe una dirección o lugar para buscar.'; render(); return; }
   jnLugarMsg='Buscando «'+q+'»…'; render();
-  const j=await jnNominatim('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=es&q='+encodeURIComponent(q));
-  if(j&&j[0]){
-    jnBorrador=Object.assign({},jnBorrador||{nombre:'Home office',radio:150},{ lat:+j[0].lat, lng:+j[0].lon, direccion:j[0].display_name });
-    jnLugarMsg='Encontrado: '+j[0].display_name;
+  let hit=null;
+  if(jnGeoKey()) hit=await jnGeoapifyBuscar(q);
+  if(!hit){
+    const j=await jnNominatim('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=es&countrycodes=mx&q='+encodeURIComponent(q));
+    if(j&&j[0]) hit={ lat:+j[0].lat, lng:+j[0].lon, dir:j[0].display_name };
+  }
+  if(hit){
+    jnBorrador=Object.assign({},jnBorrador||{nombre:'Home office',radio:150},{ lat:hit.lat, lng:hit.lng, direccion:hit.dir });
+    jnLugarMsg='Encontrado: '+hit.dir;
   } else jnLugarMsg='No se encontró esa dirección. Intenta con calle, colonia y ciudad.';
   render();
 }

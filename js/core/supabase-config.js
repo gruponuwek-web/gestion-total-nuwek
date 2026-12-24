@@ -42,3 +42,7 @@ console.log("✅ Supabase conectado:", SUPABASE_URL);
 /* Llave de Google Maps (Maps JavaScript API) para el mapa de lugares de trabajo de Jornadas.
    Pégala aquí cuando la tengas; si queda vacía, el mapa usa OpenStreetMap y enlaza a Google Maps. */
 window.GMAPS_KEY = 'AIzaSyAaoWui7zxdLPff20Ui-i0F_E4h2Z6oSO8';
+
+/* Llave de Geoapify (plan gratuito) para búsqueda y dirección. Si está vacía, se usa OpenStreetMap.
+   Se obtiene en https://www.geoapify.com → Create API key (no requiere tarjeta). */
+window.GEOAPIFY_KEY = '';
