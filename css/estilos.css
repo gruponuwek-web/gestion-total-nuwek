@@ -1854,3 +1854,16 @@ body:not(.mv-on)[data-top=nf] #notif-root,body[data-top=pp] #pp-root,body[data-t
 .mcp-list .lib-side-n{margin-left:auto;text-align:right;min-width:38px}
 .mcp-list .avatar.sm{width:40px;height:40px;flex-shrink:0;font-size:15px;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
 @media(max-width:700px){.lib-side.mcp-list{max-height:48vh}}
+
+/* ================== entrada de los apartados ==================
+   Solo opacidad (no mueve nada): el contenido aparece suave al cambiar de
+   apartado, con un pequeño escalonado entre sus bloques. render() solo la
+   dispara cuando cambia la vista: las actualizaciones en vivo nunca animan
+   (así la pantalla no "palpita"). */
+@keyframes viewFadeIn{ from{ opacity:0 } to{ opacity:1 } }
+.view-enter > *{ animation:viewFadeIn .3s cubic-bezier(.22,.61,.36,1) both }
+.view-enter > *:nth-child(2){ animation-delay:.045s }
+.view-enter > *:nth-child(3){ animation-delay:.09s }
+.view-enter > *:nth-child(4){ animation-delay:.13s }
+.view-enter > *:nth-child(n+5){ animation-delay:.16s }
+@media (prefers-reduced-motion: reduce){ .view-enter > *{ animation:none !important } }

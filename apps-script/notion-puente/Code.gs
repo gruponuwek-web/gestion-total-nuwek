@@ -12,6 +12,9 @@
 //   - action "cita":   crea o actualiza la página de UNA cita (nunca borra, nunca toca otras tablas)
 //   - action "minutas": busca la nota de reunión con IA de Notion (AI Meeting Notes) de cada cita ya pasada y
 //                       devuelve su link, estado y resumen (solo lee; la grabación se inicia en Notion)
+//   - acciones "rec*": grabación HECHA EN el portal (pestaña + micrófono): el portal sube el audio por partes
+//                       (recInit/recPart/recComplete → File Upload API), crea la nota (recCreate) y consulta
+//                       su estado/resumen/transcripción (recStatus). REC:<sid> guarda fu/block para no duplicar.
 //   - minutas del portal: con «cita» pueden venir las minutas cerradas del portal (c.minutasPortal); cada una se escribe
 //     como subpágina «📝 Minuta · fecha [id]» dentro de la página de la cita. Al editarla en el portal, la subpágina se
 //     reemplaza (solo las que creó el portal, reconocidas por su [id]; lo demás de la página no se toca).
@@ -269,6 +272,104 @@ function minutas_(list) {
   return { minutas: out };
 }
 
+/* ---------- grabación desde el portal → AI Meeting Notes desde archivo subido ----------
+   El portal graba (pestaña + micrófono), convierte a mp3/m4a y manda el archivo por partes;
+   aquí se sube a Notion (File Upload API), se crea la nota y se consulta su estado.
+   REC:<sid> en propiedades guarda {fu, block, page} para no duplicar al reintentar. */
+const REC_CHUNK = 5 * 1024 * 1024;
+function recGet_(sid) { try { return JSON.parse(prop_('REC:' + sid) || 'null'); } catch (_) { return null; } }
+function recSet_(sid, o) { PropertiesService.getScriptProperties().setProperty('REC:' + sid, JSON.stringify(o)); }
+function recResolvePage_(sid, pageIdParam) {
+  const fromParam = notionId_(pageIdParam || '');
+  if (fromParam) return fromParam;
+  const s = ensureId_(), idp = s.map.id;
+  if (!idp) throw err_('Falta la columna «ID portal» en la tabla de citas.', 'noid', 400);
+  const q = notion_('/databases/' + db_() + '/query', 'post', { filter: { property: idp.name, rich_text: { equals: sid } }, page_size: 1 });
+  const hit = (q.results || [])[0];
+  if (!hit) throw err_('La cita aún no tiene página en Notion: ábrela una vez en el portal para sincronizarla y reintenta.', 'noid', 400);
+  return hit.id;
+}
+function recInit_(b) {
+  const sid = String(b.sid || ''); if (!sid) throw err_('Falta la cita.', 'rec', 400);
+  const prev = recGet_(sid);
+  if (prev && prev.fu && !b.fresh) return { fu: prev.fu, reusa: true };
+  const parts = Math.max(1, +b.parts || 1);
+  const body = { filename: String(b.name || 'grabacion.mp3'), content_type: String(b.contentType || 'audio/mpeg'), mode: parts > 1 ? 'multi_part' : 'single_part' };
+  if (parts > 1) body.number_of_parts = parts;
+  const fu = notion_('/file_uploads', 'post', body, MEET_VERSION);
+  recSet_(sid, { fu: fu.id, block: null, page: null, ts: Date.now(), name: body.filename, ct: body.content_type, parts });
+  return { fu: fu.id, reusa: false };
+}
+function recPart_(b) {
+  const sid = String(b.sid || ''), rec = recGet_(sid);
+  if (!rec || !rec.fu) throw err_('Primero inicia la subida de la grabación.', 'rec', 400);
+  const partNumber = Math.max(1, +b.partNumber || 1);
+  const bytes = Utilities.base64Decode(String(b.dataB64 || ''));
+  const fileBlob = Utilities.newBlob(bytes, rec.ct || 'audio/mpeg', rec.name || 'grabacion.mp3');
+  const payload = { file: fileBlob };
+  if (rec.parts > 1) payload.part_number = String(partNumber);
+  for (let intento = 0; ; intento++) {
+    let r;
+    try { r = UrlFetchApp.fetch(NOTION + '/file_uploads/' + rec.fu + '/send', { method: 'post', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token_(), 'Notion-Version': MEET_VERSION }, payload }); }
+    catch (e) { throw err_('No se pudo enviar una parte de la grabación: ' + e.message, 'rec', 502); }
+    const code = r.getResponseCode();
+    let data = {}; try { data = JSON.parse(r.getContentText()); } catch (_) {}
+    if (code === 429 && intento < 3) { Utilities.sleep(1500 * (intento + 1)); continue; }
+    if (code < 200 || code >= 300) throw err_(data.message || ('Notion rechazó la parte ' + partNumber + ' (' + code + ')'), data.code || 'notion', code);
+    return { fu: rec.fu, parte: partNumber, status: data.status || '' };
+  }
+}
+function recComplete_(b) {
+  const sid = String(b.sid || ''), rec = recGet_(sid);
+  if (!rec || !rec.fu) throw err_('Primero sube la grabación.', 'rec', 400);
+  if (rec.parts > 1) notion_('/file_uploads/' + rec.fu + '/complete', 'post', null, MEET_VERSION);
+  let st = null;
+  for (let i = 0; i < 24; i++) {
+    const fu = notion_('/file_uploads/' + rec.fu, 'get', null, MEET_VERSION);
+    st = fu && fu.status;
+    if (st === 'uploaded') break;
+    if (st === 'failed' || st === 'expired') throw err_('La subida del audio falló en Notion (' + st + ').', 'rec', 400);
+    Utilities.sleep(5000);
+  }
+  if (st !== 'uploaded') throw err_('Notion no terminó de recibir el audio a tiempo. Inténtalo de nuevo.', 'rec', 408);
+  return { fu: rec.fu, status: st };
+}
+function recCreate_(b) {
+  const sid = String(b.sid || ''), rec = recGet_(sid);
+  if (rec && rec.block) return { block: rec.block, reusa: true };   // nunca crear dos veces la misma grabación
+  if (!rec || !rec.fu) throw err_('Primero sube la grabación.', 'rec', 400);
+  const pageId = recResolvePage_(sid, b.pageId);
+  let blk;
+  try {
+    blk = notion_('/blocks/meeting_notes', 'post', {
+      source: { type: 'file_upload', file_upload_id: rec.fu },
+      parent: { type: 'page_id', page_id: pageId },
+      title: String(b.title || 'Reunión').slice(0, 200),
+      language: 'es',
+      options: { kickoff_summary: true },
+    }, MEET_VERSION);
+  } catch (e) {
+    if (/plan|upgrade|meeting notes/i.test(e.message || '') || e.status === 400)
+      throw err_('El espacio de Notion no tiene notas de reunión con IA (AI Meeting Notes) para esta integración: ' + e.message, 'meet_off', 400);
+    throw e;
+  }
+  rec.block = blk.id; rec.page = pageId; recSet_(sid, rec);
+  return { block: blk.id, reusa: false };
+}
+function recStatus_(b) {
+  const sid = String(b.sid || ''), rec = recGet_(sid);
+  if (!rec || !rec.block) return { status: 'no_block' };
+  const blk = notion_('/blocks/' + rec.block, 'get', null, MEET_VERSION);
+  const m = (blk && blk.meeting_notes) || {};
+  const out = { block: rec.block, status: m.status || '', url: blockUrl_(blk) };
+  if (m.status === 'notes_ready') {
+    const ch = m.children || {};
+    if (ch.summary_block_id) { try { out.resumen = blockText_(ch.summary_block_id, 0).slice(0, 4000); } catch (_) {} }
+    if (ch.transcript_block_id) { try { out.transcripcion = blockText_(ch.transcript_block_id, 0).slice(0, 60000); }catch (_) {} }
+  }
+  return out;
+}
+
 // estado del portal → nombres que puede tener la opción en Notion
 const ESTADOS = {
   pendiente: ['Pendiente', ['pendiente', 'sinrespuesta', 'porconfirmar', 'agendada', 'agendado', 'programada', 'notstarted', 'sinempezar', 'porhacer', 'nuevo']],
@@ -314,6 +415,12 @@ function properties_(s, c) {
 }
 function upsertCita_(c) {
   if (!c || typeof c.sid !== 'string' || !c.sid) throw err_('Falta el id de la cita', 'cita', 400);
+  /* se aprende el enlace del portal la primera vez (lo manda el navegador): así el correo de aviso
+     puede enlazar a confirmar la asistencia sin configurar nada a mano */
+  try {
+    const base = cmBase_(String(c.portal || '').split('#')[0]);
+    if (base && !prop_('GN_URL')) PropertiesService.getScriptProperties().setProperty('GN_URL', base);
+  } catch (_) {}
   let s = ensureId_();
   if (c.minuta && !s.map.minuta) s = ensureMinuta_();
   const idp = s.map.id, props = properties_(s, c);
@@ -451,6 +558,7 @@ function handle_(b) {
   if (b.action === 'login') return login_(b);
   if (/^g(token|link|unlink)$/.test(b.action || '')) return gauth_(b, checkPass_(b.st));
   if (b.action === 'citaCorreo') return citaCorreo_(b, checkPass_(b.st));   // no necesita Notion
+  if (b.action === 'gcalNow') { checkPass_(b.st); gcalServidor(); return { ok: true }; }   // sincroniza Google al momento (sin esperar los 10 min)
   if (!token_() || !db_()) throw err_('Faltan NOTION_TOKEN y/o NOTION_DB_CITAS en las propiedades del script.', 'config', 500);
   checkPass_(b.st);
   if (b.action === 'ping') return { ok: true, db: dbTag_() };
@@ -464,6 +572,11 @@ function handle_(b) {
   }
   if (b.action === 'cita') return Object.assign({ ok: true, db: dbTag_() }, upsertCita_(b.cita));
   if (b.action === 'minutas') return Object.assign({ ok: true, db: dbTag_() }, minutas_(b.citas));
+  if (b.action === 'recInit') return Object.assign({ ok: true, db: dbTag_() }, recInit_(b));
+  if (b.action === 'recPart') return Object.assign({ ok: true, db: dbTag_() }, recPart_(b));
+  if (b.action === 'recComplete') return Object.assign({ ok: true, db: dbTag_() }, recComplete_(b));
+  if (b.action === 'recCreate') return Object.assign({ ok: true, db: dbTag_() }, recCreate_(b));
+  if (b.action === 'recStatus') return Object.assign({ ok: true, db: dbTag_() }, recStatus_(b));
   if (b.action === 'notaReunion') return notaReunion_(b, checkPass_(b.st));
   throw err_('Acción no permitida', 'accion', 400);
 }
@@ -568,6 +681,8 @@ const GS_API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
 //  - Compañeros de Nuwek («equipo») con correo en su ficha que NO tienen Google conectado al Puente (los conectados ya reciben su propio evento).
 //  - Contactos del cliente («invitados») con correo, solo si GS_INV_CLIENTES = true.
 // Para no mandar de golpe invitaciones de series ya agendadas: solo sesiones de los próximos GS_INV_DIAS días o creadas desde GS_INV_DESDE.
+// [CITAS · AVISO A TODOS 2026-12-18] quien NO recibe la invitación de Google (p. ej. el equipo conectado a Google, que solo
+// tiene su copia del evento) recibe un correo de aviso del puente al crearse la sesión (gsNotify_), sin duplicar correos.
 const GS_INV_EQUIPO = true, GS_INV_CLIENTES = true, GS_INV_DIAS = 14, GS_INV_DESDE = '2026-11-27';
 
 function sbAll_(path) {
@@ -631,6 +746,16 @@ function gsActs_(whos) {
     if (GS_INV_CLIENTES) (s.invitados || []).forEach((id) => { if (mailCli[id]) out.push(mailCli[id]); });
     return out.filter((m, i) => out.indexOf(m) === i);
   };
+  /* a quién hay que avisarle por correo del puente: participantes con correo que NO reciben la
+     invitación de Google (equipo con Google conectado, que solo tiene su copia del evento) */
+  const avisos = (s, invited) => {
+    const had = {}; (invited || []).forEach((m) => { had[m] = 1; });
+    const out = [];
+    const add = (m) => { m = String(m || '').trim().toLowerCase(); if (!m || m.indexOf('@') < 0 || had[m] || out.indexOf(m) >= 0) return; out.push(m); };
+    (s.team || []).forEach((id) => add(mailStaff[id]));
+    (s.invitados || []).forEach((id) => add(mailCli[id]));
+    return out;
+  };
   const por = {}, hechas = {}; whos.forEach((w) => { por[w] = []; });
   tareas.forEach((t) => {
     const p = proys[t.proyecto_id];
@@ -641,13 +766,41 @@ function gsActs_(whos) {
       if (!p || s.isSeries || !s.date || s.date < hoy || s.date > lim) return;
       whos.forEach((w) => {
         const rol = s.personId === w ? 'resp' : (s.team || []).indexOf(w) >= 0 ? 'equipo' : (s.invitados || []).indexOf(w) >= 0 ? 'invitado' : '';
-        if (rol) por[w].push({ key: s.id, s, t, p, rol, inv: rol === 'resp' ? asistentes(s) : [] });
+        if (rol) por[w].push({ key: s.id, s, t, p, rol, inv: rol === 'resp' ? asistentes(s) : [], notify: rol === 'resp' ? avisos(s, asistentes(s)) : [] });
       });
     });
     if (p && !cerrada && t.responsible_id && por[t.responsible_id] && t.due_date && t.due_date >= hoy && t.due_date <= lim)
       por[t.responsible_id].push({ key: 'due_' + t.id, due: true, t, p });
   });
   return { hoy, por, hechas, nTareas: tareas.length };
+}
+
+/* aviso por correo a los participantes que no reciben la invitación de Google. Una sola vez por sesión
+   (se recuerda en las propiedades del script). Devuelve cuántos correos mandó. */
+function gsNotify_(a) {
+  if (!a || !a.notify || !a.notify.length) return 0;
+  const s = a.s, t = a.t, p = a.p || {};
+  const props = PropertiesService.getScriptProperties(), key = 'GAVISO:' + s.id;
+  if (props.getProperty(key)) return 0;
+  const hora = String(s.time || '').slice(0, 5);
+  const cuando = (s.date || '') + (hora ? ' a las ' + hora : '');
+  const lug = (s.sesion || {}).lugar || {};
+  const meet = (lug.tipo !== 'presencial' && /^https:\/\//.test(lug.link || '')) ? lug.link : (((s.links || []).map((l) => l && l.url).filter(Boolean).find((u) => /meet\.google\.com/.test(u))) || '');
+  const base = prop_('GN_URL') || '';
+  const portal = base && t && t.id ? (s.shareToken ? cmLink_(base, t.id, s, '') : base + '#/tarea/' + encodeURIComponent(t.id)) : '';
+  const subject = '📅 Reunión: ' + (s.name || 'Cita') + (cuando ? ' · ' + cuando : '');
+  const lines = ['Hola,', '', 'Tienes una reunión agendada en el portal de Gestión Nuwek:', '',
+    '• Reunión: ' + (s.name || 'Cita'), '• Cuándo: ' + (cuando || 'por definir'),
+    '• Proyecto: ' + (p.name || '') + (t && t.name ? ' · ' + t.name : '')];
+  if (meet) lines.push('', '🎥 Entrar a la videollamada:', meet);
+  if (portal) lines.push('', s.shareToken ? '✅ Confirma, reprograma o cancela tu asistencia:' : '✅ Confirma tu asistencia en el portal:', portal);
+  lines.push('', 'Equipo Nuwek');
+  const body = lines.join('\n');
+  try {
+    MailApp.sendEmail({ to: a.notify.join(','), subject, body, name: 'Nuwek' });
+    props.setProperty(key, String(Date.now()));
+    return a.notify.length;
+  } catch (e) { console.warn('Aviso por correo: ' + (e.message || e)); return 0; }
 }
 
 /* devuelve {creadas, movidas, quitadas, errores} — dry=true solo cuenta (para el diagnóstico) */
@@ -684,7 +837,7 @@ function gsPersona_(who, acts, hechas, hoy, dry) {
   acts.forEach((a) => {
     if (n >= 60) return;
     const b = gsBody_(a), ev = ya[a.key];
-    if (!ev) { if (call('post', GS_API + (b.attendees ? '?sendUpdates=all' : ''), b)) { res.creadas++; if (b.attendees) res.invitados = (res.invitados || 0) + b.attendees.length; } n++; return; }
+    if (!ev) { if (call('post', GS_API + (b.attendees ? '?sendUpdates=all' : ''), b)) { res.creadas++; if (b.attendees) res.invitados = (res.invitados || 0) + b.attendees.length; if (!dry) res.avisos = (res.avisos || 0) + gsNotify_(a); } n++; return; }
     if (b.attendees) {   // al evento que ya existe se le suman los invitados que le falten (nunca se quita a nadie)
       const ya2 = (ev.attendees || []).map((x) => String(x.email || '').toLowerCase());
       const nuevos = b.attendees.filter((x) => ya2.indexOf(x.email) < 0);
@@ -694,6 +847,10 @@ function gsPersona_(who, acts, hechas, hoy, dry) {
       const fix = (x) => (x.dateTime ? Object.assign({ date: null }, x) : Object.assign({ dateTime: null, timeZone: null }, x));
       if (call('patch', GS_API + '/' + encodeURIComponent(ev.id), { summary: b.summary, start: fix(b.start), end: fix(b.end) })) res.movidas++; n++;
     }
+    /* aviso pendiente: si el evento es reciente y aún no se avisó (p. ej. el puente se actualizó después de
+       crearlo), se manda ahora. gsNotify_ recuerda lo enviado: nunca se repite. */
+    if (!dry && a.notify && a.notify.length && ev.created && Date.now() - Date.parse(ev.created) < 86400000)
+      res.avisos = (res.avisos || 0) + gsNotify_(a);
   });
   // [GOOGLE · TERMINADAS 2026-12-01] lo terminado ya NO se borra de Google: se queda como registro de lo que se hizo
   return res;
@@ -710,7 +867,7 @@ function gcalServidor() {
     const A = gsActs_(whos);
     if (!A.nTareas) { console.warn('Supabase devolvió 0 tareas: no se toca nada.'); return; }
     whos.forEach((w) => {
-      try { const r = gsPersona_(w, A.por[w], A.hechas, A.hoy, false); if (r.creadas || r.movidas || r.quitadas || r.errores) console.log(w + ': ' + JSON.stringify(r)); }
+      try { const r = gsPersona_(w, A.por[w], A.hechas, A.hoy, false); if (r.creadas || r.movidas || r.quitadas || r.errores || r.avisos || r.invitados) console.log(w + ': ' + JSON.stringify(r)); }
       catch (e) { console.warn('Google ' + w + ': ' + e.message); }
     });
   } finally { lock.releaseLock(); }

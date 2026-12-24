@@ -577,9 +577,24 @@ function fixBadDates(){ if(window.__dfix||typeof store==='undefined'||!store.d||
 function render(){
   if(session&&typeof profileBase==='function'){ const b=profileBase(currentUser); if(b&&b!==role) role=b; }
   fixBadDates(); joinSyncAll(); parentSyncAll();
-  const sig=renderSig(); const keep=(sig===_rSig)&&!!document.getElementById('app').firstChild; const y=window.scrollY, snap=keep?scrollSnap():null; _rSig=sig;
+  const sig=renderSig(); const cambio=sig!==_rSig; const keep=(sig===_rSig)&&!!document.getElementById('app').firstChild; const y=window.scrollY, snap=keep?scrollSnap():null; _rSig=sig;
   renderBase();
+  if(cambio) programarAnimVista();   // solo al cambiar de apartado: las actualizaciones en vivo no animan (sin parpadeo)
   if(keep){ scrollRestore(snap); if(window.scrollY!==y) window.scrollTo(0,y); requestAnimationFrame(()=>{ if(Math.abs(window.scrollY-y)>2) window.scrollTo(0,y); }); }
+}
+/* entrada suave de cada apartado (solo opacidad: no rompe posiciones ni elementos fijos).
+   Se aplica en el siguiente tick, cuando ya terminó la ráfaga de renders de la navegación. */
+let __vistaAnimT=null;
+function programarAnimVista(){ clearTimeout(__vistaAnimT); __vistaAnimT=setTimeout(animarVista,0); }
+function animarVista(){
+  try{
+    if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if(!session&&!clientSess) return;                        // pantallas de acceso: sin animación
+    if(typeof view!=='undefined'&&view==='cobranza') return; // Cobranza ya tiene su propia animación de entrada
+    const host=document.querySelector('#app .wrap')||document.querySelector('#app');
+    if(!host||host.classList.contains('view-enter')) return;
+    host.classList.add('view-enter');
+  }catch(_){}
 }
 function renderBase(){
   const app=document.getElementById('app');
@@ -2707,7 +2722,7 @@ function taskBody(t,panel){
     const nextOcc=s.isSeries?(subKids(t,s.id).filter(k=>k.seriesId===s.id&&!k.done&&k.date).map(k=>k.date).sort()[0]||''):'';
     const serChip=s.isSeries?`<span class="sub-chip ser" title="Serie por calendario">↻ ${seriesLabel(s.series)}</span>${nextOcc?`<span class="sub-chip" title="Próxima repetición pendiente">Próxima: ${dLabel(nextOcc)}</span>`:''}`:'';
     const _src=s.isSeries?seriesTpl(s):s; const ackBtn=!s.seriesId&&(_src.team||[]).includes(currentUser)&&(_src.teamInfo||{})[currentUser]&&(_src.teamInfo[currentUser].by!==currentUser)&&!(_src.teamAck||{})[currentUser]&&!s.done?`<button class="ack-btn" title="${esc(store.person(_src.teamInfo[currentUser].by).name)} te agregó como participante" onclick="event.stopPropagation();ackTeam('${t.id}','${s.id}')">🫱🏽‍🫲🏾 Te agregaron · ✓ Ya la vi y la atendí</button>`:'';
-    const _l=sesLast(s); const cliChip=_l?`<span class="sub-chip" style="background:${SES_ST[_l.estado].bg};color:${SES_ST[_l.estado].c};font-weight:700" title="${esc(_l.razon||'')}">${_l.estado==='confirmado'?'✅ Cliente confirmó':_l.estado==='cancelado'?'❌ Cliente canceló':'🔁 Cliente pide reprogramar'}</span>`:'';
+    const _l=sesLast(s); const _int=citaKind(s)==='interna'; const cliChip=_l?`<span class="sub-chip" style="background:${SES_ST[_l.estado].bg};color:${SES_ST[_l.estado].c};font-weight:700" title="${esc(_l.razon||'')}">${_l.estado==='confirmado'?(_int?'✅ Confirmada':'✅ Cliente confirmó'):_l.estado==='cancelado'?(_int?'❌ Cancelada':'❌ Cliente canceló'):(_int?'🔁 Pide reprogramar':'🔁 Cliente pide reprogramar')}</span>`:'';
     const _ck=citaKind(s); const citaBase=(subHasCita(s)&&_ck!=='interna'&&(((s.isSeries?seriesTpl(s):s).invitados)||[]).length)?`<span class="sub-chip cita chip-link" title="Cita con el cliente · clic para copiar el link" onclick="event.stopPropagation();copySessionLink('${t.id}','${s.id}')">📅 Cita</span>`:((_ck==='interna')?`<span class="sub-chip cita-int chip-link" title="Cita interna (${subPeopleN(s)} personas) · clic para copiar el link" onclick="event.stopPropagation();copySessionLink('${t.id}','${s.id}')">👥 Cita interna</span>`:'');
     const predS=s.dependsOn?(t.subtasks||[]).find(x=>x.id===s.dependsOn):null; const depChip=`${predS?`<span class="sub-chip" title="Empieza cuando termina «${esc(predS.name)}»">⛓ tras «${esc(predS.name.length>22?predS.name.slice(0,21)+'…':predS.name)}»</span>`:''}${s.fija?'<span class="sub-chip" title="Fecha fija: no se mueve con las dependencias">📌 fija</span>':''}`;
     const _unid=s.unida?`<span class="sub-chip chip-link" style="background:#eef6ff;color:#1f4e8c" title="Comparte cita, link y minuta con «${esc((citaRoot(t,s).s||{}).name||'')}». Clic para separarla o verla" onclick="event.stopPropagation();openJoin('${t.id}','${s.id}')">🔗 unida a «${esc((((citaRoot(t,s).s||{}).name)||'').slice(0,22))}»</span>`:''; const _ch=citaChoque(t,s); const _choque=_ch?`<span class="sub-chip cita-warn chip-link" title="Hay otra cita con el mismo cliente (o equipo) a la misma hora. Clic para unirlas" onclick="event.stopPropagation();openJoin('${t.id}','${s.id}')">⚠ Misma hora que «${esc(_ch.s.name.slice(0,22))}» · Unir</span>`:'';
@@ -4638,7 +4653,7 @@ function mnWatch(){ if(!session||document.hidden||mnPrompt||mnActive()) return; 
 setInterval(mnWatch,30000);
 /* bloque dentro de la subtarea (pestaña Sesión) */
 function mnBlock(t,s){ const ms=(s.minutas||[]).slice().sort((a,b)=>a.start<b.start?1:-1); const act=ms.find(m=>m.estado==='curso'); const k=citaKind(s)||(subHasCita(s)?'cliente':null);
-  return `<div class="field"><label>📝 Minutas de esta cita ${k?`<span class="pill ${k==='cliente'?'green':'yellow'}">${k==='cliente'?'con cliente':'interna'}</span>`:''}</label>${ms.map(m=>`<div class="dep-row"><span>${esc(dLabel(mnDay(m.start)))} · ${m.end?mnClockTxt(new Date(m.end)-new Date(m.start)):'en curso'} · ${m.lines.filter(l=>l.kind==='n').length} nota(s) · ${m.lines.filter(l=>l.kind==='a').length} actividad(es)</span><a style="cursor:pointer;color:var(--green)" onclick="mnView('${t.id}','${s.id}','${m.id}')">abrir</a></div>`).join('')||'<div class="hint">Aún no hay minutas de esta cita.</div>'}${typeof notionMinutaHtml==='function'?notionMinutaHtml(citaRootS(s),true):''}<button type="button" class="btn sm" style="margin-top:6px" onclick="mnStart('${t.id}','${s.id}')">${act?'▶ Continuar minuta':'▶ Iniciar minuta'}</button></div>`; }
+  return `<div class="field"><label>📝 Minutas de esta cita ${k?`<span class="pill ${k==='cliente'?'green':'yellow'}">${k==='cliente'?'con cliente':'interna'}</span>`:''}</label>${ms.map(m=>`<div class="dep-row"><span>${esc(dLabel(mnDay(m.start)))} · ${m.end?mnClockTxt(new Date(m.end)-new Date(m.start)):'en curso'} · ${m.lines.filter(l=>l.kind==='n').length} nota(s) · ${m.lines.filter(l=>l.kind==='a').length} actividad(es)</span><a style="cursor:pointer;color:var(--green)" onclick="mnView('${t.id}','${s.id}','${m.id}')">abrir</a></div>`).join('')||'<div class="hint">Aún no hay minutas de esta cita.</div>'}${typeof notionMinutaHtml==='function'?notionMinutaHtml(citaRootS(s),true):''}${typeof notionRecHtml==='function'?notionRecHtml(citaRootS(s)):''}<button type="button" class="btn sm" style="margin-top:6px" onclick="mnStart('${t.id}','${s.id}')">${act?'▶ Continuar minuta':'▶ Iniciar minuta'}</button></div>`; }
 /* Gestión → Minutas */
 function mnAll(){ const out=[]; store.d.tasks.forEach(t=>{ const p=store.project(t.projectId); if(!p) return; (t.subtasks||[]).forEach(s=>(s.minutas||[]).forEach(m=>out.push({t,s,m,p,c:store.client(p.clientId)||{name:''}}))); }); return out.sort((a,b)=>a.m.start<b.m.start?1:-1); }
 let mnFilK='', mnFilQ='';
@@ -5140,7 +5155,7 @@ function saveSubModal(){
   }
   if(document.getElementById('sm-dep')){ patch.dependsOn=val('sm-dep')||null; patch.fija=!!(document.getElementById('sm-fija')||{}).checked; }
   if(s.unida){ const R=citaRoot(t,s); const chg=(patch.date!==undefined&&patch.date!==R.s.date)||((patch.time||'')!==(R.s.time||'')); if(chg){ joinAsk={tid,sid,patch,name}; render(); return; } }
-  depApply(tid,sid,patch,()=>{ logEvent(tid,'Editó la subtarea «'+name+'»'); subEd=null; render(); });
+  depApply(tid,sid,patch,()=>{ logEvent(tid,'Editó la subtarea «'+name+'»'); subEd=null; render(); if(typeof gcalNudge==='function') gcalNudge(); });
 }
 function cpToggle(id){ if(!clientPop) return; const i=clientPop.sel.indexOf(id); if(i>=0) clientPop.sel.splice(i,1); else clientPop.sel.push(id); }
 function cpShowAdd(){ clientPop.adding=true; render(); setTimeout(()=>{ const el=document.getElementById('cp-name'); if(el) el.focus(); },0); }
@@ -5156,7 +5171,7 @@ function cpSave(){ const {tid,sid,sel}=clientPop; const t=store.task(tid); const
   team.forEach(id=>{ if(!old.includes(id)){ info[id]={by:currentUser,ts:now}; delete ack[id]; } }); old.forEach(id=>{ if(!team.includes(id)){ delete info[id]; delete ack[id]; } });
   if(sub.isSeries){ const sr=Object.assign({},sub.series); sr.tpl=Object.assign({},sr.tpl,{invitados:sel.slice(),team,teamInfo:info,teamAck:ack}); store.updateSubtask(tid,sid,{series:sr}); }
   else store.updateSubtask(tid,sid,{invitados:sel.slice(),team,teamInfo:info,teamAck:ack});
-  logEvent(tid,'Actualizó los participantes de una subtarea (cliente y equipo Nuwek)'); clientPop=null; render(); }
+  logEvent(tid,'Actualizó los participantes de una subtarea (cliente y equipo Nuwek)'); clientPop=null; render(); if(typeof gcalNudge==='function') gcalNudge(); }
 function clientPopModal(){
   const t=store.task(clientPop.tid); const s=t&&(t.subtasks||[]).find(x=>x.id===clientPop.sid); if(!s){ clientPop=null; return ''; }
   const c=store.client((store.project(t.projectId)||{}).clientId)||{name:'',people:[]}; const people=c.people||[];
@@ -5182,7 +5197,9 @@ function clientPopModal(){
 function subHasCita(s){ const src=s.isSeries?seriesTpl(s):s; return !!((src.invitados||[]).length); }   // cita con cliente = hay invitados del cliente
 function citaEstadoInfo(s){ const l=sesLast(s); return l?{k:l.estado,t:({confirmado:'Confirmada',cancelado:'Cancelada',reprogramar:'Pide reprogramar'})[l.estado],c:SES_ST[l.estado].c,bg:SES_ST[l.estado].bg,razon:l.razon,prop:l.propuestas||[],ts:l.ts}:{k:'pendiente',t:'Sin respuesta',c:'#6b7a73',bg:'#eef0ec',razon:'',prop:[],ts:''}; }
 function citasAll(){ const out=[]; store.d.tasks.forEach(t=>{ const p=store.project(t.projectId); if(!p) return; const c=store.client(p.clientId)||{name:'',id:''};
-  (t.subtasks||[]).forEach(s=>{ if(s.isSeries||s.unida||!subHasCita(s)||!(s.invitados||[]).length) return; out.push({s,t,p,c,est:citaEstadoInfo(s)}); }); });
+  (t.subtasks||[]).forEach(s=>{ if(s.isSeries||s.unida) return; const interna=citaKind(s)==='interna'; const est=citaEstadoInfo(s);
+    if(interna){ const conVideollamada=!!(((s.sesion||{}).lugar||{}).link); if(est.k==='pendiente'&&!conVideollamada) return; out.push({s,t,p,c,est}); return; }   // internas: si ya respondieron o si son videollamada
+    if(!subHasCita(s)||!(s.invitados||[]).length) return; out.push({s,t,p,c,est}); }); });
   return out; }
 function fmtPropuesta(pr){ if(!pr||!pr.fecha) return ''; const d=new Date(pr.fecha+'T00:00:00'); return ['dom','lun','mar','mié','jue','vie','sáb'][d.getDay()]+' '+d.getDate()+' '+MESES[d.getMonth()].slice(0,3).toLowerCase()+(pr.hora?' · '+pr.hora:''); }
 let citaFilter='todas', subOnlyCita=false;
@@ -5191,8 +5208,8 @@ function toggleCitaFilter(){ subOnlyCita=!subOnlyCita; render(); }
 function citaCard(it,showClient,cp){ const {s,t,p,c,est}=it; const link=s.shareToken?'':'';
   return `<div class="cita-row" style="border-left:4px solid ${est.c}"><div class="cita-when"><b>${s.date?dLabel(s.date):'sin fecha'}</b><span>${s.time||''}</span></div>
     <div class="cita-main"><div class="cita-nm">${esc(s.name)}${it.isNew?'<span class="cf-new">Nueva</span>':''}</div><div class="muted" style="font-size:.76rem">${showClient?esc(c.name)+' · ':''}${esc(p.name)} · ${esc(t.name)}${it.birth&&it.birth!=='9'?' · agregada '+dLabel(it.birth.slice(0,10)):''}</div>
-      ${citaUnidas(s).length?`<div class="cita-prop">🔗 Incluye: ${citaUnidas(s).map(u=>`<span>${esc(u.s.name)}</span>`).join('')}</div>`:''}${est.razon?`<div class="cita-razon">«${esc(est.razon)}»</div>`:''}${est.prop.length?`<div class="cita-prop">Propone: ${est.prop.map(x=>`<span>${esc(fmtPropuesta(x))}</span>`).join('')}</div>`:''}${!cp&&typeof cmSentHtml==='function'?cmSentHtml(s):''}${!cp&&typeof notionMinutaHtml==='function'?notionMinutaHtml(s):''}</div>
-    <div class="cita-side"><span class="cita-st" style="background:${est.bg};color:${est.c}">${est.t}</span>${cp?`<div style="display:flex;gap:5px;margin-top:6px;justify-content:flex-end"><button class="btn sm" onclick="openCpSesion('${t.id}','${s.id}')">Ver y responder</button></div>`:`<div style="display:flex;gap:5px;margin-top:6px;justify-content:flex-end"><button class="btn ghost sm" title="Abrir la tarea" onclick="openTaskHi('${t.id}','${s.id}')">Abrir</button><button class="btn ghost sm" title="Editar la sesión (objetivo, lugar, temario)" onclick="editCita('${t.id}','${s.id}')">✏️</button><button class="btn ghost sm" title="Ver la página que ve el cliente" onclick="visitSession('${t.id}','${s.id}')">👁</button>${typeof cmBtnHtml==='function'?cmBtnHtml(t.id,s.id):''}<button class="btn ghost sm" title="Copiar link de la sesión" onclick="copySessionLink('${t.id}','${s.id}')">🔗</button></div>`}</div></div>`; }
+      ${citaUnidas(s).length?`<div class="cita-prop">🔗 Incluye: ${citaUnidas(s).map(u=>`<span>${esc(u.s.name)}</span>`).join('')}</div>`:''}${est.razon?`<div class="cita-razon">«${esc(est.razon)}»</div>`:''}${est.prop.length?`<div class="cita-prop">Propone: ${est.prop.map(x=>`<span>${esc(fmtPropuesta(x))}</span>`).join('')}</div>`:''}${!cp&&typeof cmSentHtml==='function'?cmSentHtml(s):''}${!cp&&typeof notionMinutaHtml==='function'?notionMinutaHtml(s):''}${!cp&&typeof notionRecHtml==='function'?notionRecHtml(s):''}</div>
+    <div class="cita-side"><span class="cita-st" style="background:${est.bg};color:${est.c}">${est.t}</span>${cp?`<div style="display:flex;gap:5px;margin-top:6px;justify-content:flex-end"><button class="btn sm" onclick="openCpSesion('${t.id}','${s.id}')">Ver y responder</button></div>`:`<div style="display:flex;gap:5px;margin-top:6px;justify-content:flex-end"><button class="btn ghost sm" title="Abrir la tarea" onclick="openTaskHi('${t.id}','${s.id}')">Abrir</button><button class="btn ghost sm" title="Editar la sesión (objetivo, lugar, temario)" onclick="editCita('${t.id}','${s.id}')">✏️</button>${typeof sesCanRespond==='function'&&sesCanRespond(s)?`<button class="btn sm" title="Confirmar, reprogramar o cancelar esta cita" onclick="visitSession('${t.id}','${s.id}')">Ver y responder</button>`:`<button class="btn ghost sm" title="Ver la página de la sesión" onclick="visitSession('${t.id}','${s.id}')">👁</button>`}${typeof cmBtnHtml==='function'?cmBtnHtml(t.id,s.id):''}<button class="btn ghost sm" title="Copiar link de la sesión" onclick="copySessionLink('${t.id}','${s.id}')">🔗</button></div>`}</div></div>`; }
 let citaSel=null;
 function selectCitaGrp(k){ citaSel=(citaSel===k?null:k); render(); }
 function visitSession(tid,sid){ const t=store.task(tid); const s=t&&(t.subtasks||[]).find(x=>x.id===sid); if(!s) return; let tok=s.shareToken; if(!tok){ tok=Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,8); store.updateSubtask(tid,sid,{shareToken:tok}); } window.open(sessionShareUrl(tid,sid,tok),'_blank','noopener'); }
@@ -5383,7 +5400,7 @@ function viewPublicSession(){
       <div class="ps-card"><h4>👥 Quiénes participan por Nuwek</h4><div class="ps-people">${nuwek}</div><div class="muted" style="font-size:.74rem;margin-top:4px">Toca una foto para escribirles o llamarles.</div>${cli?`<h4 style="margin-top:14px">Por parte de ${mdEsc(c.name)}</h4>${cli}`:''}</div>
       <div class="ps-card"><h4>📍 Lugar</h4>${lugarHtml}</div>
       <div class="ps-card"><h4>📋 Temario</h4>${tem}${canAdd?`<button class="btn ghost sm" style="margin-top:10px" onclick="openSesModal('tema')">＋ Agregar un tema</button>`:''}</div></div>
-    ${citaKind(s)==='interna'?'':actions}</div>${''}</div>`; }
+    ${actions}</div>${''}</div>`; }
 function closePublicSes(){ publicSes=null; render(); }
 function openSesModal(type,extra){ sesModal=Object.assign({type},extra||{}); render(); setTimeout(()=>{ const el=document.getElementById('ps-in'); if(el) el.focus(); },30); }
 function closeSesModal(){ sesModal=null; render(); }
@@ -5412,7 +5429,7 @@ function sesEnviar(estado){ const r=(val('ps-in')||'').trim(); const fe=estado==
    (si la cita todavía acepta respuesta; si ya respondió, solo se ve la página) */
 function sesAutoAccion(n){ if(!publicSes||!publicSes.acc) return; const f=sesFind(); if(!f) return;
   if(!f.ok){ if((n||0)<20) setTimeout(()=>sesAutoAccion((n||0)+1),500); return; }   // los datos aún no llegan
-  const a=publicSes.acc; publicSes.acc=''; if(!sesCanRespond(f.s)||citaKind(f.s)==='interna') return;
+  const a=publicSes.acc; publicSes.acc=''; if(!sesCanRespond(f.s)) return;
   openSesModal(a==='confirmar'?'confirmar':a==='cancelar'?'cancelado':'reprogramar'); }
 function sesConfirmar(){ if(confirm('¿Confirmas tu asistencia a esta sesión?')) sesRespond('confirmado',''); }
 async function sesAgregarTema(){ const ti=(val('ps-in')||'').trim(); if(ti.length<2){ alert('Escribe el tema.'); return; } const f=sesFind(); if(!f||!f.ok) return;
