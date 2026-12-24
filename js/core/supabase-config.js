@@ -45,4 +45,4 @@ window.GMAPS_KEY = 'AIzaSyAaoWui7zxdLPff20Ui-i0F_E4h2Z6oSO8';
 
 /* Llave de Geoapify (plan gratuito) para búsqueda y dirección. Si está vacía, se usa OpenStreetMap.
    Se obtiene en https://www.geoapify.com → Create API key (no requiere tarjeta). */
-window.GEOAPIFY_KEY = '';
+window.GEOAPIFY_KEY = 'b1c739379e264338b8a09b6914bfcd24';
