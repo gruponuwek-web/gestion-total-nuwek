@@ -405,7 +405,7 @@ body{background:var(--bg)}
 .salacc>.btn{flex:1 1 120px;justify-content:center}
 .hosel{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,420px);gap:16px;align-items:center}.hoselr .lbl{display:block;margin-bottom:4px}.hoslots{display:flex;align-items:center;gap:5px;margin-top:8px}.hoslots i{width:26px;height:7px;border-radius:4px;background:#e3e8ee}.hoslots i.on{background:#2f6fed}.hoslots span{margin-left:6px}
 @media(max-width:760px){.hosel{grid-template-columns:1fr}}
-.hosug{position:absolute;left:0;right:0;top:100%;z-index:20;background:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);overflow:hidden}.hosug:empty{display:none}.hosi{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:0;background:#fff;padding:9px 12px;font-size:13.5px;cursor:pointer;border-top:1px solid var(--line)}.hosi:first-child{border-top:0}button.hosi:hover{background:#f5f0e4}
+.hosug{position:absolute;left:0;right:0;top:100%;z-index:20;background:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);overflow:hidden}.hosug:empty{display:none}.hosi{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:0;background:#fff;padding:9px 12px;font-size:13.5px;cursor:pointer;border-top:1px solid var(--line)}.hosi:first-child{border-top:0}button.hosi:hover{background:#f5f0e4}.hosi-act{margin-left:auto;flex:none;background:#fff1d6;color:#a05a00;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;white-space:nowrap}.rj-exact{font-size:12px;line-height:1.45}.rj-exact b{display:block;margin-bottom:2px}.rj-exact .mut{font-size:11px}
 .hocand{background:#fff8ee;border:1px solid #f6d7a8;border-radius:12px;padding:12px 14px;margin-bottom:12px}
 .hopend{display:flex;align-items:center;gap:8px;background:#f6f1ff;border:1px solid #e2d6fb;border-radius:10px;padding:8px 10px;margin-bottom:10px;color:#4c2a99}
 .horeq{display:flex;gap:12px;align-items:center;padding:12px 20px;flex-wrap:wrap}
@@ -1619,6 +1619,44 @@ const RJ_B={lat0:32.35,lat1:32.65,lng0:-115.05,lng1:-114.75};
 function rjXy2Ll(x,y){return{lat:RJ_B.lat1-(y/400)*(RJ_B.lat1-RJ_B.lat0),lng:RJ_B.lng0+(x/600)*(RJ_B.lng1-RJ_B.lng0)}}
 function rjLl2Xy(lat,lng){return{x:Math.round((lng-RJ_B.lng0)/(RJ_B.lng1-RJ_B.lng0)*600),y:Math.round((RJ_B.lat1-lat)/(RJ_B.lat1-RJ_B.lat0)*400)}}
 window.__rmData=window.__rmData||{}; window.__rmN=window.__rmN||0;
+/* Los puntos exactos llevan lat/lng reales (sin redondear a la cuadrícula x/y de la maqueta). */
+function rjLlOf(o){
+  if(!o) return rjXy2Ll(300,200);
+  if(o.ll&&isFinite(o.ll.lat)&&isFinite(o.ll.lng)) return {lat:+o.ll.lat,lng:+o.ll.lng};
+  if(isFinite(o.lat)&&isFinite(o.lng)) return {lat:+o.lat,lng:+o.lng};
+  return rjXy2Ll(o.x||300,o.y||200);
+}
+function rjArrowIcon(color){
+  const col=color||'#2f6fed';
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42">'
+   +'<path d="M16 1C8.3 1 2 7.3 2 15c0 9.8 12.2 24.5 13.2 25.7a1 1 0 0 0 1.6 0C17.8 39.5 30 24.8 30 15 30 7.3 23.7 1 16 1z" fill="'+col+'" stroke="#fff" stroke-width="2"/>'
+   +'<path d="M16 9l4.6 9.2h-9.2z" fill="#fff" fill-opacity=".95"/>'
+   +'</svg>';
+  return L.icon({iconUrl:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),iconSize:[32,42],iconAnchor:[16,40],popupAnchor:[0,-38]});
+}
+function rjPopupHtml(p,ll){
+  return '<div class="rj-exact"><b>'+esc(p.l||'Ubicación')+'</b>'
+   +(p.dir?'<div>'+esc(p.dir)+'</div>':'')
+   +'<div class="mut">Ubicación exacta · '+ll.lat.toFixed(6)+', '+ll.lng.toFixed(6)+'</div></div>';
+}
+/* Enfoca el mapa en la ubicación exacta (zoom máximo) y muestra la flecha + coordenadas. */
+function rjEnfocar(lat,lng,label,dir){
+  if(!isFinite(+lat)||!isFinite(+lng)) return;
+  const map=window.__rjMaps&&window.__rjMaps[window.__rjLastMap];
+  if(!map||!window.L) return;
+  const ll={lat:+lat,lng:+lng};
+  if(window.__rjFocusMarker){ try{ map.removeLayer(window.__rjFocusMarker); }catch(_){} window.__rjFocusMarker=null; }
+  let m=null;
+  map.eachLayer(l=>{ if(!m&&(l instanceof L.Marker)&&l.getPopup()){ const p=l.getLatLng(); if(Math.abs(p.lat-ll.lat)<0.000002&&Math.abs(p.lng-ll.lng)<0.000002)m=l; } });
+  if(!m){
+    m=L.marker([ll.lat,ll.lng],{icon:rjArrowIcon('#e11d48'),zIndexOffset:2000}).addTo(map);
+    m.bindPopup(rjPopupHtml({l:label||'Ubicación exacta',dir:dir||''},ll));
+    window.__rjFocusMarker=m;
+  }
+  try{ map.flyTo([ll.lat,ll.lng],19,{duration:.7}); }catch(_){ map.setView([ll.lat,ll.lng],19); }
+  map.once('moveend',()=>{ try{ m.openPopup(); }catch(_){} });
+  setTimeout(()=>{ try{ m.openPopup(); }catch(_){} },500);
+}
 function rjMapBox(o){
   const id='rm'+(++window.__rmN); window.__rmData[id]=o||{};
   setTimeout(()=>rjMapa(id),0);
@@ -1630,14 +1668,25 @@ function rjMapa(id){
   const pintar=()=>{
     if(!window.L||!document.getElementById(id)||el.dataset.ok) return;
     el.dataset.ok='1';
-    const fp=(o.pins||[]).find(p=>p.l==='Nueva'||p.l==='Aquí');
-    const ctr=fp?rjXy2Ll(fp.x||300,fp.y||200):{lat:32.5,lng:-114.9};
-    const map=L.map(id,{zoomControl:true,attributionControl:false}).setView([ctr.lat,ctr.lng],fp?15:13);
-    window.__rjMaps=window.__rjMaps||{}; window.__rjMaps[id]=map;
+    const fp=(o.pins||[]).find(p=>p.focus||p.l==='Nueva'||p.l==='Aquí');
+    const ctr=fp?rjLlOf(fp):{lat:32.5,lng:-114.9};
+    const map=L.map(id,{zoomControl:true,attributionControl:false}).setView([ctr.lat,ctr.lng],o.zoom||(fp?18:13));
+    window.__rjMaps=window.__rjMaps||{}; window.__rjMaps[id]=map; window.__rjLastMap=id;
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
-    (o.pins||[]).forEach(p=>{ const ll=rjXy2Ll(p.x||300,p.y||200); L.circleMarker([ll.lat,ll.lng],{radius:8,color:p.c||'#2f6fed',fillColor:p.c||'#2f6fed',fillOpacity:.95,weight:2}).addTo(map).bindTooltip(p.l||''); });
-    (o.circles||[]).forEach(c=>{ const ll=rjXy2Ll(c.x||300,c.y||200); L.circle([ll.lat,ll.lng],{radius:(c.r||60)*47,color:c.stroke||'#2f6fed',fillColor:c.fill||'rgba(47,111,237,.12)',fillOpacity:.6,weight:1.5}).addTo(map); });
-    if(o.click){ map.on('click',ev=>{ window.__rjClick=rjLl2Xy(ev.latlng.lat,ev.latlng.lng); try{ window[o.click]({fake:true}); }catch(e){ console.warn(e); } }); }
+    (o.pins||[]).forEach(p=>{
+      const ll=rjLlOf(p);
+      if(p.arrow){
+        const m=L.marker([ll.lat,ll.lng],{icon:rjArrowIcon(p.c||'#2f6fed'),title:p.l||'',zIndexOffset:p.focus?1000:0}).addTo(map);
+        m.bindTooltip(p.l||'',{direction:'top',offset:[0,-34]});
+        m.bindPopup(rjPopupHtml(p,ll));
+        m.on('click',()=>{ try{ map.flyTo([ll.lat,ll.lng],19,{duration:.6}); }catch(_){ map.setView([ll.lat,ll.lng],19); } m.openPopup(); });
+        if(p.focus) setTimeout(()=>{ try{ m.openPopup(); }catch(_){} },250);
+      } else {
+        L.circleMarker([ll.lat,ll.lng],{radius:8,color:p.c||'#2f6fed',fillColor:p.c||'#2f6fed',fillOpacity:.95,weight:2}).addTo(map).bindTooltip(p.l||'');
+      }
+    });
+    (o.circles||[]).forEach(c=>{ const ll=rjLlOf(c); L.circle([ll.lat,ll.lng],{radius:(c.r||60)*47,color:c.stroke||'#2f6fed',fillColor:c.fill||'rgba(47,111,237,.12)',fillOpacity:.6,weight:1.5}).addTo(map); });
+    if(o.click){ map.on('click',ev=>{ window.__rjClick=rjLl2Xy(ev.latlng.lat,ev.latlng.lng); window.__rjClickLl={lat:ev.latlng.lat,lng:ev.latlng.lng}; try{ window[o.click]({fake:true}); }catch(e){ console.warn(e); } }); }
     setTimeout(()=>{ try{ map.invalidateSize(); }catch(_){} },80);
   };
   if(window.L) pintar();
@@ -1647,7 +1696,7 @@ function rjMapa(id){
   }
 }
 function mapSvg(o={}){
- const {circles=[],pins=[],click}=o; return rjMapBox({circles,pins,click});
+ const {circles=[],pins=[],click,focus,zoom}=o; return rjMapBox({circles,pins,click,focus,zoom});
  return `<div class="map"><svg viewBox="0 0 600 400" ${click?`onclick="${click}(event)" style="cursor:crosshair"`:''}>
  <rect width="600" height="400" fill="#eaeee6"/>
  <g fill="#dfe4dc">${[[0,0,70,50],[90,0,130,50],[240,0,140,50],[400,0,130,50],[550,0,50,50],[0,70,70,70],[90,70,130,70],[240,70,140,70],[400,70,130,70],[550,70,50,70],[0,160,70,70],[90,160,130,70],[240,160,140,70],[550,160,50,70],[0,340,70,60],[90,340,130,60],[240,340,140,60],[400,340,130,60],[550,340,50,60]].map(b=>`<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" rx="4"/>`).join('')}</g>
@@ -2510,13 +2559,15 @@ function vHome(){
  const full=e.hoLocs.length>=5,cand=S.hoCand,pendE=S.hoReqs.filter(r=>r.emp===e.id&&r.estado==='pendiente'),pend=S.hoReqs.filter(r=>r.estado==='pendiente');
  const reqCard=pend.length?`<div class="card" style="margin-bottom:18px;border-color:#e2d6fb"><div class="ch rowb"><div><h2>${ic('phone',18)} Ubicaciones propuestas por los trabajadores <span class="badge b-purple">${pend.length}</span></h2><div class="small mut">Las registran desde su celular vinculado: estando en el lugar (GPS) o por dirección, marcando el punto en el mapa. Revísalas en el mapa antes de aprobar.</div></div></div>
  ${pend.map(r=>{const x=E(r.emp);return `<div class="list-item horeq">${av(x,38)}<div class="grow" style="min-width:0"><b>${esc(x.nombre)}</b> ${r.rep?`pide mover <b>“${esc(r.rep)}”</b> a un punto nuevo${r.n!==r.rep?` y llamarla <b>“${esc(r.n)}”</b>`:''}`:`propone <b>“${esc(r.n)}”</b>`}<div class="small mut">${fTs(r.ts)} · ${r.fuente==='dir'?`<span class="badge b-amber">Por dirección · no estaba en el lugar</span> “${esc(r.dir||'')}”`:`GPS del celular (precisión ± ${r.acc} m)`} · tiene ${x.hoLocs.length} de 5 ubicaciones</div></div><div class="row" style="gap:6px"><button class="btn sm" onclick="S.selHO='${r.emp}';S.hoCand=null;render();document.querySelector('.hosel').scrollIntoView({behavior:'smooth'})">${ic('map',14)} Ver en mapa</button><button class="btn sm red" onclick="hoRechDlg('${r.id}')">${ic('x',14)} Rechazar</button><button class="btn sm pri" onclick="hoResp('${r.id}',true)">${ic('check',14)} Aprobar</button></div></div>`}).join('')}</div>`:'';
- const pins=e.hoLocs.map(l=>({x:l.x,y:l.y,c:'#2f6fed',l:l.n})).concat(pendE.map(r=>({x:r.x,y:r.y,c:'#7c3aed',l:'Propuesta: '+r.n}))).concat(cand?[{x:cand.x,y:cand.y,c:'#e07b00',l:'Nueva'}]:[]).concat([{x:PLACES[0].x,y:PLACES[0].y,c:'#64748b',l:'Oficina'}]);
- const circles=e.hoLocs.map(l=>({x:l.x,y:l.y,r:S.cfg.radioHO})).concat(pendE.map(r=>({x:r.x,y:r.y,r:S.cfg.radioHO,fill:'rgba(124,58,237,.10)',stroke:'#7c3aed'}))).concat(cand?[{x:cand.x,y:cand.y,r:S.cfg.radioHO,fill:'rgba(224,123,0,.12)',stroke:'#e07b00'}]:[]);
+ const pinLl=o=>o&&isFinite(o.lat)&&isFinite(o.lng)?{lat:+o.lat,lng:+o.lng}:null;
+ const pins=e.hoLocs.map(l=>({x:l.x,y:l.y,ll:pinLl(l),c:'#2f6fed',l:l.n,dir:l.dir,arrow:1})).concat(pendE.map(r=>({x:r.x,y:r.y,ll:pinLl(r),c:'#7c3aed',l:'Propuesta: '+r.n,dir:r.dir,arrow:1}))).concat(cand?[{x:cand.x,y:cand.y,ll:pinLl(cand),c:'#e07b00',l:'Nueva',dir:cand.dir,arrow:1,focus:1}]:[]).concat([{x:PLACES[0].x,y:PLACES[0].y,c:'#64748b',l:'Oficina',arrow:1}]);
+ const circles=e.hoLocs.map(l=>({x:l.x,y:l.y,ll:pinLl(l),r:S.cfg.radioHO})).concat(pendE.map(r=>({x:r.x,y:r.y,ll:pinLl(r),r:S.cfg.radioHO,fill:'rgba(124,58,237,.10)',stroke:'#7c3aed'}))).concat(cand?[{x:cand.x,y:cand.y,ll:pinLl(cand),r:S.cfg.radioHO,fill:'rgba(224,123,0,.12)',stroke:'#e07b00'}]:[]);
  const alta=full?`<div class="alert amber small" style="margin-bottom:12px">${ic('alert',16)}<div>${esc(e.nombre.split(' ')[0])} ya tiene las 5 ubicaciones permitidas. Quita una para registrar otra.</div></div>`
- :cand?`<div class="hocand"><div class="lbl">Nueva ubicación ${e.hoLocs.length+1} de 5</div><div class="row" style="gap:8px;flex-wrap:nowrap;margin:6px 0 10px">${ic('pin',16)}<div><b>${esc(cand.dir)}</b><div class="small mut">${cand.mov?'Punto ajustado a mano en el mapa':'Haz clic en el mapa para mover el punto si no quedó exacto'}</div></div></div>
+ :cand?`<div class="hocand"><div class="lbl">Nueva ubicación ${e.hoLocs.length+1} de 5 · sitio marcado</div><div class="row" style="gap:8px;flex-wrap:nowrap;margin:6px 0 10px">${ic('pin',16)}<div><b>${esc(cand.dir)}</b><div class="small mut">${cand.mov?'Punto ajustado a mano en el mapa':'Flecha naranja en las coordenadas exactas · clic en la flecha para acercar al máximo'}</div>${isFinite(cand.lat)&&isFinite(cand.lng)?`<div class="small mut">${cand.lat.toFixed(6)}, ${cand.lng.toFixed(6)}</div>`:''}</div></div>
+  <div class="row" style="gap:8px;margin-bottom:10px"><button class="btn sm" onclick="rjEnfocar(${isFinite(cand.lat)?cand.lat:rjXy2Ll(cand.x,cand.y).lat},${isFinite(cand.lng)?cand.lng:rjXy2Ll(cand.x,cand.y).lng},'Nueva')">${ic('map',14)} Ver sitio exacto</button></div>
   <div class="field"><label>Nombre</label><input class="inp" id="hon" placeholder="Ej. Casa, Domicilio 2" value="${esc(cand.n||'')}" oninput="S.hoCand.n=this.value"></div>
   <div class="row" style="gap:8px"><button class="btn" onclick="S.hoCand=null;render()">Cancelar</button><button class="btn pri grow" style="justify-content:center" onclick="hoGuardar()">${ic('check',15)} Guardar ubicación</button></div></div>`
- :`<div class="field" style="position:relative"><label>Buscar dirección (ubicación ${e.hoLocs.length+1} de 5)</label><input class="inp" id="hoq" autocomplete="off" placeholder="Calle, número, colonia…" oninput="hoBuscar(this.value)" onfocus="hoBuscar(this.value)" onblur="setTimeout(()=>{const b=document.getElementById('hosug');if(b)b.innerHTML=''},150)"><div id="hosug" class="hosug"></div></div><div class="small mut" style="margin:-4px 0 12px">Elige una sugerencia y ajusta el punto en el mapa. También puedes dar clic directo en el mapa.</div>`;
+ :`<div class="field" style="position:relative"><label>Buscar dirección (ubicación ${e.hoLocs.length+1} de 5)</label><input class="inp" id="hoq" autocomplete="off" placeholder="Calle, número, colonia…" oninput="hoBuscar(this.value)" onfocus="hoBuscar(this.value)" onblur="setTimeout(()=>{const b=document.getElementById('hosug');if(b)b.innerHTML=''},150)"><div id="hosug" class="hosug"></div></div><div class="small mut" style="margin:-4px 0 12px">Elige una sugerencia y pulsa <b>Marcar sitio</b> para colocar la flecha en las coordenadas exactas. Clic en cualquier flecha del mapa para ver la ubicación exacta.</div>`;
  return `<div class="head"><div><h1>Home office</h1><div class="sub">RH lo asigna mes por mes y por persona (el trabajador no lo solicita). Ese día solo se puede checar dentro de una de sus ubicaciones registradas, con el mismo radio que la oficina.</div></div><span class="badge b-blue">Diciembre 2026</span></div>
  ${reqCard}
  <div class="card pad" style="overflow:auto"><table class="hocal"><tr><th></th>${days.map(d=>`<th><button class="hodia" title="Asignar o quitar a todos el ${d} dic" onclick="toggleHODia(${d})">${'DLMMJVS'[new Date(2026,11,d).getDay()]}<br>${d}</button></th>`).join('')}<th>Total</th></tr>
@@ -2525,12 +2576,12 @@ function vHome(){
  <div class="card pad hosel" style="margin-top:18px"><div class="row" style="gap:12px;flex-wrap:nowrap">${av(e,40)}<div class="grow" style="min-width:0"><h2 style="margin:0">Ubicaciones de home office</h2><div class="small mut">Hasta 5 por persona. RH las da de alta buscando la dirección, o el trabajador las propone desde su celular y RH las aprueba.</div></div></div>
  <div class="hoselr"><label class="lbl" for="hoemp">Usuario</label><select class="inp" id="hoemp" onchange="S.selHO=this.value;S.hoCand=null;render()">${EMPS.map(x=>{const pn=S.hoReqs.filter(r=>r.emp===x.id&&r.estado==='pendiente').length;return `<option value="${x.id}" ${S.selHO===x.id?'selected':''}>${esc(x.nombre)} · ${esc(x.area)} (${x.hoLocs.length}/5)${pn?' · '+pn+' por aprobar':''}</option>`}).join('')}</select>
  <div class="hoslots" title="${e.hoLocs.length} de 5 ubicaciones">${[0,1,2,3,4].map(i=>`<i class="${i<e.hoLocs.length?'on':''}"></i>`).join('')}<span class="small b">${e.hoLocs.length} de 5</span></div></div></div>
- <div class="grid g64" style="margin-top:18px"><div class="card pad"><div class="rowb" style="margin-bottom:12px"><h2>Mapa · ${esc(e.nombre.split(' ').slice(0,2).join(' '))}</h2><span class="small mut">${full?'Máximo alcanzado: quita una para agregar otra':cand?'Clic en el mapa para mover el punto naranja':'Clic en el mapa para marcar un punto'}</span></div>${mapSvg({click:'addHOLoc',pins,circles})}
- <div class="row small mut" style="gap:14px;margin-top:8px"><span><i class="sq" style="background:#2f6fed"></i>Registrada</span>${pendE.length?'<span><i class="sq" style="background:#7c3aed"></i>Propuesta por el trabajador</span>':''}${cand?'<span><i class="sq" style="background:#e07b00"></i>Nueva (sin guardar)</span>':''}<span><i class="sq" style="background:#64748b"></i>Oficina</span></div></div>
+ <div class="grid g64" style="margin-top:18px"><div class="card pad"><div class="rowb" style="margin-bottom:12px"><h2>Mapa ? ${esc(e.nombre.split(' ').slice(0,2).join(' '))}</h2><span class="small mut">${full?'M?ximo alcanzado: quita una para agregar otra':cand?'Clic en una flecha para ver el sitio exacto':'Clic en el mapa para marcar un punto'}</span></div>${mapSvg({click:'addHOLoc',pins,circles})}
+ <div class="row small mut" style="gap:14px;margin-top:8px"><span><i class="sq" style="background:#2f6fed"></i>Registrada</span>${pendE.length?'<span><i class="sq" style="background:#7c3aed"></i>Propuesta por el trabajador</span>':''}${cand?'<span><i class="sq" style="background:#e07b00"></i>Nueva (sin guardar)</span>':''}<span><i class="sq" style="background:#64748b"></i>Oficina</span></div><div class="small mut" style="margin-top:6px">Clic en la flecha de cualquier ubicaci?n para acercar al punto exacto.</div></div>
  <div class="card pad">${alta}
- ${pendE.map(r=>`<div class="hopend">${ic('phone',15)}<div class="grow"><b>Propuesta: “${esc(r.n)}”</b><div class="small mut">Desde su celular · ${fTs(r.ts)}</div></div><button class="btn sm red" onclick="hoRechDlg('${r.id}')">${ic('x',13)}</button><button class="btn sm pri" onclick="hoResp('${r.id}',true)">${ic('check',13)} Aprobar</button></div>`).join('')}
- ${e.hoLocs.map((l,i)=>`<div class="rowb list-item" style="padding:10px 0;gap:10px"><div class="row" style="gap:8px;flex-wrap:nowrap;min-width:0">${ic('pin',16)}<div style="min-width:0"><b>${esc(l.n)}</b><div class="small mut">${l.dir?esc(l.dir)+' · ':''}${l.src==='trab'?'propuesta por el trabajador':l.src==='rh'?'alta por RH':'registrada'}</div></div></div><div class="row small mut" style="flex-wrap:nowrap">radio ${S.cfg.radioHO} m <button class="btn sm red" onclick="hoQuitar('${e.id}',${i})">Quitar</button></div></div>`).join('')||'<p class="mut">Sin ubicaciones. Sin al menos una, no podrá checar en home office.</p>'}
- <div class="alert blue small" style="margin-top:12px">${ic('shield',16)}<div>La ubicación y la distancia de cada registro se guardan. Fuera del radio el registro se bloquea, igual que en la oficina.</div></div></div></div>`;
+ ${pendE.map(r=>`<div class="hopend">${ic('phone',15)}<div class="grow"><b>Propuesta: ?${esc(r.n)}?</b><div class="small mut">Desde su celular ? ${fTs(r.ts)}</div></div><button class="btn sm" onclick="hoVerPend('${r.id}')">${ic('map',13)} Ver</button><button class="btn sm red" onclick="hoRechDlg('${r.id}')">${ic('x',13)}</button><button class="btn sm pri" onclick="hoResp('${r.id}',true)">${ic('check',13)} Aprobar</button></div>`).join('')}
+ ${e.hoLocs.map((l,i)=>`<div class="rowb list-item" style="padding:10px 0;gap:10px"><div class="row" style="gap:8px;flex-wrap:nowrap;min-width:0">${ic('pin',16)}<div style="min-width:0"><b>${esc(l.n)}</b><div class="small mut">${l.dir?esc(l.dir)+' ? ':''}${l.src==='trab'?'propuesta por el trabajador':l.src==='rh'?'alta por RH':'registrada'}</div></div></div><div class="row small mut" style="flex-wrap:nowrap">radio ${S.cfg.radioHO} m <button class="btn sm" onclick="hoVer(${i})">${ic('map',13)} Ver sitio</button><button class="btn sm red" onclick="hoQuitar('${e.id}',${i})">Quitar</button></div></div>`).join('')||'<p class="mut">Sin ubicaciones. Sin al menos una, no podr? checar en home office.</p>'}
+  <div class="alert blue small" style="margin-top:12px">${ic('shield',16)}<div>La ubicación y la distancia de cada registro se guardan. Fuera del radio el registro se bloquea, igual que en la oficina.</div></div></div></div>`;
 }
 /* [BUSQUEDA REAL] las sugerencias de direccion salen de Geoapify (si hay llave) u OpenStreetMap,
    en lugar de una lista fija. Al elegir una, se marca su punto en el mapa (x/y de la maqueta). */
@@ -2550,7 +2601,7 @@ async function hoBuscarReal(txt){
   const key=hoKey();
   if(key){
     try{
-      const u='https://api.geoapify.com/v1/geocode/search?'+new URLSearchParams({text:txt,limit:'5',lang:'es',filter:'countrycode:mx',apiKey:key}).toString();
+      const u='https://api.geoapify.com/v1/geocode/search?'+new URLSearchParams({text:txt,limit:'5',lang:'es',filter:'countrycode:mx',bias:'proximity:32.5,-114.9',apiKey:key}).toString();
       const r=await fetch(u);
       if(r.ok){
         const j=await r.json();
@@ -2560,7 +2611,7 @@ async function hoBuscarReal(txt){
   }
   if(!res.length){
     try{
-      const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=es&countrycodes=mx&q='+encodeURIComponent(txt));
+      const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=es&countrycodes=mx&viewbox=-115.05,32.65,-114.75,32.35&q='+encodeURIComponent(txt));
       if(r.ok){
         const j=await r.json();
         res=(j||[]).map(x=>({ d:x.display_name, lat:+x.lat, lng:+x.lon }));
@@ -2571,19 +2622,23 @@ async function hoBuscarReal(txt){
   __hoRes=res.filter(x=>x.d&&isFinite(x.lat)&&isFinite(x.lng));
   const b=document.getElementById('hosug'); if(!b) return;
   b.innerHTML=__hoRes.length
-    ?__hoRes.map((x,i)=>`<button class="hosi" onmousedown="event.preventDefault();hoPickR(${i})">${ic('pin',14)}<span>${esc(x.d)}</span></button>`).join('')
+    ?__hoRes.map((x,i)=>`<button class="hosi" onmousedown="event.preventDefault();hoPickR(${i})">${ic('pin',14)}<span>${esc(x.d)}</span><span class="hosi-act">Marcar sitio</span></button>`).join('')
     :'<div class="hosi mut">Sin resultados. Marca el punto directo en el mapa.</div>';
 }
+/* Al elegir un resultado se guardan sus coordenadas exactas (sin redondeo) y se coloca la flecha. */
 function hoPickR(i){
   const x=__hoRes[i]; if(!x) return;
   const p=rjLl2Xy(x.lat,x.lng);
-  S.hoCand={ dir:x.d, x:p.x, y:p.y, n:'' };
+  S.hoCand={ dir:x.d, x:p.x, y:p.y, lat:x.lat, lng:x.lng, n:'' };
   render();
+  setTimeout(()=>rjEnfocar(x.lat,x.lng,'Nueva',x.d),350);
   const n=document.getElementById('hon'); if(n) n.focus();
 }
+function hoVer(i){const l=E(S.selHO).hoLocs[i];if(!l)return;const ll=rjLlOf(l);rjEnfocar(ll.lat,ll.lng,l.n,l.dir);}
+function hoVerPend(id){const r=S.hoReqs.find(x=>x.id===id);if(!r)return;const ll=rjLlOf(r);rjEnfocar(ll.lat,ll.lng,'Propuesta: '+r.n,r.dir);}
 function hoGuardar(){const e=E(S.selHO),c=S.hoCand;if(!c)return;if(e.hoLocs.length>=5)return toast('Máximo 5 ubicaciones de home office por persona.');
  const o=PLACES[0];if(Math.hypot(c.x-o.x,c.y-o.y)<o.radio+S.cfg.radioHO)return toast('Ese punto está en la oficina: no puede ser una ubicación de home office.');
- const dup=e.hoLocs.find(l=>Math.hypot(c.x-l.x,c.y-l.y)<=S.cfg.radioHO);if(dup)return toast(`Ese punto queda dentro de “${dup.n}”, que ya está registrada.`);const n=(c.n||'').trim()||'Ubicación '+(e.hoLocs.length+1);e.hoLocs.push({n,x:c.x,y:c.y,dir:c.dir,src:'rh'});S.hoCand=null;log('Configuración',`Agregó ubicación de home office "${n}" (${c.dir}) a ${e.nombre}`);render();toast(`Ubicación “${n}” guardada.`)}
+ const dup=e.hoLocs.find(l=>Math.hypot(c.x-l.x,c.y-l.y)<=S.cfg.radioHO);if(dup)return toast(`Ese punto queda dentro de “${dup.n}”, que ya está registrada.`);const n=(c.n||'').trim()||'Ubicación '+(e.hoLocs.length+1);e.hoLocs.push({n,x:c.x,y:c.y,lat:c.lat,lng:c.lng,dir:c.dir,src:'rh'});S.hoCand=null;log('Configuración',`Agregó ubicación de home office "${n}" (${c.dir}) a ${e.nombre}`);render();toast(`Ubicación “${n}” guardada.`)}
 function hoResp(id,ok,c){const r=S.hoReqs.find(x=>x.id===id),e=E(r.emp),ri=r.rep?e.hoLocs.findIndex(l=>l.n===r.rep):-1;if(ok&&ri<0&&e.hoLocs.length>=5)return toast(`${e.nombre.split(' ')[0]} ya tiene 5 ubicaciones. Quita una antes de aprobar.`);
  r.estado=ok?'aprobada':'rechazada';r.quien=curUser().nombre;r.tsR=now();if(c)r.c=c;if(ok){const nl={n:r.n,x:r.x,y:r.y,dir:`GPS del celular (± ${r.acc} m)`,src:'trab'};if(ri>=0)e.hoLocs[ri]=nl;else e.hoLocs.push(nl)}
  log('Configuración',`${ok?'Aprobó':'Rechazó'} la ubicación de home office "${r.n}" de ${e.nombre}${c?': '+c:''}`);avisoW(e.id,ok?`Ubicación “${r.n}” aprobada`:`Ubicación “${r.n}” rechazada`,ok?'Ya puedes checar ahí en tus días de home office.':(c?`RH: “${c}”`:'RH no la aprobó.'),ok?'':'err','sol');closeModal();render();toast(ok?`“${r.n}” aprobada: ya puede checar ahí en sus días de home office.`:'Ubicación rechazada. Se notificó al trabajador.')}
