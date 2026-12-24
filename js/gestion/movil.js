@@ -100,6 +100,12 @@ async function mvSend(){
   mv.sending=true; const ok=await mvCapture(v); mv.sending=false;
   if(ok){ mv.draft=''; const t2=document.getElementById('mv-txt'); if(t2) t2.value=''; mvLog(true); }
 }
+/* Varios archivos: de uno en uno, en el orden elegido */
+async function mvAttachAll(files){
+  const conv=mv.screen==='conv', id=mv.cur; mv.up=(mv.up||0)+1;
+  try{ for(const f of files){ if(conv) await mvMsgFile(f,id); else await mvAttach(f); } }
+  finally{ mv.up--; }
+}
 async function mvAttach(file){
   const s=document.getElementById('mv-sheet'); if(s) s.innerHTML=''; if(!file) return;
   if(file.size>8*1024*1024){ shareToast('El archivo pesa más de 8 MB.'); return; }
@@ -221,7 +227,7 @@ document.addEventListener('click',e=>{
   else if(mvChatTap(a,v)) return;
   else if(a==='send') mvSend();
   else if(a==='cmd') mvCommand(v);
-  else if(a==='att'){ document.getElementById('mv-sheet').innerHTML='<div class="mv-shade" data-m="attno"><div class="mv-sheet"><label>📷 Tomar foto<input type="file" accept="image/*" capture="environment"></label><label>🖼 Foto de la galería<input type="file" accept="image/*"></label><label>📄 Documento o PDF<input type="file"></label><button data-m="attno">Cancelar</button></div></div>'; }
+  else if(a==='att'){ document.getElementById('mv-sheet').innerHTML='<div class="mv-shade" data-m="attno"><div class="mv-sheet"><label>📷 Tomar foto<input type="file" accept="image/*" capture="environment"></label><label>🖼 Fotos de la galería<input type="file" accept="image/*" multiple></label><label>📄 Documentos o PDF<input type="file" multiple></label><button data-m="attno">Cancelar</button></div></div>'; }
   else if(a==='attno'){ if(e.target.closest('label')) return; document.getElementById('mv-sheet').innerHTML=''; }
   else if(a==='clas') mvClassify(v);
   else if(a==='magic'){ const x=mvPend()[0]; if(x) mvClassify(x.id); }
@@ -254,7 +260,7 @@ document.addEventListener('input',e=>{
   else if(t.dataset.w&&mv.w&&mv.w.d){ mv.w.d[t.dataset.w]=t.value; if(t.dataset.w==='d'){ const n=document.querySelector('#mv [data-m="next"]'); if(n) n.disabled=!t.value; } }
   else if(t.dataset.p&&mv.w){ mv.w[t.dataset.p]=t.value; mv.w.err=''; }
 });
-document.addEventListener('change',e=>{ const t=e.target; if(t.type!=='file'||!t.closest||!t.closest('#mv')) return; const f=t.files[0]; if(t.dataset.g) mvGroupPhoto(f); else if(mv.screen==='conv') mvMsgFile(f); else mvAttach(f); });
+document.addEventListener('change',e=>{ const t=e.target; if(t.type!=='file'||!t.closest||!t.closest('#mv')) return; const fs=Array.from(t.files||[]); t.value=''; if(t.dataset.g) mvGroupPhoto(fs[0]); else mvAttachAll(fs); });
 /* Que tocar los botones no esconda el teclado antes de que el toque cuente */
 document.addEventListener('mousedown',e=>{ if(e.target.closest&&e.target.closest('#mv [data-m="fin"],#mv [data-m="send"],#mv [data-m="msend"],#mv [data-m="cmd"],#mv [data-m="wipe"],#mv [data-m="other"]')) e.preventDefault(); });
 const mvTick=()=>{ try{ mvCheck(); }catch(e){ console.error('móvil',e); } };

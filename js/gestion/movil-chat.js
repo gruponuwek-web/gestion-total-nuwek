@@ -70,13 +70,15 @@ async function mvRead(){
 }
 async function mvMsgSend(){
   const id=mv.cur, t=document.getElementById('mv-msg'), txt=(t.value||'').trim(), files=(mv.files[id]||[]).slice();
-  if((!txt&&!files.length)||mv.sending) return; mv.sending=true;
+  if((!txt&&!files.length)||mv.sending) return;
+  if(mv.up){ shareToast('Espera un momento, todavía se están subiendo los archivos.'); return; }
+  mv.sending=true;
   let m=null; try{ m=await chSendMsg(id,txt,files,null); } finally{ mv.sending=false; }
   if(!m) return;
   mv.drafts[id]=''; mv.files[id]=[]; if(mv.cur===id){ const t2=document.getElementById('mv-msg'); if(t2) t2.value=''; mvChips(); mvConvLog(true); }
 }
-async function mvMsgFile(file){
-  const id=mv.cur, s=document.getElementById('mv-sheet'); if(s) s.innerHTML=''; if(!file) return;
+async function mvMsgFile(file,id){
+  const s=document.getElementById('mv-sheet'); if(s) s.innerHTML=''; if(!file) return;
   if(file.size>8*1024*1024){ shareToast('El archivo pesa más de 8 MB.'); return; }
   shareToast('Subiendo archivo…');
   try{ const ext=(file.name.split('.').pop()||'bin').toLowerCase().slice(0,8); const u=await dbUploadFile(file,'chat',ext,file.type); (mv.files[id]=mv.files[id]||[]).push({n:file.name,u}); if(mv.cur===id) mvChips(); }
