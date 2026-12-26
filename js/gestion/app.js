@@ -789,7 +789,7 @@ function shellOp(body){
         <button class="${view==='op_agenda'?'active':''}" onclick="openAgenda()">Agenda</button>
         <button class="${view==='op_kanban'?'active':''}" onclick="openKanban()">Kanban</button>
         <button class="${view==='op_desempeno'?'active':''}" onclick="go('op_desempeno')">Mi desempeño</button>
-        <button class="${view==='limpieza'?'active':''}" onclick="go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">🧹 Orden y limpieza</button>
+        <button class="${view==='limpieza'?'active':''}" onclick="typeof lzMenuGo==='function'?lzMenuGo():go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">Orden y limpieza${typeof lzMenuBadge==='function'?lzMenuBadge():''}</button>
       </div>
       ${sessionBar()}
     </div></div>
@@ -805,7 +805,7 @@ function shell(body){
         <button class="${view==='clientes'||view==='cliente'||view==='proyecto'||view==='wizard'?'active':''}" onclick="go('clientes')">Clientes</button>
         <button class="${view==='gestion'?'active':''}" onclick="openGestion()">Gestión</button>
         ${can('catalogos')?`<button class="${view==='catalogos'?'active':''}" onclick="go('catalogos')">Catálogos</button>`:''}
-        <button class="${view==='limpieza'?'active':''}" onclick="go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">🧹 Orden y limpieza</button>
+        <button class="${view==='limpieza'?'active':''}" onclick="typeof lzMenuGo==='function'?lzMenuGo():go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">Orden y limpieza${typeof lzMenuBadge==='function'?lzMenuBadge():''}</button>
       </div>
       ${sessionBar()}
     </div></div>

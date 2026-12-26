@@ -1,28 +1,35 @@
 /* ================== ORDEN Y LIMPIEZA · módulo nativo del portal ==================
-   Reconstruido de la maqueta del equipo conservando su lógica:
-   - Equipo: se jala de Personal de Nuwek; Dirección/Gerencia/Administración no entran al rol.
-   - Reglas: días del rol, cierre (18:00 por defecto), aviso 30 min antes, duración y exigir 100%.
-   - Rotación: se genera sin que nadie repita el mismo día en turnos seguidos ni dos veces la misma semana.
-   - Cada día: checklist de tareas, con reporte de faltantes por tarea.
+   Flujo:
+   - Configuración (solo administración): quién de Nuwek participa y qué tareas se revisan.
+   - Rotación: un ciclo es que pasen todos; en el ciclo siguiente nadie repite el mismo día de la semana.
+     El plan cubre siempre al menos 3 meses y se alarga solo.
+   - El día que te toca: aviso al frente de todo el portal 30 min antes de la salida (17:30),
+     pantalla con tus tareas, reporte de faltantes (texto + categoría) y avance en %.
+     Se puede editar hasta las 18:15; después queda cerrado con el % alcanzado.
+   - Cambios de día: se piden a un compañero y basta con que él acepte. Máximo 2 por plan de 3 meses.
    - Faltantes: lista compartida por categoría; Administración marca lo comprado.
-   - Cambios de turno: se piden (ceder o intercambiar) y Administración los aprueba o rechaza.
-   - Calendario del equipo y guardado en Supabase (limpieza_estado) con respaldo local.
-   Nunca pide contraseñas: solo usa la sesión del portal. */
+   Guardado en Supabase (limpieza_estado) con respaldo local. Nunca pide contraseñas. */
 const LP_DEF=['Tirar la basura','Vasos en su lugar','Papel de baño','Jabón de manos','Papelería completa','Mesa de comer adentro','Sillas blancas en su lugar'];
 const LP_DIAS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
 const LP_DC=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 const LP_MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const LP_CATS=['Limpieza','Baño','Cocina y comedor','Papelería','Herramientas','Otro'];
-const LP_NUNCA=['Dirección','Gerencia','Administración'];
-const LP_RDEF={dias:[0,1,2,3,4],cierre:'18:00',aviso:30,meses:2,completo:false};
-const LP_KEY='nuwekLimpieza', LP_AVISO='nuwekLimpiezaAviso';
+/* Reglas fijas (cuando llegue el módulo de Jornadas, la salida saldrá de ahí) */
+const LP_ROL_DIAS=[0,1,2,3,4];          // lunes a viernes
+const LP_SALIDA=18*60;                  // 18:00
+const LP_AVISO_MIN=30;                  // aviso 30 min antes de la salida
+const LP_CIERRE=18*60+15;               // se puede editar hasta las 18:15
+const LP_MESES=3;                       // el plan cubre al menos 3 meses
+const LP_MAXCAMBIOS=2;                  // cambios de día por persona por plan de 3 meses
+const LP_DESHACER_H=24;                 // horas para deshacer gratis un cambio aceptado
+const LP_KEY='nuwekLimpieza2', LP_AVISO='nuwekLimpiezaAviso';
 
-let lzAnimHasta=0, lzSheetEn=0;
+let lzAnimHasta=0;
 function lzA(d){ return Date.now()<lzAnimHasta?(' limpieza-anim'+(d?' limpieza-anim-'+d:'')):''; }
-let LZ=null, lzTab='hoy', lzMes=null, lzFiltro='', lzSheet=null, lzErr='', lzMissIdx=-1, lzLocal=false, lzSaveT=null;
+let LZ=null, lzTab='cal', lzMes=null, lzFiltro='', lzDia=null, lzFaltOpen=false, lzCat='', lzLocal=false, lzSaveT=null, lzCargando=false, lzCompra=null, lzCambio=null, lzCamMes=null;
 
 /* ---------- utilidades ---------- */
-function lzBlank(){ return {gente:[],personas:[],tareas:LP_DEF.slice(),reglas:Object.assign({},LP_RDEF),plan:null,cal:[],conf:false,falt:[],fcat:'Limpieza',cambios:[],added:[]}; }
+function lzBlank(){ return {v:2,part:{},tareas:LP_DEF.slice(),plan:null,cal:[],falt:[],cambios:[]}; }
 const lzE = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 function lzPad(n){ return String(n).padStart(2,'0'); }
 function lzKey(d){ return d.getFullYear()+'-'+lzPad(d.getMonth()+1)+'-'+lzPad(d.getDate()); }
@@ -30,362 +37,561 @@ function lzParse(s){ const [a,b,c]=String(s).split('-').map(Number); return new 
 function lzHoy(){ return lzKey(new Date()); }
 function lzWd(d){ return (d.getDay()+6)%7; }
 function lzAdD(d,n){ return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n); }
-function lzToMin(t){ const [h,m]=String(t||'0:0').split(':').map(Number); return h*60+(m||0); }
 function lzAhora(){ const d=new Date(); return d.getHours()*60+d.getMinutes(); }
 function lzHhmm(m){ return lzPad(Math.floor(m/60))+':'+lzPad(m%60); }
 function lzLarga(s){ const d=lzParse(s); return LP_DIAS[lzWd(d)]+' '+d.getDate()+' de '+LP_MES[d.getMonth()].toLowerCase(); }
 function lzCorta(s){ const d=lzParse(s); return LP_DIAS[lzWd(d)].slice(0,3)+' '+d.getDate()+' '+LP_MES[d.getMonth()].slice(0,3).toLowerCase(); }
 function lzPct(a){ return a&&a.t.length?Math.round(a.t.filter(t=>t.h).length*100/a.t.length):0; }
-function lzNm(a){ return (a&&a.nom)||'—'; }
 function lzFirst(n){ return String(n||'').split(' ')[0]; }
 function lzIni(n){ return String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase(); }
-function lzMe(){ return String(((store.person&&store.person(currentUser))||{}).name||'').trim(); }
-function lzR(){ return LZ.plan?LZ.plan.reglas:LZ.reglas; }
-function lzCierre(){ return lzToMin(lzR().cierre||'18:00'); }
+function lzStaff(){ return (store.activeStaff?store.activeStaff():(store.d.staff||[])).filter(u=>u&&u.name); }
+function lzU(uid){ return (store.d.staff||[]).find(u=>u.id===uid)||null; }
+/* quién soy: solo personal de Nuwek con sesión (nunca clientes) */
+function lzYo(){ try{ if(window.CLIENT_ONLY||typeof session==='undefined'||!session) return ''; return lzU(currentUser)?currentUser:''; }catch(_){ return ''; } }
+function lzNom(uid,resp){ const u=lzU(uid); return String((u&&u.name)||resp||'—').trim(); }
+function lzNm(a){ return a?lzNom(a.uid,a.nom):'—'; }
+function lzEsAdm(uid){ const u=lzU(uid); return !!u&&(u.perm==='gerencia'||u.perm==='gerente'); }
+function lzParticipa(u){ const p=(LZ.part||{})[u.id]; return p===undefined?!(u.perm==='gerencia'||u.perm==='gerente'):!!p; }
 function lzAsig(f){ return (LZ.cal||[]).find(a=>a.f===f)||null; }
-function lzNunca(g){ return LP_NUNCA.indexOf(g.pue)>=0; }
-function lzEnRol(n){ return (LZ.personas||[]).indexOf(n)>=0; }
-function lzEsAdm(nombre){
-  const u=(store.d.staff||[]).find(x=>String(x.name||'').trim()===String(nombre||'').trim());
-  if(u) return u.perm==='gerencia'||u.perm==='gerente';
-  const g=(LZ.gente||[]).find(x=>x.n===nombre);
-  return !!(g&&g.adm);
-}
+/* un día se cierra solo: los pasados, y hoy después de las 18:15 */
+function lzCerrado(a){ const h=lzHoy(); return a.f<h||(a.f===h&&lzAhora()>=LP_CIERRE); }
+function lzEditable(a){ return !!a&&a.uid===lzYo()&&a.f===lzHoy()&&!lzCerrado(a); }
 function lzFaltPend(){ return (LZ.falt||[]).filter(x=>!x.c).length; }
-function lzSemana(s){ const d=lzParse(s); return lzKey(lzAdD(d,-lzWd(d))); }
+function lzOrden(l){ return l.slice().sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0); }
 
 /* ---------- cargar / guardar ---------- */
-function lzSeed(){
-  if(!LZ) return;
-  if((LZ.gente||[]).length) return;
-  const seen={};
-  LZ.gente=(store.d.staff||[]).filter(u=>u.active!==false&&u.name).map(u=>{
-    const pue=u.perm==='gerencia'?'Gerencia':u.perm==='gerente'?'Administración':'Equipo';
-    return {n:String(u.name).trim(),pue,rol:pue==='Equipo',adm:pue!=='Equipo'};
-  }).filter(g=>{ if(seen[g.n]) return false; seen[g.n]=1; return true; });
-}
-async function lzLoad(){
-  let est=null, desdeBase=false;
-  if(typeof dbLoadLimpieza==='function'){ est=await dbLoadLimpieza(); desdeBase=!!est; }
-  if(!est){ try{ est=JSON.parse(localStorage.getItem(LP_KEY)||'null'); }catch(_){ est=null; } lzLocal=!desdeBase; }
-  LZ=est?Object.assign(lzBlank(),est):lzBlank();
-  lzSeed();
-  if(!lzMes) lzMes=lzHoy().slice(0,7);
-  render();
+async function lzLoad(silencio){
+  if(lzCargando) return; lzCargando=true;
+  try{
+    let est=null, desdeBase=false;
+    if(typeof dbLoadLimpieza==='function'){ est=await dbLoadLimpieza(); if(est&&est.v!==2) est=null; desdeBase=!!est; }
+    if(!est){ try{ est=JSON.parse(localStorage.getItem(LP_KEY)||'null'); }catch(_){ est=null; } }
+    lzLocal=!desdeBase;
+    LZ=est?Object.assign(lzBlank(),est):lzBlank();
+    if(!lzMes) lzMes=lzHoy().slice(0,7);
+    if(lzExtender()) lzSave();
+  }finally{ lzCargando=false; }
+  if(silencio){ lzMenuRefresh(); if(typeof view!=='undefined'&&view==='limpieza') render(); }
+  else render();
 }
 function lzSave(){
-  clearTimeout(lzSaveT);
+  clearTimeout(lzSaveT); lzGuardando=true;
   lzSaveT=setTimeout(async()=>{
     try{ localStorage.setItem(LP_KEY,JSON.stringify(LZ)); }catch(_){}
     if(typeof dbSaveLimpieza==='function'){ const ok=await dbSaveLimpieza(LZ); lzLocal=!ok; }
+    lzGuardando=false; lzSyncEn=Date.now();
   },700);
 }
 function lzTouch(){ lzSave(); render(); }
-function lzReload(){ lzSheet=null; lzLoad(); }
-function lzSetTab(k){ lzTab=k; lzSheet=null; lzAnimHasta=Date.now()+600; render(); }
+/* Se pone al día solo con lo que guardó el resto del equipo (cuando hay base de datos).
+   No interrumpe: se salta si hay un guardado en curso, una ventana abierta o alguien escribiendo. */
+let lzSyncEn=0, lzGuardando=false;
+async function lzSync(){
+  if(lzLocal||lzCargando||lzGuardando||lzFaltOpen||lzCompra||lzCambio||typeof dbLoadLimpieza!=='function'||document.hidden) return;
+  if(Date.now()-lzSyncEn<25000) return; lzSyncEn=Date.now();
+  const ae=document.activeElement; if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+  const est=await dbLoadLimpieza(); if(!est||est.v!==2||lzGuardando) return;
+  if(JSON.stringify(est)===JSON.stringify(LZ)) return;
+  LZ=Object.assign(lzBlank(),est); lzMenuRefresh();
+  if(typeof view!=='undefined'&&view==='limpieza') render();
+}
+function lzSetTab(k){ lzTab=k; lzDia=null; lzFaltOpen=false; lzCompra=null; lzCambio=null; lzCat=''; lzAnimHasta=Date.now()+600; render(); }
 
-/* ---------- plan: generar, validar, cierre ---------- */
-function lzGenerar(){
-  const r=lzR(), h=lzParse(lzHoy()), lim=new Date(h.getFullYear(),h.getMonth()+(+r.meses||2),h.getDate()), N=LZ.personas.length, D=r.dias.length;
-  let d=lzAdD(h,-lzWd(h)), k=0; const cal=[];
-  while(d<=lim||lzWd(d)!==0){
-    if(r.dias.indexOf(lzWd(d))>=0){
-      const p=(k+(N%D===0?Math.floor(k/N):0))%N;
-      cal.push({f:lzKey(d),nom:LZ.personas[p],t:(LZ.tareas||[]).map(n=>({n,h:false})),fin:false,auto:false,finEn:null});
-      k++;
+/* ---------- rotación ---------- */
+/* Reparte un ciclo: cada lugar (día de la semana) a una persona que NO tuvo ese mismo día
+   en su turno anterior. «orden» va de quien lleva más tiempo sin turno a quien menos. */
+function lzCasar(wds, orden, ult){
+  const n=wds.length, res=new Array(n), usado={}; let pasos=0;
+  const dfs=i=>{
+    if(i===n) return true; if(++pasos>40000) return false;
+    for(const u of orden){
+      if(usado[u]) continue; if(ult[u]&&ult[u].wd===wds[i]) continue;
+      usado[u]=1; res[i]=u; if(dfs(i+1)) return true; usado[u]=0;
     }
-    d=lzAdD(d,1);
+    return false;
+  };
+  return dfs(0)?res:orden.slice();
+}
+/* Genera ciclos completos desde «desde» hasta cubrir «hasta», respetando el historial «base». */
+function lzArmar(base, desde, hasta, personas){
+  const ult={}; lzOrden(base).forEach(a=>{ ult[a.uid]={f:a.f,wd:lzWd(lzParse(a.f))}; });
+  let d=desde; const out=[];
+  const sig=()=>{ while(LP_ROL_DIAS.indexOf(lzWd(d))<0) d=lzAdD(d,1); const r=d; d=lzAdD(d,1); return r; };
+  for(let g=0;g<300;g++){
+    const dias=personas.map(()=>sig());
+    const orden=personas.slice().sort((a,b)=>{ const x=(ult[a]||{}).f||'', y=(ult[b]||{}).f||''; return x<y?-1:x>y?1:personas.indexOf(a)-personas.indexOf(b); });
+    const quien=lzCasar(dias.map(lzWd), orden, ult);
+    dias.forEach((s,i)=>{ const u=quien[i], f=lzKey(s); out.push({f,uid:u,nom:lzNom(u),t:(LZ.tareas||[]).map(n=>({n,h:false})),finEn:null}); ult[u]={f,wd:lzWd(s)}; });
+    if(dias[dias.length-1]>=hasta) break;
   }
-  return cal;
+  return out;
 }
-/* nadie repite el mismo día en turnos seguidos ni dos veces la misma semana */
+function lzHorizonte(){ const h=lzParse(lzHoy()); return new Date(h.getFullYear(),h.getMonth()+LP_MESES,h.getDate()); }
+/* el plan siempre cubre 3 meses hacia adelante: si se quedó corto, agrega ciclos */
+function lzExtender(){
+  if(!LZ||!LZ.plan||!(LZ.cal||[]).length) return false;
+  const per=(LZ.plan.personas||[]).filter(u=>lzU(u)); if(per.length<2) return false;
+  const cal=lzOrden(LZ.cal), fin=lzParse(cal[cal.length-1].f), hasta=lzHorizonte();
+  if(fin>=hasta) return false;
+  const h=lzParse(lzHoy()), ini=lzAdD(fin,1);
+  LZ.cal=cal.concat(lzArmar(cal, ini<h?h:ini, hasta, per));
+  return true;
+}
+/* nadie repite el mismo día de la semana en turnos seguidos */
 function lzValida(cal){
-  const g={};
-  (cal||[]).forEach(a=>{ (g[lzNm(a)]=g[lzNm(a)]||[]).push(a); });
-  return Object.keys(g).every(n=>{
-    const l=g[n].slice().sort((a,b)=>a.f<b.f?-1:1);
-    for(let i=1;i<l.length;i++){
-      if(lzWd(lzParse(l[i].f))===lzWd(lzParse(l[i-1].f))) return false;
-      if(lzSemana(l[i].f)===lzSemana(l[i-1].f)) return false;
-    }
-    return true;
-  });
+  const g={}; lzOrden(cal||[]).forEach(a=>{ (g[a.uid]=g[a.uid]||[]).push(a); });
+  return Object.keys(g).every(u=>g[u].every((a,i)=>!i||lzWd(lzParse(a.f))!==lzWd(lzParse(g[u][i-1].f))));
 }
-function lzAutoCierre(){
-  const h=lzHoy(), m=lzAhora(), c=lzCierre();
-  (LZ.cal||[]).forEach(a=>{ if(!a.fin&&(a.f<h||(a.f===h&&m>=c))){ a.fin=true; a.auto=true; a.finEn=a.f+'T'+lzR().cierre; } });
+function lzPlanDesfasado(){
+  if(!LZ.plan) return false;
+  const a=lzStaff().filter(lzParticipa).map(u=>u.id).sort().join(), b=(LZ.plan.personas||[]).slice().sort().join();
+  return a!==b;
 }
 function lzGenerarPlan(){
-  const per=(LZ.gente||[]).filter(g=>g.rol&&!lzNunca(g)).map(g=>g.n);
-  if(per.length<2){ alert('Se necesitan al menos 2 personas en el rol.'); return; }
-  if(lzR().dias.length<1){ alert('Elige al menos un día para el rol.'); return; }
-  if(!confirm('Se generará el plan para '+per.length+' personas, días: '+(lzR().dias.slice().sort().map(i=>LP_DC[i]).join(', '))+', cierre '+lzR().cierre+'. ¿Continuar?')) return;
-  LZ.personas=per;
-  const hist=(LZ.cal||[]).filter(a=>a.fin), set=new Set(hist.map(a=>a.f)), h=lzHoy();
-  const nuevo=lzGenerar().filter(a=>a.f>=h&&!set.has(a.f));
-  LZ.cal=hist.concat(nuevo).sort((a,b)=>a.f<b.f?-1:1);
-  LZ.plan={reglas:JSON.parse(JSON.stringify(lzR())),personas:per.slice(),
-    nunca:(LZ.gente||[]).filter(lzNunca).map(g=>g.n), fuera:(LZ.gente||[]).filter(g=>!lzNunca(g)&&!g.rol).map(g=>g.n),
-    creado:lzHoy()+'T'+lzHhmm(lzAhora()), por:lzMe()||'Administración', desde:(nuevo[0]||{}).f||h, hasta:(nuevo[nuevo.length-1]||{}).f||h};
-  LZ.conf=true; LZ.cambios=[]; lzTab='hoy'; lzSheet=null;
-  shareToast(lzValida(nuevo)?('Plan generado: '+nuevo.length+' días'):'Alerta: la rotación no cumple la regla (hay más días que personas)');
+  if(!lzEsAdm(lzYo())) return;
+  const per=lzStaff().filter(lzParticipa).map(u=>u.id);
+  if(per.length<2){ alert('Se necesitan al menos 2 personas participando.'); return; }
+  const h=lzHoy(), hayHoy=!!lzAsig(h);
+  if(!confirm((LZ.plan?'Se actualizará el plan':'Se generará el plan')+' con '+per.length+' personas, de lunes a viernes, para los próximos '+LP_MESES+' meses.'+(LZ.plan?'\n\nLo ya pasado se conserva; los turnos futuros se vuelven a repartir y se cancelan los cambios pendientes.':'')+'\n\n¿Continuar?')) return;
+  const hist=lzOrden((LZ.cal||[]).filter(a=>a.f<=h));
+  const desde=(hayHoy||lzAhora()>=LP_CIERRE)?lzAdD(lzParse(h),1):lzParse(h);
+  const nuevo=lzArmar(hist, desde, lzHorizonte(), per);
+  LZ.cal=hist.concat(nuevo);
+  LZ.plan={personas:per.slice(), desde:(LZ.plan&&LZ.plan.desde)||(nuevo[0]||{}).f||h, act:h+'T'+lzHhmm(lzAhora()), por:lzYo()};
+  (LZ.cambios||[]).forEach(c=>{ if(c.est==='pend') c.est='canc'; if(c.est==='ok') c.okEn=null; });
+  lzTab='cal'; lzDia=null; lzMes=h.slice(0,7);
+  shareToast('Plan listo: '+nuevo.length+' turnos hasta el '+lzCorta(nuevo[nuevo.length-1].f));
   lzTouch();
 }
+/* si cambian las tareas, los días que aún no empiezan toman la lista nueva */
+function lzSyncTareas(){
+  const h=lzHoy();
+  (LZ.cal||[]).forEach(a=>{ if(a.f>h||(a.f===h&&!lzCerrado(a)&&!a.t.some(t=>t.h))) a.t=(LZ.tareas||[]).map(n=>({n,h:false})); });
+}
+
+/* ---------- cambios de día ---------- */
+function lzBloque(f){
+  const a=lzParse((LZ.plan&&LZ.plan.desde)||lzHoy()), b=lzParse(f);
+  const m=(b.getFullYear()-a.getFullYear())*12+(b.getMonth()-a.getMonth())-(b.getDate()<a.getDate()?1:0);
+  return Math.floor(m/LP_MESES);
+}
+/* Estados de una solicitud: pend (esperando), ok (aceptada), no (rechazada), canc (cancelada), des (deshecha).
+   Una pendiente caduca sola cuando llega el primero de los dos días: «hoy» ya no se cambia. */
+function lzCamMin(c){ return c.a.f<c.b.f?c.a.f:c.b.f; }
+function lzCamPend(c){ return c.est==='pend'&&lzCamMin(c)>lzHoy(); }
+function lzCamEst(c){ return c.est==='pend'&&!lzCamPend(c)?'cad':c.est; }
+/* cupo: se le cuenta a quien pide. Cuentan las pendientes y las aceptadas; rechazada, cancelada, caducada o deshecha lo devuelven */
+function lzCambiosUsados(uid){ const bl=lzBloque(lzHoy()); return (LZ.cambios||[]).filter(c=>c.por===uid&&(lzCamPend(c)||c.est==='ok')&&lzBloque(c.en)===bl).length; }
+function lzEnCambio(f){ return (LZ.cambios||[]).some(c=>lzCamPend(c)&&(c.a.f===f||c.b.f===f)); }
+function lzPedidosAMi(){ const yo=lzYo(); return (LZ.cambios||[]).filter(c=>lzCamPend(c)&&c.b.uid===yo); }
+function lzCamOpciones(f){
+  const h=lzHoy(), yo=lzYo(), lim=lzKey(lzAdD(lzParse(f),28)), ini=lzKey(lzAdD(lzParse(f),-28));
+  return lzOrden((LZ.cal||[]).filter(o=>o.f>h&&o.f>=ini&&o.f<=lim&&o.uid!==yo&&!lzEnCambio(o.f)));
+}
+function lzCambioOpen(f){ const a=lzAsig(f); if(!a||a.uid!==lzYo()||f<=lzHoy()||lzEnCambio(f)||lzCambiosUsados(lzYo())>=LP_MAXCAMBIOS) return; lzCambio={de:f,con:null,q:''}; render(); setTimeout(()=>{ const e=document.getElementById('lpx-q'); if(e) e.focus(); },30); }
+function lzCambioClose(){ lzCambio=null; render(); }
+function lzCambioElegir(f2){ if(!lzCambio) return; lzCambio.con=f2; const g=document.getElementById('lpx-grid'), y=g?g.scrollTop:0; render(); lzCambioFiltro(lzCambio.q||''); const g2=document.getElementById('lpx-grid'); if(g2) g2.scrollTop=y; }
+function lzPedir(){
+  if(!lzCambio||!lzCambio.con) return;
+  const yo=lzYo(), mio=lzAsig(lzCambio.de), otro=lzAsig(lzCambio.con), h=lzHoy();
+  if(!mio||!otro||mio.uid!==yo||otro.uid===yo||mio.f<=h||otro.f<=h||lzEnCambio(mio.f)||lzEnCambio(otro.f)||lzCambiosUsados(yo)>=LP_MAXCAMBIOS){ lzCambio=null; shareToast('Ya no se puede pedir ese cambio'); render(); return; }
+  LZ.cambios.push({id:Date.now().toString(36), a:{f:mio.f,uid:mio.uid}, b:{f:otro.f,uid:otro.uid}, est:'pend', por:yo, en:h, okEn:null});
+  lzCambio=null; shareToast('Solicitud enviada a '+lzFirst(lzNm(otro))); lzTouch(); lzMenuRefresh();
+}
+function lzCamSwap(A,B){ const u=A.uid, n=A.nom; A.uid=B.uid; A.nom=B.nom; B.uid=u; B.nom=n; }
+function lzAceptar(id){
+  const c=(LZ.cambios||[]).find(x=>x.id===id); if(!c||!lzCamPend(c)||c.b.uid!==lzYo()) return;
+  const A=lzAsig(c.a.f), B=lzAsig(c.b.f);
+  if(!A||!B||A.uid!==c.a.uid||B.uid!==c.b.uid){ c.est='canc'; shareToast('Ya no se puede: ese turno cambió'); lzTouch(); return; }
+  if(!confirm('Te tocará el '+lzLarga(A.f)+' y a '+lzFirst(lzNm(A))+' el '+lzLarga(B.f)+'.\n\n¿Aceptar el cambio?')) return;
+  lzCamSwap(A,B); c.est='ok'; c.okEn=Date.now(); shareToast('Cambio aceptado: ahora te toca el '+lzCorta(A.f));
+  if(lzDia){ lzDia=null; lzTab='cal'; lzMes=A.f.slice(0,7); }   // ese día ya no es tuyo: de vuelta al calendario
+  lzTouch(); lzMenuRefresh();
+}
+function lzRechazar(id){ const c=(LZ.cambios||[]).find(x=>x.id===id); if(!c||!lzCamPend(c)||c.b.uid!==lzYo()) return; c.est='no'; shareToast('Cambio rechazado'); lzTouch(); lzMenuRefresh(); }
+function lzCancelar(id){ const c=(LZ.cambios||[]).find(x=>x.id===id); if(!c||!lzCamPend(c)||c.por!==lzYo()) return; c.est='canc'; shareToast('Solicitud cancelada'); lzTouch(); }
+/* deshacer gratis: cualquiera de los dos, dentro de las 24 h de aceptado y mientras ninguno de los dos días haya llegado */
+function lzCamHorasDeshacer(c){
+  const yo=lzYo(); if(c.est!=='ok'||!c.okEn||(yo!==c.a.uid&&yo!==c.b.uid)) return 0;
+  const A=lzAsig(c.a.f), B=lzAsig(c.b.f); if(!A||!B||A.uid!==c.b.uid||B.uid!==c.a.uid||lzCamMin(c)<=lzHoy()) return 0;
+  const ms=LP_DESHACER_H*3600000-(Date.now()-c.okEn); return ms>0?Math.max(1,Math.ceil(ms/3600000)):0;
+}
+function lzDeshacer(id){
+  const c=(LZ.cambios||[]).find(x=>x.id===id); if(!c||!lzCamHorasDeshacer(c)) return;
+  if(!confirm('Se deshace el cambio: '+lzNom(c.a.uid)+' regresa al '+lzLarga(c.a.f)+' y '+lzNom(c.b.uid)+' al '+lzLarga(c.b.f)+'.\n\nNo le cuenta a nadie como cambio usado. ¿Deshacer?')) return;
+  lzCamSwap(lzAsig(c.a.f),lzAsig(c.b.f)); c.est='des'; c.desPor=lzYo(); shareToast('Cambio deshecho'); lzTouch();
+}
+function lzCamTag(c){ const e=lzCamEst(c); return e==='pend'?'<span class="limpieza-tag pend">Esperando respuesta</span>':e==='ok'?'<span class="limpieza-tag ok">Aceptado</span>':e==='no'?'<span class="limpieza-tag no">Rechazado</span>':e==='des'?'<span class="limpieza-tag">Deshecho</span>':e==='cad'?'<span class="limpieza-tag">Caducó sin respuesta</span>':'<span class="limpieza-tag">Cancelado</span>'; }
 
 /* ---------- vistas ---------- */
 function limpiezaView(){
-  if(!LZ){ if(typeof lzLoad==='function') setTimeout(lzLoad,0); return `<div class="limpieza-card${lzA()}">Cargando el rol de limpieza…</div>`; }
-  lzAutoCierre();
-  lzAviso();
-  const tabs=[['hoy','🏠 Hoy'],['falt','🧺 Faltantes',lzFaltPend()],['cal','📅 Calendario'],['equipo','⚙️ Equipo y reglas']];
+  if(!LZ){ setTimeout(()=>lzLoad(),0); return `<div class="limpieza-card${lzA()}">Cargando el rol de limpieza…</div>`; }
+  const adm=lzEsAdm(lzYo());
+  if((lzTab==='equipo'&&!adm)||['cal','falt','equipo'].indexOf(lzTab)<0) lzTab='cal';
+  if(lzDia) return `<div class="limpieza-wrap">${lzViewDia()}</div>`;
+  const tabs=[['cal','📅 Calendario',lzPedidosAMi().length],['falt','🧺 Faltantes',lzFaltPend()]];
+  if(adm) tabs.push(['equipo','⚙️ Configuración']);
   return `<div class="limpieza-wrap">
-    <div class="limpieza-head"><div>
-      <span class="limpieza-eyebrow">Actividades · Orden y limpieza</span>
-      <h3 class="limpieza-title">🧹 Orden y limpieza</h3>
-      <div class="limpieza-sub">Turnos del equipo, tareas del día y faltantes · <b>${lzE(lzMe()||'—')}</b>${lzEsAdm(lzMe())?' · administración':''} · ${lzLocal?'● Solo este navegador':'✓ Sincronizado con el equipo'}</div>
-    </div><div class="limpieza-btnrow"><button class="btn ghost sm" onclick="lzReload()">↻ Actualizar</button></div></div>
-    <div class="limpieza-tabs">${tabs.map(([k,l,n])=>`<button class="limpieza-tab${lzTab===k?' on':''}" onclick="lzSetTab('${k}')">${l}${n?`<span class="n">${n}</span>`:''}</button>`).join('')}</div>
-    ${!LZ.conf&&lzTab!=='equipo'?`<div class="limpieza-note">📌 Aún no hay plan de limpieza. Ve a <b>Equipo y reglas</b> para generarlo.</div>`:''}
-    ${lzTab==='hoy'?lzViewHoy():lzTab==='falt'?lzViewFalt():lzTab==='cal'?lzViewCal():lzViewEquipo()}
-  </div>${lzSheet?lzDrawer():''}`;
+    <div class="subnav">${tabs.map(([k,l,n])=>`<button class="${lzTab===k?'active':''}" onclick="lzSetTab('${k}')">${l}${n?` <span class="limpieza-n">${n}</span>`:''}</button>`).join('')}</div>
+    <div class="limpieza-head"><div class="op-hello">
+      <h2>Orden y limpieza</h2>
+      <div class="muted">Turnos del equipo, tareas del día y faltantes · <b>${lzE(lzNom(lzYo()))}</b>${adm?' · administración':''} · ${lzLocal?'● Solo este navegador':'✓ Sincronizado con el equipo'}</div>
+    </div></div>
+    ${!LZ.plan&&lzTab!=='equipo'?`<div class="limpieza-note">📌 Aún no hay plan de limpieza. ${adm?'Ve a <b>Configuración</b> para generarlo.':'Administración lo genera en Configuración.'}</div>`:''}
+    ${lzTab==='falt'?lzViewFalt():lzTab==='cal'?lzViewCal():lzViewEquipo()}
+  </div>`;
 }
-function lzBanner(){
-  const h=lzHoy(), a=lzAsig(h), m=lzAhora(), c=lzCierre(), yo=lzMe();
-  if(!a) return `<div class="limpieza-ban ok"><span><b>Hoy no hay turno</b><br><span>No hay limpieza asignada para hoy.</span></span></div>`;
-  if(a.nom===yo){
-    if(!a.fin){ const left=c-m;
-      return left<=lzR().aviso
-        ? `<button class="limpieza-ban urg" onclick="lzDiaOpen('${h}')"><span><b>⏰ Quedan ${left} min</b><br><span>Llevas ${lzPct(a)}% · cierra a las ${lzR().cierre}</span></span><span class="go">Abrir →</span></button>`
-        : `<button class="limpieza-ban ok" onclick="lzDiaOpen('${h}')"><span><b>Hoy te toca</b><br><span>Llevas ${lzPct(a)}% · cierra a las ${lzR().cierre}</span></span><span class="go">Actividades →</span></button>`;
-    }
-    if(a.auto) return `<button class="limpieza-ban miss" onclick="lzDiaOpen('${h}')"><span><b>No finalizaste a tiempo</b><br><span>Se cerró con ${lzPct(a)}%</span></span></button>`;
-    return `<button class="limpieza-ban done" onclick="lzDiaOpen('${h}')"><span><b>Hoy: finalizado ✓</b><br><span>${lzPct(a)}% completado</span></span></button>`;
-  }
-  if(lzEsAdm(yo)){
-    if(a.auto) return `<button class="limpieza-ban miss" onclick="lzDiaOpen('${h}')"><span><b>${lzE(lzNm(a))} no finalizó</b><br><span>${lzPct(a)}%</span></span><span class="go">Ver →</span></button>`;
-    if(a.fin) return `<button class="limpieza-ban done" onclick="lzDiaOpen('${h}')"><span><b>${lzE(lzNm(a))} ya finalizó ✓</b><br><span>${lzPct(a)}%</span></span></button>`;
-    if(c-m<=lzR().aviso) return `<button class="limpieza-ban urg" onclick="lzDiaOpen('${h}')"><span><b>En riesgo: ${lzE(lzNm(a))}</b><br><span>${lzPct(a)}% · faltan ${c-m} min</span></span><span class="go">Ver →</span></button>`;
-  }
-  return `<button class="limpieza-ban" onclick="lzDiaOpen('${h}')"><span>Hoy le toca a <b>${lzE(lzNm(a))}</b> · ${lzPct(a)}%${lzEnRol(yo)?'':' · <span>no estás en el rol de este plan</span>'}</span><span class="go">Ver →</span></button>`;
+function lzCambioTxt(c){ return `<b>${lzE(lzFirst(lzNom(c.a.uid)))}</b> ${lzE(lzCorta(c.a.f))} ⇄ <b>${lzE(lzFirst(lzNom(c.b.uid)))}</b> ${lzE(lzCorta(c.b.f))}`; }
+/* lo que acompaña al calendario: solicitudes que me hicieron (arriba) y mis cambios + resumen de administración (abajo) */
+function lzCalArriba(){
+  const pedidos=lzPedidosAMi(); if(!pedidos.length) return '';
+  return `<div class="limpieza-card${lzA()}"><h3>Te piden un cambio de día</h3><ul class="limpieza-mini">${pedidos.map(c=>`<li><span><b>${lzE(lzFirst(lzNom(c.a.uid)))}</b> te propone: tú el <b>${lzE(lzCorta(c.a.f))}</b> y ${lzE(lzFirst(lzNom(c.a.uid)))} tu ${lzE(lzCorta(c.b.f))}</span><span style="display:flex;gap:5px"><button class="btn ghost sm" onclick="lzRechazar('${c.id}')">No</button><button class="btn sm" onclick="lzAceptar('${c.id}')">Aceptar</button></span></li>`).join('')}</ul></div>`;
 }
-function lzViewHoy(){
-  const h=lzHoy(), a=lzAsig(h);
-  const prox=(LZ.cal||[]).filter(x=>x.nom===lzMe()&&x.f>h&&!x.fin).sort((x,y)=>x.f<y.f?-1:1);
-  const mis=(LZ.cambios||[]).filter(c=>c.a.n===lzMe()||c.b.n===lzMe()).slice(-4).reverse();
-  const tag=c=>c.est==='pend'?'<span class="limpieza-tag pend">En revisión</span>':c.est==='ok'?'<span class="limpieza-tag ok">Aprobado</span>':'<span class="limpieza-tag no">Rechazado</span>';
-  return `<div${lzA()}>${lzBanner()}</div>
-    <div class="limpieza-card${lzA(2)}" style="margin-top:12px">
-      <h3>Tu próximo turno</h3>
-      <div class="limpieza-sub">${prox.length?`Es el <b>${lzE(lzLarga(prox[0].f))}</b>· toca un día del calendario para ver los detalles.`:'No tienes turnos futuros en este plan.'}</div>
-      <div class="limpieza-bar"><button class="btn ghost sm" onclick="lzSetTab('cal')">📅 Ver calendario</button></div>
-    </div>
-    ${mis.length?`<div class="limpieza-card${lzA(3)}" style="margin-top:12px"><h3>Mis cambios de turno</h3><ul class="limpieza-mini">${mis.map(c=>`<li><span>${lzE(lzFirst(c.a.n))} ${lzE(lzCorta(c.a.f))} ⇄ ${lzE(lzFirst(c.b.n))} ${lzE(lzCorta(c.b.f))}</span>${tag(c)}</li>`).join('')}</ul></div>`:''}
-    ${lzEsAdm(lzMe())?`<div style="margin-top:12px">${lzAdminBox()}</div>`:''}`;
+function lzCalAbajo(){
+  const yo=lzYo();
+  const mis=(LZ.cambios||[]).filter(c=>c.por===yo||(c.b.uid===yo&&c.est!=='pend')).slice(-5).reverse();
+  return mis.length?`<div class="limpieza-card${lzA(2)}"><h3>Mis cambios de día <span class="limpieza-tag">${lzCambiosUsados(yo)} de ${LP_MAXCAMBIOS} usados</span></h3><ul class="limpieza-mini">${mis.map(c=>{ const hd=lzCamHorasDeshacer(c); return `<li><span>${lzCambioTxt(c)}</span><span style="display:flex;gap:6px;align-items:center">${lzCamTag(c)}${lzCamPend(c)&&c.por===yo?`<button class="btn ghost sm" onclick="lzCancelar('${c.id}')">Cancelar</button>`:''}${hd?`<button class="btn ghost sm" title="Gratis: no cuenta como cambio usado" onclick="lzDeshacer('${c.id}')">Deshacer · quedan ${hd} h</button>`:''}</span></li>`; }).join('')}</ul></div>`:'';
 }
 function lzAdminBox(){
-  const mes=lzHoy().slice(0,7), dm=(LZ.cal||[]).filter(x=>x.f.indexOf(mes)===0&&x.fin);
-  const at=dm.filter(x=>!x.auto).length, au=dm.filter(x=>x.auto).length, pr=dm.length?Math.round(dm.reduce((s,x)=>s+lzPct(x),0)/dm.length):0;
-  const pend=(LZ.cambios||[]).filter(c=>c.est==='pend'), av=(LZ.cal||[]).filter(x=>x.auto).sort((x,y)=>x.f<y.f?1:-1).slice(0,6);
+  const mes=lzHoy().slice(0,7), dm=(LZ.cal||[]).filter(x=>x.f.indexOf(mes)===0&&lzCerrado(x));
+  const ok=dm.filter(x=>lzPct(x)===100).length, inc=dm.length-ok, pr=dm.length?Math.round(dm.reduce((s,x)=>s+lzPct(x),0)/dm.length):0;
+  const av=(LZ.cal||[]).filter(x=>lzCerrado(x)&&lzPct(x)<100).sort((x,y)=>x.f<y.f?1:-1).slice(0,6);
   return `<div class="limpieza-card${lzA()}">
-    <h3>Administración · ${LP_MES[lzParse(lzHoy()).getMonth()]}</h3>
-    <div class="limpieza-kpis"><div class="limpieza-kpi"><b>${at}</b><span>Días a tiempo</span></div><div class="limpieza-kpi"><b>${au}</b><span>Cerrados solos</span></div><div class="limpieza-kpi"><b>${pr}%</b><span>Avance promedio</span></div></div>
-    <h4>Cambios por aprobar${pend.length?` (${pend.length})`:''}</h4>
-    ${pend.length?`<ul class="limpieza-mini">${pend.map(c=>`<li><span><b>${lzE(lzFirst(c.a.n))}</b> ${lzE(lzCorta(c.a.f))} ⇄ <b>${lzE(lzFirst(c.b.n))}</b> ${lzE(lzCorta(c.b.f))}</span><span style="display:flex;gap:5px"><button class="btn ghost sm" onclick="lzRechazar('${c.id}')">No</button><button class="btn sm" onclick="lzAprobar('${c.id}')">Aprobar</button></span></li>`).join('')}</ul>`:'<div class="limpieza-empty">Nada pendiente.</div>'}
-    <h4>No finalizaron</h4>
-    ${av.length?`<ul class="limpieza-mini">${av.map(x=>`<li><span>${lzE(lzNm(x))} · ${lzE(lzCorta(x.f))}</span><span class="limpieza-tag no">${lzPct(x)}%</span></li>`).join('')}</ul>`:'<div class="limpieza-empty">Nadie ha dejado su día sin cerrar.</div>'}
+    <h3>Resumen · ${LP_MES[lzParse(lzHoy()).getMonth()]}</h3>
+    <div class="limpieza-kpis"><div class="limpieza-kpi"><b>${ok}</b><span>Días completos</span></div><div class="limpieza-kpi"><b>${inc}</b><span>Días incompletos</span></div><div class="limpieza-kpi"><b>${pr}%</b><span>Cumplimiento promedio</span></div></div>
+    <h4>Días incompletos</h4>
+    ${av.length?`<ul class="limpieza-mini">${av.map(x=>`<li><span>${lzE(lzNm(x))} · ${lzE(lzCorta(x.f))}</span><span class="limpieza-tag no">${lzPct(x)}%</span></li>`).join('')}</ul>`:'<div class="limpieza-empty">Nadie ha dejado su día incompleto.</div>'}
   </div>`;
 }
+
 /* ---------- faltantes ---------- */
-function lzViewFalt(){
-  const adm=lzEsAdm(lzMe());
-  const pend=(LZ.falt||[]).filter(x=>!x.c), comp=(LZ.falt||[]).filter(x=>x.c).sort((a,b)=>a.cEn<b.cEn?1:-1);
-  return `<div class="limpieza-card${lzA()}">
-    <div class="limpieza-ban ${pend.length&&adm?'urg':'ok'}" style="cursor:default"><span><b>${pend.length?pend.length+' por comprar':'Nada pendiente'}</b><br><span>${adm?(pend.length?'palomea lo que ya se compró':'Todo comprado ✓'):'anota lo que falte con el formulario'}</span></span></div>
-    <h4>Anotar qué falto</h4>
-    <div class="limpieza-row"><input id="lp-fn" type="text" placeholder="Ej. jabón, papel, tijeras…"><input id="lp-fq" type="text" placeholder="Cant." style="max-width:80px"></div>
-    <div class="limpieza-chips" style="margin:6px 0">${LP_CATS.map(c=>`<button class="limpieza-chip ${LZ.fcat===c?'on':''}" onclick="lzFcat('${c}')">${c}</button>`).join('')}</div>
-    <div class="limpieza-err" id="lp-err"></div>
-    <div class="limpieza-bar"><button class="btn" onclick="lzFaltAdd()">＋ Agregar a la lista</button></div>
-    ${LP_CATS.map(cat=>{ const xs=pend.filter(x=>x.cat===cat); if(!xs.length) return ''; return `<h4>${cat} <span class="limpieza-tag">${xs.length}</span></h4><ul class="limpieza-mini">${xs.map(x=>`<li><span><b>${lzE(x.n)}${x.q?' · '+lzE(x.q):''}</b><br><span style="font-size:.66rem;color:var(--mut)">${lzE(lzFirst(x.por))} · ${lzE(lzCorta(x.f))}</span></span><span style="display:flex;gap:5px;align-items:center">${adm?`<button class="btn ghost sm" title="Marcar comprado" onclick="lzFaltComprado('${x.id}')">✓ Comprar</button>`:''}${(x.por===lzMe()||adm)?`<button class="limpieza-x" title="Quitar" onclick="lzFaltDel('${x.id}')">×</button>`:''}</span></li>`).join('')}</ul>`; }).join('')}
-    ${comp.length?`<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;font-size:.8rem">Ya comprado (${comp.length})</summary><ul class="limpieza-mini" style="margin-top:8px">${comp.map(x=>`<li class="done"><span>${lzE(x.n)}${x.q?' · '+lzE(x.q):''}<br><span style="font-size:.64rem">${lzE(x.cat)} · compró ${lzE(lzFirst(x.cPor))} · ${lzE(lzCorta(x.cEn))}</span></span>${adm?`<button class="btn ghost sm" onclick="lzFaltComprado('${x.id}')">↺</button>`:''}</li>`).join('')}</ul>${adm?`<div class="limpieza-bar"><button class="btn ghost sm" style="color:#A3341F" onclick="lzFaltLimpiar()">Vaciar comprados</button></div>`:''}</details>`:''}
-  </div>`;
+function lzFaltForm(pre){
+  return `<div class="limpieza-row"><input id="${pre}-fn" type="text" placeholder="¿Qué hace falta? Ej. jabón, papel, tijeras…" onkeydown="if(event.key==='Enter'){event.preventDefault();lzFaltAdd('${pre}')}"></div>
+    <div class="limpieza-chips" style="margin:6px 0">${LP_CATS.map(c=>`<button class="limpieza-chip ${lzCat===c?'on':''}" onclick="lzCatSet('${c}',this)">${c}</button>`).join('')}</div>
+    <div class="limpieza-err" id="${pre}-err"></div>`;
 }
-function lzFcat(c){ LZ.fcat=c; render(); }
-function lzFaltAdd(){
-  const n=String(val('lp-fn')||'').trim(), q=String(val('lp-fq')||'').trim();
-  const err=m=>{ const e=document.getElementById('lp-err'); if(e) e.textContent=m; };
+/* la categoría se elige sin redibujar, para no borrar lo que se está escribiendo */
+function lzCatSet(c,el){ lzCat=c; el.parentNode.querySelectorAll('.limpieza-chip').forEach(b=>b.classList.toggle('on',b===el)); }
+function lzFaltAdd(pre){
+  const n=String(val(pre+'-fn')||'').trim();
+  const err=m=>{ const e=document.getElementById(pre+'-err'); if(e) e.textContent=m; };
   if(!n){ err('Escribe qué hace falta.'); return; }
+  if(!lzCat){ err('Elige una categoría.'); return; }
   const dup=(LZ.falt||[]).find(x=>!x.c&&x.n.toLowerCase()===n.toLowerCase());
-  if(dup){ err('«'+dup.n+'» ya está en la lista (lo anotó '+lzFirst(dup.por)+').'); return; }
-  const id=Date.now().toString(36);
-  LZ.falt.push({id,n,q,cat:LZ.fcat,por:lzMe(),f:lzHoy(),c:false,cPor:null,cEn:null}); LZ.added=(LZ.added||[]).concat([id]);
-  shareToast('Anotado en '+LZ.fcat);
+  if(dup){ err('«'+dup.n+'» ya está en la lista (lo anotó '+lzFirst(lzNom(dup.por))+').'); return; }
+  LZ.falt.push({id:Date.now().toString(36),n,cat:lzCat,por:lzYo(),f:lzHoy(),c:false,cPor:null,cEn:null,costo:null});
+  shareToast('Anotado en '+lzCat);
+  lzCat='';
   lzTouch();
-  setTimeout(()=>{ const el=document.getElementById('lp-fn'); if(el) el.focus(); },30);
+  setTimeout(()=>{ const el=document.getElementById(pre+'-fn'); if(el) el.focus(); },30);
 }
-function lzFaltDel(id){ if(!confirm('¿Quitar de la lista?')) return; LZ.falt=(LZ.falt||[]).filter(x=>x.id!==id); lzTouch(); }
-function lzFaltComprado(id){ if(!lzEsAdm(lzMe())) return; const x=(LZ.falt||[]).find(y=>y.id===id); if(!x) return; x.c=!x.c; x.cPor=x.c?lzMe():null; x.cEn=x.c?lzHoy():null; lzTouch(); }
-function lzFaltLimpiar(){ if(!lzEsAdm(lzMe())) return; if(!confirm('Se borrará el historial de lo comprado. ¿Continuar?')) return; LZ.falt=(LZ.falt||[]).filter(x=>!x.c); lzTouch(); }
+function lzPesos(n){ return '$'+(+n||0).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+/* Dos vistas: el equipo anota y ve la lista; Administración además registra la compra (fecha y costo).
+   Cada compra queda con cEn (fecha), costo y cPor: es lo que leerá el módulo de Finanzas. */
+function lzViewFalt(){
+  const yo=lzYo(), adm=lzEsAdm(yo);
+  const pend=(LZ.falt||[]).filter(x=>!x.c), comp=(LZ.falt||[]).filter(x=>x.c).sort((a,b)=>a.cEn<b.cEn?1:-1);
+  const mes=lzHoy().slice(0,7), gasto=comp.filter(x=>String(x.cEn||'').indexOf(mes)===0).reduce((t,x)=>t+(+x.costo||0),0);
+  const lista=LP_CATS.map(cat=>{ const xs=pend.filter(x=>x.cat===cat); if(!xs.length) return ''; return `<h4>${cat} <span class="limpieza-tag">${xs.length}</span></h4><ul class="limpieza-mini">${xs.map(x=>`<li><span><b>${lzE(x.n)}</b><br><span style="font-size:.66rem;color:var(--mut)">Lo anotó ${lzE(lzFirst(lzNom(x.por)))} · ${lzE(lzCorta(x.f))}</span></span><span style="display:flex;gap:5px;align-items:center">${adm?`<button class="btn sm" onclick="lzCompraOpen('${x.id}')">✓ Comprado</button>`:''}${(x.por===yo||adm)?`<button class="limpieza-x" title="Quitar" onclick="lzFaltDel('${x.id}')">×</button>`:''}</span></li>`).join('')}</ul>`; }).join('');
+  return `<div class="limpieza-card${lzA()}">
+    <h3>Anotar qué hace falta</h3>
+    ${lzFaltForm('lpf')}
+    <div class="limpieza-bar"><span class="sp"></span><button class="btn" onclick="lzFaltAdd('lpf')">＋ Agregar a la lista</button></div>
+  </div>
+  <div class="limpieza-card${lzA(2)}">
+    <h3>${adm?'Por comprar':'Lista de faltantes'} <span class="limpieza-tag ${pend.length?'pend':'ok'}">${pend.length?pend.length+' pendiente'+(pend.length>1?'s':''):'Nada pendiente'}</span></h3>
+    <div class="limpieza-sub">${adm?'Cuando compres algo, márcalo y registra la fecha y el costo.':'Administración lo compra y lo marca aquí. Puedes quitar lo que tú anotaste.'}</div>
+    ${lista||'<div class="limpieza-empty">No hay faltantes anotados.</div>'}
+  </div>
+  ${comp.length?`<div class="limpieza-card${lzA(3)}">
+    <h3>Ya comprado <span class="limpieza-tag ok">${comp.length}</span>${adm?` <span class="limpieza-tag">Este mes: ${lzPesos(gasto)}</span>`:''}</h3>
+    <ul class="limpieza-mini">${comp.slice(0,adm?60:12).map(x=>`<li><span><b>${lzE(x.n)}</b> <span class="limpieza-tag">${lzE(x.cat)}</span><br><span style="font-size:.66rem;color:var(--mut)">Comprado el ${lzE(lzCorta(x.cEn))}${adm?' por '+lzE(lzFirst(lzNom(x.cPor))):''}</span></span>${adm?`<span style="display:flex;gap:8px;align-items:center"><b>${lzPesos(x.costo)}</b><button class="btn ghost sm" title="Corregir fecha o costo" onclick="lzCompraOpen('${x.id}')">Editar</button></span>`:''}</li>`).join('')}</ul>
+  </div>`:''}${lzCompra?lzCompraModal():''}`;
+}
+function lzFaltDel(id){ const x=(LZ.falt||[]).find(y=>y.id===id); if(!x||x.c||(x.por!==lzYo()&&!lzEsAdm(lzYo()))) return; if(!confirm('¿Quitar «'+x.n+'» de la lista?')) return; LZ.falt=LZ.falt.filter(y=>y.id!==id); lzTouch(); }
+/* registro de compra (solo administración) */
+function lzCompraOpen(id){ if(!lzEsAdm(lzYo())) return; lzCompra=id; render(); setTimeout(()=>{ const el=document.getElementById('lpc-costo'); if(el){ el.focus(); el.select(); } },30); }
+function lzCompraClose(){ lzCompra=null; render(); }
+function lzCompraModal(){
+  const x=(LZ.falt||[]).find(y=>y.id===lzCompra); if(!x) return '';
+  return `<div class="limpieza-modal" onclick="if(event.target===this)lzCompraClose()"><div class="limpieza-modal-card" role="dialog" aria-label="Registrar compra">
+    <h3>${x.c?'Corregir compra':'Registrar compra'}</h3>
+    <div class="limpieza-sub" style="margin-bottom:12px"><b>${lzE(x.n)}</b> · ${lzE(x.cat)} · lo anotó ${lzE(lzFirst(lzNom(x.por)))}</div>
+    <div class="limpieza-campos">
+      <label>Fecha de compra<input id="lpc-fecha" type="date" value="${lzE(x.cEn||lzHoy())}" max="${lzHoy()}"></label>
+      <label>Costo (MXN)<input id="lpc-costo" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${x.c&&x.costo!=null?lzE(x.costo):''}" onkeydown="if(event.key==='Enter'){event.preventDefault();lzCompraSave()}"></label>
+    </div>
+    <div class="limpieza-err" id="lpc-err"></div>
+    <div class="limpieza-bar" style="margin-top:10px">${x.c?`<button class="btn ghost" style="color:#A3341F" onclick="lzCompraUndo()">Quitar compra</button>`:`<button class="btn ghost" onclick="lzCompraClose()">Cancelar</button>`}<span class="sp"></span><button class="btn" onclick="lzCompraSave()">✓ Guardar compra</button></div>
+  </div></div>`;
+}
+function lzCompraSave(){
+  if(!lzEsAdm(lzYo())) return; const x=(LZ.falt||[]).find(y=>y.id===lzCompra); if(!x) return;
+  const f=String(val('lpc-fecha')||'').trim(), cs=String(val('lpc-costo')||'').trim(), c=parseFloat(cs);
+  const err=m=>{ const e=document.getElementById('lpc-err'); if(e) e.textContent=m; };
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(f)){ err('Elige la fecha de compra.'); return; }
+  if(f>lzHoy()){ err('La fecha no puede ser futura.'); return; }
+  if(cs===''||isNaN(c)||c<0){ err('Escribe cuánto costó.'); return; }
+  x.c=true; x.cEn=f; x.costo=Math.round(c*100)/100; x.cPor=lzYo();
+  lzCompra=null; shareToast('Compra registrada: '+x.n+' · '+lzPesos(x.costo)); lzTouch();
+}
+function lzCompraUndo(){
+  if(!lzEsAdm(lzYo())) return; const x=(LZ.falt||[]).find(y=>y.id===lzCompra); if(!x) return;
+  if(!confirm('«'+x.n+'» volverá a la lista de por comprar y se borrará su fecha y costo. ¿Continuar?')) return;
+  x.c=false; x.cEn=null; x.cPor=null; x.costo=null; lzCompra=null; lzTouch();
+}
 
 /* ---------- calendario ---------- */
 function lzViewCal(){
-  if(!LZ.conf||!LZ.cal.length) return `<div class="limpieza-card${lzA()}"><h3>Sin calendario</h3><div class="limpieza-sub">Genera el plan en <b>Equipo y reglas</b>.</div><div class="limpieza-bar"><button class="btn" onclick="lzSetTab('equipo')">Ir a configurar</button></div></div>`;
-  const ym=lzMes||lzHoy().slice(0,7), [y,m]=ym.split('-').map(Number), f1=new Date(y,m-1,1), last=new Date(y,m,0);
+  if(!LZ.plan||!LZ.cal.length) return `<div class="limpieza-card${lzA()}"><h3>Sin calendario</h3><div class="limpieza-sub">Todavía no se ha generado el plan.</div></div>`;
+  const yo=lzYo(), ym=lzMes||lzHoy().slice(0,7), [y,m]=ym.split('-').map(Number), f1=new Date(y,m-1,1), last=new Date(y,m,0);
   let cells='', d=lzAdD(f1,-lzWd(f1));
   while(d<=last){
     const k=lzKey(d), a=lzAsig(k);
     if(d.getMonth()!==m-1){ cells+='<div class="limpieza-cell blank"></div>'; }
     else if(!a){ cells+=`<div class="limpieza-cell blank"><span class="d">${d.getDate()}</span></div>`; }
     else{
-      const me=a.nom===lzMe(), cls=[me?'me':'', k===lzHoy()?'today':'', a.auto?'miss':(a.fin?'done':''), (lzFiltro&&a.nom!==lzFiltro&&!me)?'dim':''].join(' ');
-      const st=a.auto?'Cerrado solo '+lzPct(a)+'%':a.fin?'✓ '+lzPct(a)+'%':(lzPct(a)?lzPct(a)+'%':'');
-      cells+=`<button class="limpieza-cell ${cls}" onclick="lzDiaOpen('${k}')"><span class="d">${d.getDate()}</span><span class="p">${lzE(lzFirst(a.nom))}</span><span class="s">${st}</span></button>`;
+      const me=a.uid===yo, p=lzPct(a), cer=lzCerrado(a);
+      const hoy=k===lzHoy(), est=cer?(p===100?'done':'miss'):hoy?(p===100?'done':p?'prog':'start'):'fut';
+      const cls=[est, me?'me':'', hoy?'today':'', (lzFiltro&&a.uid!==lzFiltro)?'dim':''].join(' ');
+      const st=cer?(p===100?'✓ 100%':'Incompleto '+p+'%'):hoy?(p===100?'✓ 100%':p?'Avance '+p+'%':'Sin empezar'):(lzEnCambio(k)?'⇄ pendiente':'');
+      cells+=`<button class="limpieza-cell ${cls}" onclick="lzDiaOpen('${k}')"><span class="d">${d.getDate()}</span>${p===100?'<span class="fiesta" title="¡Lo logró! 100%">🎉</span>':''}<span class="p">${lzE(lzFirst(lzNm(a)))}</span><span class="s">${st}</span></button>`;
     }
     d=lzAdD(d,1);
   }
-  const rango=(()=>{ const fs=(LZ.cal||[]).map(a=>a.f).sort(); if(!fs.length) return [ym,ym]; return [fs[0].slice(0,7),fs[fs.length-1].slice(0,7)]; })();
-  return `<div class="limpieza-card${lzA()}">
+  const fs=LZ.cal.map(a=>a.f).sort(), rango=[fs[0].slice(0,7),fs[fs.length-1].slice(0,7)];
+  return `${lzCalArriba()}<div class="limpieza-card${lzA()}">
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
       <button class="btn ghost sm limpieza-navbtn" onclick="lzMesNav(-1)" ${ym<=rango[0]?'disabled':''}>‹</button>
       <h3 style="margin:0">${LP_MES[m-1]} ${y}</h3>
       <button class="btn ghost sm limpieza-navbtn" onclick="lzMesNav(1)" ${ym>=rango[1]?'disabled':''}>›</button>
-      <span class="limpieza-sub" style="margin-left:auto">${lzValida(LZ.cal)?'✓ Rotación validada: nadie repite día en turnos seguidos':'Ojo: por un cambio aprobado alguien repite día'}</span>
+      <span class="limpieza-sub" style="margin-left:auto">${lzValida(LZ.cal)?'✓ Nadie repite el mismo día en ciclos seguidos':'Por un cambio de día, alguien repite día de la semana'}</span>
     </div>
-    <div class="limpieza-chips" style="margin-bottom:8px"><button class="limpieza-chip ${!lzFiltro?'on':''}" onclick="lzFiltro='';render()">Todos</button>${(LZ.personas||[]).map(p=>`<button class="limpieza-chip ${lzFiltro===p?'on':''}" onclick="lzFiltro='${lzE(p)}';render()">${lzE(lzFirst(p))}</button>`).join('')}</div>
+    <div class="limpieza-chips" style="margin-bottom:8px"><button class="limpieza-chip ${!lzFiltro?'on':''}" onclick="lzFiltroSet('')">Todos</button>${(LZ.plan.personas||[]).map(u=>`<button class="limpieza-chip ${lzFiltro===u?'on':''}" onclick="lzFiltroSet('${lzE(u)}')">${lzE(lzFirst(lzNom(u)))}</button>`).join('')}</div>
     <div class="limpieza-cal">${LP_DC.map(x=>`<div class="hd">${x}</div>`).join('')}${cells}</div>
-    <div class="limpieza-legend"><span><i style="background:#FFFDF2;border:1px solid var(--gold)"></i>Tu día</span><span><i style="background:#F2FAF5;border:1px solid #BFE1D1"></i>Finalizado</span><span><i style="background:#FFF3F0;border:1px solid #E8B7AA"></i>Cerrado solo</span><span><i style="background:#fff;border:1px solid var(--line)"></i>Turno</span></div>
-  </div>`;
+    <div class="limpieza-legend"><span><i class="lg me"></i>Te toca a ti</span><span><i class="lg fut"></i>Por venir</span><span><i class="lg start"></i>Hoy, sin empezar</span><span><i class="lg prog"></i>Hoy, con avance</span><span><i class="lg done"></i>🎉 Completo</span><span><i class="lg miss"></i>Incompleto</span></div>
+  </div>${lzCalAbajo()}`;
 }
+function lzFiltroSet(u){ lzFiltro=u; render(); }
 function lzMesNav(n){ const [y,m]=(lzMes||lzHoy().slice(0,7)).split('-').map(Number); lzMes=lzKey(new Date(y,m-1+n,1)).slice(0,7); render(); }
 
-/* ---------- drawer ---------- */
-function lzDiaOpen(f){ lzSheet={t:'dia',f}; lzMissIdx=-1; lzSheetEn=Date.now(); render(); }
-function lzSheetClose(){ lzSheet=null; lzMissIdx=-1; render(); }
-function lzDrawer(){
-  const f=lzSheet&&lzSheet.f, a=f?lzAsig(f):null, h=lzHoy(), yo=lzMe(), mine=!!a&&a.nom===yo, abierto=mine&&f===h&&!a.fin;
-  let body='';
-  if(!a){
-    body=`<div class="limpieza-empty">Ese día no tiene turno asignado.</div>`;
-  } else {
-    const p=lzPct(a), hech=a.t.filter(t=>t.h).length;
-    body=`${a.fin?`<div class="limpieza-ban ${a.auto?'miss':'done'}" style="margin-bottom:12px;cursor:default"><span>${a.auto?'Se cerró solo':'Finalizado'} · ${lzE(a.finEn?lzCorta(a.finEn.slice(0,10))+' '+a.finEn.slice(11,16):'')}</span></div>`:''}
-      <div class="limpieza-prog"><div class="limpieza-ring" style="--p:${p}"><b>${p}%</b></div><div class="cnt">Hechas <b>${hech}</b> de <b>${a.t.length}</b><br>Pendientes <b>${a.t.length-hech}</b></div></div>
-      ${a.t.map((tk,i)=>`<button class="limpieza-task ${tk.h?'on':''}" onclick="lzTog(${i})" ${abierto?'':'disabled'}><span class="bx">${tk.h?'✓':''}</span><span class="tx">${lzE(tk.n)}</span>${abierto&&!tk.h?`<span class="falta" onclick="event.stopPropagation();lzMissOpen(${i})">⚠ Falta</span>`:''}</button>${lzMissIdx===i?`<div class="limpieza-miss"><input id="lp-miss" placeholder="¿Qué faltó o no se pudo? (ej. no hay jabón)"><button class="btn sm" onclick="lzMissSave(${i})">Anotar</button><button class="btn ghost sm" onclick="lzMissCancel()">Cancelar</button></div>`:''}`).join('')}
-      ${abierto?`<div class="limpieza-bar"><span class="sp"></span><button class="btn" onclick="lzFin()" ${(lzR().completo&&p<100)?'disabled':''}>Finalizar el día</button></div><div class="limpieza-sub" style="margin-top:6px">Cierre automático a las ${lzR().cierre}.${lzR().completo&&p<100?' Este plan exige el 100% para finalizar.':''}</div>`:''}
-      ${mine&&f>h&&!a.fin?lzCambioPick(f):''}`;
-  }
-  return `<div class="limpieza-drawer-wrap" onclick="if(event.target===this)lzSheetClose()"><div class="limpieza-drawer${Date.now()-lzSheetEn<500 ? ' anim' : ''}">
-    <div class="limpieza-drawer-h"><div><div class="kick">${f?lzE(lzLarga(f)):''}</div><h3>${a?(mine?'Tu turno':'Turno de '+lzE(lzNm(a))):'Sin turno'}</h3></div><button class="limpieza-x" onclick="lzSheetClose()" aria-label="Cerrar">✕</button></div>
-    <div class="limpieza-drawer-b">${body}</div>
-    <div class="limpieza-drawer-f"><button class="btn ghost" onclick="lzSheetClose()">Cerrar</button></div>
+/* ---------- pantalla del día ---------- */
+function lzDiaOpen(f){ lzDia=f; lzFaltOpen=false; lzCambio=null; lzAnimHasta=Date.now()+600; render(); try{ window.scrollTo(0,0); }catch(_){} }
+function lzDiaClose(){ lzDia=null; lzFaltOpen=false; lzCambio=null; lzAnimHasta=Date.now()+600; render(); }
+function lzViewDia(){
+  const f=lzDia, a=lzAsig(f), h=lzHoy(), yo=lzYo(), mio=!!a&&a.uid===yo, edit=lzEditable(a);
+  const cab=`<div class="limpieza-head"><div class="op-hello">
+      <div class="limpieza-kick">${lzE(lzLarga(f))}${f===h?' · hoy':''}</div>
+      <h2>${a?(mio?'Tu turno de orden y limpieza':'Turno de '+lzE(lzNm(a))):'Sin turno'}</h2>
+    </div><div class="limpieza-btnrow"><button class="btn ghost sm" onclick="lzDiaClose()">← Volver</button></div></div>`;
+  if(!a) return cab+`<div class="limpieza-card"><div class="limpieza-empty">Ese día no tiene turno asignado.</div></div>`;
+  const p=lzPct(a), hech=a.t.filter(t=>t.h).length, cer=lzCerrado(a);
+  const misF=(LZ.falt||[]).filter(x=>x.por===yo&&x.f===h&&!x.c);
+  const estado=cer
+    ? `<div class="limpieza-ban ${p===100?'done':'miss'}" style="margin-bottom:12px;cursor:default"><span><b>${p===100?'Completo ✓':'Se cerró incompleto'}</b><br><span>${p}% cumplido${a.finEn?' · terminó a las '+lzE(a.finEn.slice(11,16)):''}</span></span></div>`
+    : (mio&&f===h?'':`<div class="limpieza-note" style="margin-bottom:12px">${f>h?'Este turno todavía no llega.':'Solo '+lzE(lzFirst(lzNm(a)))+' puede marcar sus tareas.'}</div>`);
+  return cab+`<div class="limpieza-card${lzA()}">
+      ${estado}
+      <div class="limpieza-prog"><div class="limpieza-ring" style="--p:${p}"><b>${p}%</b></div><div class="cnt">Hechas <b>${hech}</b> de <b>${a.t.length}</b><br>Pendientes <b>${a.t.length-hech}</b></div>${edit?`<span class="sp"></span><button class="btn ghost" onclick="lzFaltToggle()">⚠ Reportar faltante</button><button class="btn" onclick="lzDiaGuardar()">✓ Guardar</button>`:''}</div>
+      <div class="limpieza-tasks">${a.t.map((tk,i)=>`<button class="limpieza-task ${tk.h?'on':''}" onclick="lzTog(${i})" ${edit?'':'disabled'}><span class="bx">${tk.h?'✓':''}</span><span class="tx">${lzE(tk.n)}</span></button>`).join('')}</div>
+      ${edit?`
+      ${misF.length?`<h4>Reportaste hoy (${misF.length})</h4><ul class="limpieza-mini limpieza-scroll5">${misF.slice().reverse().map(x=>`<li><span><b>${lzE(x.n)}</b> <span class="limpieza-tag">${lzE(x.cat)}</span></span><button class="limpieza-x" title="Quitar" onclick="lzFaltDel('${x.id}')">×</button></li>`).join('')}</ul>`:''}
+      <div class="limpieza-sub" style="margin-top:8px">Tu avance se guarda solo y todos lo ven en el calendario. Puedes volver cuando quieras hasta las ${lzHhmm(LP_CIERRE)}.</div>`:''}
+    </div>
+    ${mio&&f>h?lzCambioPick(f):''}${edit&&lzFaltOpen?lzFaltModal(misF):''}${lzCambio?lzCambioModal():''}`;
+}
+function lzFaltModal(misF){
+  return `<div class="limpieza-modal" onclick="if(event.target===this)lzFaltToggle()"><div class="limpieza-modal-card" role="dialog" aria-label="Reportar faltante">
+    <h3>Reportar faltante</h3>
+    <div class="limpieza-sub" style="margin-bottom:10px">Escribe qué hace falta y elige su categoría.</div>
+    ${lzFaltForm('lpd')}
+    ${misF.length?`<h4>Reportaste hoy (${misF.length})</h4><ul class="limpieza-mini limpieza-scroll5">${misF.slice().reverse().map(x=>`<li><span><b>${lzE(x.n)}</b> <span class="limpieza-tag">${lzE(x.cat)}</span></span><button class="limpieza-x" title="Quitar" onclick="lzFaltDel('${x.id}')">×</button></li>`).join('')}</ul>`:''}
+    <div class="limpieza-bar" style="margin-top:14px"><button class="btn ghost" onclick="lzFaltToggle()">Listo</button><span class="sp"></span><button class="btn" onclick="lzFaltAdd('lpd')">＋ Agregar</button></div>
   </div></div>`;
 }
-function lzCambioPick(f){
-  const h=lzHoy(), lim=lzKey(lzAdD(lzParse(h),28));
-  const enCambio=x=>(LZ.cambios||[]).some(c=>c.est==='pend'&&(c.a.f===x||c.b.f===x));
-  if(enCambio(f)) return `<div class="limpieza-note" style="margin-top:10px">Cambio en revisión con Administración.</div>`;
-  const ops=(LZ.cal||[]).filter(o=>o.f>h&&o.f<=lim&&o.nom!==lzMe()&&!o.fin&&!enCambio(o.f)).sort((x,y)=>x.f<y.f?-1:1);
-  return `<div style="margin-top:14px"><h4>¿No vas a estar?</h4><div class="limpieza-sub">Intercambia con alguien. Lo aprueba Administración.</div>
-    <div class="limpieza-pick">${ops.length?ops.map(o=>`<button onclick="lzPedir('${f}','${o.f}')">${lzE(lzFirst(lzNm(o)))} · ${lzE(lzCorta(o.f))}</button>`).join(''):'<span class="limpieza-sub">No hay turnos disponibles en 4 semanas.</span>'}</div></div>`;
-}
+function lzFaltToggle(){ lzFaltOpen=!lzFaltOpen; lzCat=''; render(); if(lzFaltOpen) setTimeout(()=>{ const el=document.getElementById('lpd-fn'); if(el) el.focus(); },30); }
 function lzTog(i){
-  const a=lzAsig(lzSheet&&lzSheet.f); if(!a||a.nom!==lzMe()||a.f!==lzHoy()||a.fin) return;
-  a.t[i].h=!a.t[i].h; lzTouch();
+  const a=lzAsig(lzDia); if(!lzEditable(a)) return;
+  a.t[i].h=!a.t[i].h;
+  a.finEn=lzPct(a)===100?lzHoy()+'T'+lzHhmm(lzAhora()):null;
+  lzTouch(); lzMenuRefresh();
 }
-function lzMissOpen(i){ lzMissIdx=i; render(); setTimeout(()=>{ const el=document.getElementById('lp-miss'); if(el) el.focus(); },30); }
-function lzMissCancel(){ lzMissIdx=-1; render(); }
-function lzMissSave(i){
-  const a=lzAsig(lzSheet&&lzSheet.f); if(!a) return;
-  const txt=String(val('lp-miss')||'').trim()||a.t[i].n;
-  LZ.falt.push({id:Date.now().toString(36),n:a.t[i].n+(txt!==a.t[i].n?' · '+txt:''),q:'',cat:'Limpieza',por:lzMe(),f:lzHoy(),c:false,cPor:null,cEn:null});
-  lzMissIdx=-1; shareToast('Anotado en Faltantes'); lzTouch();
+function lzDiaGuardar(){
+  const a=lzAsig(lzDia); if(!a) return; const p=lzPct(a);
+  lzSave(); shareToast(p===100?'¡Listo! Día completo al 100%':'Avance guardado: '+p+'%');
+  if(p===100) lzConfeti();
+  lzDia=null; lzTab='cal'; lzMes=a.f.slice(0,7); lzAnimHasta=Date.now()+600; render();
 }
-function lzFin(){
-  const a=lzAsig(lzSheet&&lzSheet.f); if(!a||a.fin) return;
-  const pend=a.t.filter(t=>!t.h).length;
-  if(!confirm(pend?(`Te faltan ${pend} tarea(s). Quedará como incompleto (${lzPct(a)}%) y ya no podrás editarlo.`):'¿Finalizar el día? Ya no podrás editarlo.')) return;
-  a.fin=true; a.finEn=lzHoy()+'T'+lzHhmm(lzAhora()); shareToast('Día finalizado y guardado'); lzTouch();
+function lzCambioPick(f){
+  const yo=lzYo(), usados=lzCambiosUsados(yo), pend=(LZ.cambios||[]).find(c=>lzCamPend(c)&&(c.a.f===f||c.b.f===f));
+  const hecho=(LZ.cambios||[]).find(c=>lzCamHorasDeshacer(c)&&(c.a.f===f||c.b.f===f));
+  let cuerpo;
+  if(pend&&pend.por===yo) cuerpo=`<div class="limpieza-note">Cambio en espera: ${lzCambioTxt(pend)}. Falta que ${lzE(lzFirst(lzNom(pend.b.uid)))} responda.</div><div class="limpieza-bar"><span class="sp"></span><button class="btn ghost sm" onclick="lzCancelar('${pend.id}')">Cancelar solicitud</button></div>`;
+  else if(pend){ const q=lzE(lzFirst(lzNom(pend.a.uid)));
+    cuerpo=`<div class="limpieza-note"><b>${q}</b> te pide cambiar este día: tú harías el <b>${lzE(lzLarga(pend.a.f))}</b> y ${q} tu <b>${lzE(lzLarga(pend.b.f))}</b>.</div>
+      <div class="limpieza-bar"><button class="btn ghost" onclick="lzRechazar('${pend.id}')">No, gracias</button><span class="sp"></span><button class="btn" onclick="lzAceptar('${pend.id}')">✓ Aceptar cambio</button></div>`; }
+  else if(hecho) cuerpo=`<div class="limpieza-note">Este día te llegó por un cambio: ${lzCambioTxt(hecho)}.</div><div class="limpieza-bar"><button class="btn ghost sm" onclick="lzDeshacer('${hecho.id}')">Deshacer · quedan ${lzCamHorasDeshacer(hecho)} h</button></div>`;
+  else if(usados>=LP_MAXCAMBIOS) cuerpo=`<div class="limpieza-note">Ya usaste tus ${LP_MAXCAMBIOS} cambios de este plan.</div>`;
+  else cuerpo=`<div class="limpieza-sub">Puedes intercambiar este día con un compañero. Se hace en cuanto él o ella acepte. Te quedan <b>${LP_MAXCAMBIOS-usados}</b> de ${LP_MAXCAMBIOS} cambios en este plan.</div>
+      <div class="limpieza-bar"><span class="sp"></span><button class="btn" onclick="lzCambioOpen('${f}')">⇄ Cambiar mi día</button></div>`;
+  return `<div class="limpieza-card${lzA(2)}"><h3>${pend&&pend.por!==yo?'Te piden un cambio de día':'¿No vas a estar ese día?'}</h3>${cuerpo}</div>`;
 }
-function lzPedir(f, f2){
-  const mine=lzAsig(f), otro=lzAsig(f2); if(!mine||!otro) return;
-  if(!confirm('¿Pedir intercambiar tu '+lzLarga(mine.f)+' por el '+lzLarga(otro.f)+' de '+lzNm(otro)+'?')) return;
-  LZ.cambios.push({id:Date.now().toString(36), a:{f:mine.f,n:mine.nom}, b:{f:otro.f,n:otro.nom}, est:'pend', por:lzMe(), en:lzHoy()});
-  shareToast('Solicitud enviada a Administración'); lzTouch();
+function lzNorm(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(); }
+/* Ventana para pedir el cambio: rejilla de lunes a viernes (una columna por día) y buscador por persona.
+   El filtro se aplica sin redibujar, para no perder lo que se está escribiendo. */
+function lzCambioModal(){
+  const f=lzCambio.de, h=lzHoy(), yo=lzYo(), ops=lzCamOpciones(f), set={}; ops.forEach(o=>{ set[o.f]=o; });
+  const con=lzCambio.con&&set[lzCambio.con]?set[lzCambio.con]:null;
+  const gente=[]; ops.forEach(o=>{ const n=lzFirst(lzNm(o)); if(gente.indexOf(n)<0) gente.push(n); }); gente.sort((a,b)=>a.localeCompare(b,'es'));
+  let filas='';
+  if(ops.length){
+    const fs=ops.map(o=>o.f).concat([f]).sort(), p0=lzParse(fs[0]), fin=lzParse(fs[fs.length-1]);
+    let d=lzAdD(p0,-lzWd(p0));
+    while(d<=fin){
+      for(let w=0;w<5;w++){
+        const x=lzAdD(d,w), k=lzKey(x), a=lzAsig(k), et=x.getDate()+' '+LP_MES[x.getMonth()].slice(0,3).toLowerCase();
+        if(k===f) filas+=`<div class="lzc me"><span class="d">${et}</span><b>Tu día</b></div>`;
+        else if(set[k]){ const n=lzFirst(lzNm(a)); filas+=`<button class="lzc op${con&&con.f===k?' on':''}" data-n="${lzE(lzNorm(n))}" onclick="lzCambioElegir('${k}')"><span class="d">${et}</span><b>${lzE(n)}</b></button>`; }
+        else filas+=`<div class="lzc off"><span class="d">${k>h?et:''}</span><b>${a&&k>h?(a.uid===yo?'Tuyo':lzEnCambio(k)?'⇄ en cambio':''):''}</b></div>`;
+      }
+      d=lzAdD(d,7);
+    }
+  }
+  return `<div class="limpieza-modal" onclick="if(event.target===this)lzCambioClose()"><div class="limpieza-modal-card ancha" role="dialog" aria-label="Cambiar mi día">
+    <h3>Cambiar mi día</h3>
+    <div class="limpieza-sub" style="margin-bottom:10px">Tu día: <b>${lzE(lzLarga(f))}</b>. Elige el día de un compañero para intercambiarlo.</div>
+    ${ops.length?`<div class="limpieza-busca"><input id="lpx-q" type="text" autocomplete="off" placeholder="Buscar persona…" value="${lzE(lzCambio.q||'')}" oninput="lzCambioFiltro(this.value)"><button class="btn ghost sm" id="lpx-x" onclick="lzCambioQuien('')" style="${lzCambio.q?'':'display:none'}">Ver todos</button></div>
+    <div class="limpieza-chips" id="lpx-gente" style="margin:8px 0 10px">${gente.map(n=>`<button class="limpieza-chip" data-n="${lzE(lzNorm(n))}" onclick="lzCambioQuien('${lzE(n)}')">${lzE(n)}</button>`).join('')}</div>
+    <div class="limpieza-sem hd">${LP_DIAS.slice(0,5).map(x=>`<div>${x}</div>`).join('')}</div>
+    <div class="limpieza-sem cuerpo" id="lpx-grid">${filas}</div>
+    <div class="limpieza-empty" id="lpx-nada" style="display:none">Nadie coincide con esa búsqueda.</div>`:'<div class="limpieza-empty">No hay turnos cercanos disponibles para cambiar.</div>'}
+    <div class="limpieza-note" style="margin-top:10px">${con?`Tú harías el <b>${lzE(lzLarga(con.f))}</b> y ${lzE(lzFirst(lzNm(con)))} el <b>${lzE(lzLarga(f))}</b>.`:'Se intercambia un día por otro.'} Si ${con?lzE(lzFirst(lzNm(con))):'tu compañero'} no responde antes de que llegue el primero de los dos días, la solicitud se cancela sola.</div>
+    <div class="limpieza-bar" style="margin-top:14px"><button class="btn ghost" onclick="lzCambioClose()">Cancelar</button><span class="sp"></span><button class="btn" onclick="lzPedir()" ${con?'':'disabled'}>Enviar solicitud</button></div>
+  </div></div>`;
 }
-function lzAprobar(id){
-  const c=(LZ.cambios||[]).find(x=>x.id===id); if(!c) return;
-  const A=lzAsig(c.a.f), B=lzAsig(c.b.f);
-  if(!A||!B||A.fin||B.fin||A.nom!==c.a.n||B.nom!==c.b.n){ c.est='no'; shareToast('Ya no se puede: el turno cambió o se cerró'); lzTouch(); return; }
-  const sw=()=>{ const n=A.nom; A.nom=B.nom; B.nom=n; };
-  sw(); const ok=lzValida(LZ.cal); sw();
-  if(!confirm(ok?A.nom+' pasa al '+lzLarga(B.f)+' y '+B.nom+' al '+lzLarga(A.f)+'. ¿Aprobar?':'Ojo: con este cambio alguien repite el mismo día en turnos seguidos. ¿Aprobar de todos modos?')) return;
-  sw(); c.est='ok'; shareToast('Cambio aprobado'); lzTouch();
+function lzCambioFiltro(v){
+  if(!lzCambio) return; lzCambio.q=v; const q=lzNorm(v); let hay=0, exacto=false;
+  document.querySelectorAll('#lpx-gente .limpieza-chip').forEach(b=>{ const m=!q||b.dataset.n.indexOf(q)>=0; b.style.display=m?'':'none'; b.classList.toggle('on',!!q&&b.dataset.n===q); if(b.dataset.n===q) exacto=true; });
+  document.querySelectorAll('#lpx-grid .lzc.op').forEach(b=>{ const m=!q||(exacto?b.dataset.n===q:b.dataset.n.indexOf(q)>=0); b.classList.toggle('oculto',!m); if(m) hay++; });
+  const g=document.getElementById('lpx-grid'); if(g) g.classList.toggle('filtrado',!!q);
+  /* al filtrar, las semanas sin días de esa persona se colapsan (la de tu día se queda, para ubicarte) */
+  if(g){ const cs=[...g.children]; for(let i=0;i<cs.length;i+=5){ const sem=cs.slice(i,i+5), deja=!q||sem.some(c=>c.classList.contains('me')||(c.classList.contains('op')&&!c.classList.contains('oculto'))); sem.forEach(c=>{ c.style.display=deja?'':'none'; }); } }
+  const x=document.getElementById('lpx-x'); if(x) x.style.display=q?'':'none';
+  const n=document.getElementById('lpx-nada'); if(n) n.style.display=hay?'none':'';
 }
-function lzRechazar(id){ const c=(LZ.cambios||[]).find(x=>x.id===id); if(!c) return; c.est='no'; shareToast('Solicitud rechazada'); lzTouch(); }
+function lzCambioQuien(n){ const e=document.getElementById('lpx-q'); if(e){ e.value=n; if(!n) e.focus(); } lzCambioFiltro(n); }
 
-/* ---------- equipo y reglas ---------- */
+/* ---------- configuración (solo administración) ---------- */
 function lzViewEquipo(){
-  const r=LZ.reglas, conf=LZ.conf;
-  return `<div class="limpieza-card${lzA()}">
-    <h3>1 · Equipo</h3>
-    <div class="limpieza-note">Dirección, Gerencia y Administración aparecen en el sistema pero <b>no entran al rol</b>. A cualquier otra persona se le puede quitar del rol sin justificación.</div>
+  const st=lzStaff(), n=st.filter(lzParticipa).length, fs=(LZ.cal||[]).map(a=>a.f).sort();
+  return `${LZ.plan?`<div class="limpieza-fila f21">${lzAdminBox()}${lzCamHistorial()}</div>`:''}
+  <div class="limpieza-fila f11">
+  <div class="limpieza-card${lzA(2)}">
+    <h3>1 · Quién participa</h3>
+    <div class="limpieza-sub">Es el personal de Nuwek. Solo elige quién entra al rol de limpieza.</div>
     <div class="limpieza-team">
-      <div class="limpieza-team-head"><span>Persona</span><span>Puesto</span><span>Rol</span><span>Admin</span><span></span></div>
-      ${(LZ.gente||[]).map((g,i)=>`<div class="limpieza-trow">
-        <div class="limpieza-tperson"><span class="limpieza-av" style="background:hsl(${(String(g.n||'?').split('').reduce((n,ch)=>n+ch.charCodeAt(0),0))%360},42%,52%)">${lzE(lzIni(g.n||'+'))}</span>
-          <input type="text" value="${lzE(g.n)}" onchange="lzGenteNombre(${i},this.value)" placeholder="Nombre"></div>
-        <select onchange="lzGentePue(${i},this.value)">${['Dirección','Gerencia','Administración','Equipo'].map(p=>`<option ${g.pue===p?'selected':''}>${p}</option>`).join('')}</select>
-        ${lzNunca(g)?'<span class="limpieza-na" title="Dirección, Gerencia y Administración no entran al rol">🔒 No entra</span>':`<button class="limpieza-tog ${g.rol?'on':''}" onclick="lzGenteRol(${i})" title="${g.rol?'Está en el rol de limpieza':'Fuera del rol: clic para incluirlo'}">${g.rol?'✓ Rol':'Rol'}</button>`}
-        <button class="limpieza-tog adm ${g.adm?'on':''}" onclick="lzGenteAdm(${i})" title="${g.adm?'Administra el rol':'No administra'}">${g.adm?'✓ Admin':'Admin'}</button>
-        <button class="limpieza-x" onclick="lzGenteDel(${i})" aria-label="Quitar persona">✕</button>
-      </div>`).join('')}
+      ${st.map(u=>{ const on=lzParticipa(u); return `<div class="limpieza-prow">
+        <span class="limpieza-av" style="background:${lzE(u.color||'#6a8f3c')}">${lzE(lzIni(u.name))}</span>
+        <span class="nm"><b>${lzE(u.name)}</b><span>${lzE(u.role||'')}</span></span>
+        <button class="limpieza-tog ${on?'on':''}" onclick="lzPartTog('${lzE(u.id)}')">${on?'✓ Participa':'No participa'}</button>
+      </div>`; }).join('')}
     </div>
-    <div class="limpieza-bar"><button class="btn ghost sm" onclick="lzGenteAdd()">＋ Agregar persona</button><span class="limpieza-sub">${(LZ.gente||[]).filter(g=>g.rol&&!lzNunca(g)).length} en el rol · ${(LZ.gente||[]).filter(g=>!lzNunca(g)&&!g.rol).length} quitados · ${(LZ.gente||[]).filter(lzNunca).length} no entran</span></div>
-
-    <h3 style="margin-top:16px">2 · Tareas de cada día</h3>
+    <div class="limpieza-sub" style="margin-top:6px">${n} participan · ${st.length-n} no participan</div>
+  </div>
+  <div class="limpieza-card${lzA(2)}">
+    <h3>2 · Tareas a revisar cada día</h3>
+    <div class="limpieza-sub" style="margin-bottom:10px">Los cambios aplican a los días que aún no empiezan.</div>
     ${(LZ.tareas||[]).map((tx,i)=>`<div class="limpieza-row"><span class="limpieza-tag">${i+1}</span><input type="text" value="${lzE(tx)}" onchange="lzTareaSet(${i},this.value)"><button class="limpieza-x" onclick="lzTareaDel(${i})" aria-label="Borrar tarea">✕</button></div>`).join('')}
-    <div class="limpieza-row"><span class="limpieza-tag">＋</span><input id="lp-nueva" type="text" placeholder="Nueva tarea"><button class="btn sm" onclick="lzTareaAdd()">Agregar</button></div>
-    <div class="limpieza-bar"><button class="btn ghost sm" onclick="lzTareasRestaurar()">Restaurar las de siempre</button></div>
-
-    <h3 style="margin-top:16px">3 · Reglas del plan</h3>
-    <h4>Días del rol</h4>
-    <div class="limpieza-chips">${LP_DC.map((x,i)=>`<button class="limpieza-chip ${r.dias.indexOf(i)>=0?'on':''}" onclick="lzReglaDia(${i})">${x}</button>`).join('')}</div>
-    <div class="limpieza-row" style="margin-top:10px;max-width:220px"><label style="font-size:.74rem;font-weight:700;min-width:140px">Hora de cierre</label><input type="time" value="${r.cierre}" onchange="lzRegla('cierre',this.value)"></div>
-    <h4>Aviso antes del cierre</h4>
-    <div class="limpieza-chips">${[15,30,60].map(x=>`<button class="limpieza-chip ${r.aviso===x?'on':''}" onclick="lzRegla('aviso',${x})">${x} min</button>`).join('')}</div>
-    <h4>Duración del plan</h4>
-    <div class="limpieza-chips">${[1,2,3].map(x=>`<button class="limpieza-chip ${r.meses===x?'on':''}" onclick="lzRegla('meses',${x})">${x} mes${x>1?'es':''}</button>`).join('')}</div>
-    <h4>Para finalizar el día</h4>
-    <div class="limpieza-chips"><button class="limpieza-chip ${!r.completo?'on':''}" onclick="lzRegla('completo',false)">Se permite incompleto</button><button class="limpieza-chip ${r.completo?'on':''}" onclick="lzRegla('completo',true)">Exigir 100%</button></div>
-    ${conf?`<div class="limpieza-note" style="margin-top:12px">Ya hay un plan. Si lo generas de nuevo, los días cerrados se conservan,
-      el resto se rehace desde hoy con las reglas nuevas y se borran las solicitudes pendientes.
-      <br>Rol actual: ${(LZ.plan.personas||[]).map(cE).join(', ')} · ${lzE(lzCorta(LZ.plan.desde))} → ${lzE(lzCorta(LZ.plan.hasta))}</div>`:''}
-    <div class="limpieza-bar"><span class="sp"></span><button class="btn" onclick="lzGenerarPlan()">✓ Generar plan</button></div>
-    <div class="limpieza-bar"><button class="btn ghost sm" style="color:#A3341F" onclick="lzReset()">Borrar todo</button></div>
+    <div class="limpieza-row"><span class="limpieza-tag">＋</span><input id="lp-nueva" type="text" placeholder="Nueva tarea" onkeydown="if(event.key==='Enter'){event.preventDefault();lzTareaAdd()}"><button class="btn sm" onclick="lzTareaAdd()">Agregar</button></div>
+  </div>
+  </div>
+  <div class="limpieza-card${lzA(3)}">
+    <h3>3 · Plan</h3>
+    <div class="limpieza-sub">El sistema reparte los días solo: lunes a viernes, pasan todos en cada ciclo y nadie repite el mismo día de la semana en el ciclo siguiente. Aviso a las ${lzHhmm(LP_SALIDA-LP_AVISO_MIN)}, se cierra a las ${lzHhmm(LP_CIERRE)}. Cubre ${LP_MESES} meses y se alarga solo.</div>
+    ${LZ.plan?`<div class="limpieza-note" style="margin-top:10px">Plan vigente: ${(LZ.plan.personas||[]).length} personas · hasta el ${lzE(lzCorta(fs[fs.length-1]||lzHoy()))} · actualizado por ${lzE(lzFirst(lzNom(LZ.plan.por)))}.${lzPlanDesfasado()?'<br><b>Cambiaste quién participa: actualiza el plan para que tome efecto.</b>':''}</div>`:''}
+    <div class="limpieza-bar"><button class="btn ghost sm" style="color:#A3341F" onclick="lzReset()">Borrar todo</button><span class="sp"></span><button class="btn" onclick="lzGenerarPlan()">${LZ.plan?'↻ Actualizar plan':'✓ Generar plan'}</button></div>
   </div>`;
 }
-function lzGenteNombre(i,v){ LZ.gente[i].n=String(v||'').trim(); lzTouch(); }
-function lzGentePue(i,v){ const g=LZ.gente[i]; g.pue=v; if(lzNunca(g)) g.rol=false; lzTouch(); }
-function lzGenteRol(i){ const g=LZ.gente[i]; if(lzNunca(g)) return; g.rol=!g.rol; lzTouch(); }
-function lzGenteAdm(i){ LZ.gente[i].adm=!LZ.gente[i].adm; lzTouch(); }
-function lzGenteDel(i){ LZ.gente.splice(i,1); lzTouch(); }
-function lzGenteAdd(){ LZ.gente.push({n:'',pue:'Equipo',rol:true,adm:false}); lzTouch(); }
-function lzTareaSet(i,v){ LZ.tareas[i]=String(v||'').trim(); lzTouch(); }
-function lzTareaDel(i){ if(LZ.tareas.length===1){ alert('Debe quedar al menos una tarea.'); return; } LZ.tareas.splice(i,1); lzTouch(); }
-function lzTareaAdd(){ const v=String(val('lp-nueva')||'').trim(); if(!v) return; if(LZ.tareas.some(x=>x.toLowerCase()===v.toLowerCase())){ alert('Esa tarea ya existe.'); return; } LZ.tareas.push(v); lzTouch(); }
-function lzTareasRestaurar(){ LZ.tareas=LP_DEF.slice(); lzTouch(); }
-function lzReglaDia(i){ const d=LZ.reglas.dias; LZ.reglas.dias=d.indexOf(i)>=0?d.filter(x=>x!==i):d.concat([i]).sort(); lzTouch(); }
-function lzRegla(k,v){ LZ.reglas[k]=v; lzTouch(); }
-function lzReset(){ if(!confirm('Se borrará todo: equipo, tareas, reglas, calendario, cambios y faltantes. ¿Seguro?')) return; LZ=lzBlank(); lzSeed(); lzTouch(); }
+/* registro de cambios para administración: un mes a la vez, con scroll */
+function lzCamHistorial(){
+  const ym=lzCamMes||lzHoy().slice(0,7), [y,m]=ym.split('-').map(Number);
+  const todos=LZ.cambios||[], l=todos.filter(c=>String(c.en||'').indexOf(ym)===0).reverse();
+  const meses=todos.map(c=>String(c.en||'').slice(0,7)).concat([lzHoy().slice(0,7)]).sort(), min=meses[0], max=lzHoy().slice(0,7);
+  return `<div class="limpieza-card${lzA()}">
+    <h3>Cambios de día <span class="limpieza-tag">${l.length}</span></h3>
+    <div class="limpieza-mesnav"><button class="btn ghost sm limpieza-navbtn" onclick="lzCamMesNav(-1)" ${ym<=min?'disabled':''} aria-label="Mes anterior">‹</button><b>${LP_MES[m-1]} ${y}</b><button class="btn ghost sm limpieza-navbtn" onclick="lzCamMesNav(1)" ${ym>=max?'disabled':''} aria-label="Mes siguiente">›</button></div>
+    ${l.length?`<ul class="limpieza-mini limpieza-camlista">${l.map(c=>`<li><span>${lzCambioTxt(c)}<br><span style="font-size:.66rem;color:var(--mut)">Pidió ${lzE(lzFirst(lzNom(c.por)))} · ${lzE(lzCorta(c.en))}</span></span>${lzCamTag(c)}</li>`).join('')}</ul>`:'<div class="limpieza-empty">Sin cambios este mes.</div>'}
+  </div>`;
+}
+function lzCamMesNav(n){ const [y,m]=(lzCamMes||lzHoy().slice(0,7)).split('-').map(Number); lzCamMes=lzKey(new Date(y,m-1+n,1)).slice(0,7); render(); }
+function lzPartTog(uid){ const u=lzU(uid); if(!u||!lzEsAdm(lzYo())) return; LZ.part=LZ.part||{}; LZ.part[uid]=!lzParticipa(u); lzTouch(); }
+function lzTareaSet(i,v){ v=String(v||'').trim(); if(!v){ render(); return; } LZ.tareas[i]=v; lzSyncTareas(); lzTouch(); }
+function lzTareaDel(i){ if(LZ.tareas.length===1){ alert('Debe quedar al menos una tarea.'); return; } LZ.tareas.splice(i,1); lzSyncTareas(); lzTouch(); }
+function lzTareaAdd(){ const v=String(val('lp-nueva')||'').trim(); if(!v) return; if(LZ.tareas.some(x=>x.toLowerCase()===v.toLowerCase())){ alert('Esa tarea ya existe.'); return; } LZ.tareas.push(v); lzSyncTareas(); lzTouch(); setTimeout(()=>{ const el=document.getElementById('lp-nueva'); if(el) el.focus(); },30); }
+function lzReset(){ if(!lzEsAdm(lzYo())) return; if(!confirm('Se borrará todo: participantes, tareas, calendario, cambios y faltantes. ¿Seguro?')) return; LZ=lzBlank(); lzTouch(); }
 
-/* ---------- aviso 30 min antes ---------- */
-function lzAviso(){
+/* ---------- en todo el portal: % en el menú y aviso 30 min antes de la salida ---------- */
+function lzMenuTxt(){
+  if(!LZ) return ''; const yo=lzYo(); if(!yo) return '';
+  const a=lzAsig(lzHoy()), n=lzPedidosAMi().length;
+  return (a&&a.uid===yo?' · '+lzPct(a)+'%':'')+(n?` <span class="limpieza-n">${n}</span>`:'');
+}
+function lzMenuBadge(){ return `<span class="lz-menu-pct">${lzMenuTxt()}</span>`; }
+/* el botón del menú: si hoy es tu día y sigue abierto, te lleva directo a tus tareas */
+function lzMenuGo(){ const a=LZ?lzAsig(lzHoy()):null; if(lzEditable(a)){ lzTab='cal'; lzDia=a.f; lzFaltOpen=false; } else lzDia=null; go('limpieza'); }
+function lzMenuRefresh(){ try{ document.querySelectorAll('.lz-menu-pct').forEach(e=>{ e.innerHTML=lzMenuTxt(); }); }catch(_){} }
+function lzAlertaQuitar(){ const e=document.getElementById('lz-alerta'); if(e) e.remove(); }
+function lzAlertaIr(k){ try{ localStorage.setItem(k,'ok'); }catch(_){} lzAlertaQuitar(); lzTab='cal'; lzDia=lzHoy(); lzFaltOpen=false; go('limpieza'); try{ window.scrollTo(0,0); }catch(_){} }
+function lzAlertaLuego(k){ try{ localStorage.setItem(k,String(Date.now())); }catch(_){} lzAlertaQuitar(); }
+function lzAlerta(a,k){
+  const m=lzAhora(), d=document.createElement('div'); d.id='lz-alerta'; d.className='limpieza-alerta';
+  d.innerHTML=`<div class="limpieza-alerta-card" role="alertdialog" aria-label="Orden y limpieza">
+    <div class="ic">⏰</div>
+    <h3>Hoy te toca Orden y limpieza</h3>
+    <p>${m<LP_SALIDA?'Faltan <b>'+(LP_SALIDA-m)+' min</b> para tu salida.':'Ya es hora de salida.'} Revisa tus tareas antes de irte${lzPct(a)?' · llevas <b>'+lzPct(a)+'%</b>':''}.</p>
+    <div class="limpieza-bar" style="justify-content:center"><button class="btn ghost" onclick="lzAlertaLuego('${k}')">En 10 minutos</button><button class="btn" onclick="lzAlertaIr('${k}')">Revisar ahora →</button></div>
+  </div>`;
+  document.body.appendChild(d);
+}
+function lzTick(){
   try{
-    const a=lzAsig(lzHoy()); if(!a||a.nom!==lzMe()||a.fin) return;
-    const m=lzAhora(), c=lzCierre(), av=lzToMin(lzR().cierre)- (+lzR().aviso||30);
-    if(m<av||m>=c) return;
-    const k=LP_AVISO+':'+lzHoy(); if(localStorage.getItem(k)) return;
-    localStorage.setItem(k,'1');
-    setTimeout(()=>{ if(typeof shareToast==='function') shareToast('⏰ Quedan '+(c-m)+' min para cerrar la revisión de limpieza de hoy.'); },600);
+    const yo=lzYo(); if(!yo){ lzAlertaQuitar(); return; }
+    if(!LZ){ lzLoad(true); return; }
+    lzMenuRefresh(); lzSync();
+    const h=lzHoy(), a=lzAsig(h), m=lzAhora();
+    if(!a||a.uid!==yo||lzPct(a)===100||m<LP_SALIDA-LP_AVISO_MIN||m>=LP_CIERRE){ lzAlertaQuitar(); return; }
+    if(document.getElementById('lz-alerta')) return;
+    if(typeof view!=='undefined'&&view==='limpieza'&&lzDia===h) return;
+    const k=LP_AVISO+':'+yo+':'+h, v=localStorage.getItem(k);
+    if(v==='ok'||(v&&Date.now()-(+v)<10*60000)) return;
+    lzAlerta(a,k);
+  }catch(_){}
+}
+setInterval(lzTick,20000); setTimeout(lzTick,3000);
+/* Esc cierra las ventanas del módulo (reportar faltante y registrar compra) */
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!document.querySelector('.limpieza-modal')) return;
+  if(lzCompra){ e.preventDefault(); e.stopPropagation(); lzCompraClose(); }
+  else if(lzCambio){ e.preventDefault(); e.stopPropagation(); lzCambioClose(); }
+  else if(lzFaltOpen){ e.preventDefault(); e.stopPropagation(); lzFaltToggle(); }
+},true);
+
+/* confeti al guardar el día al 100% (colores Nuwek). Sin librerías; respeta «reducir movimiento». */
+function lzConfeti(){
+  try{
+    if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const old=document.getElementById('lz-confeti'); if(old) old.remove();
+    const c=document.createElement('canvas'); c.id='lz-confeti'; c.className='limpieza-confeti';
+    const W=c.width=innerWidth, H=c.height=innerHeight, g=c.getContext('2d'); document.body.appendChild(c);
+    const col=['#223c36','#F3DA5D','#3f9d6d','#BFE3CC','#E0A93B','#ffffff'], ps=[];
+    for(let i=0;i<170;i++){ const izq=i%2===0, ang=(izq?-Math.PI/3:-2*Math.PI/3)+(Math.random()-.5)*.9, v=9+Math.random()*11;
+      ps.push({x:izq?W*.12:W*.88,y:H*.92,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v*1.5,w:6+Math.random()*7,h:4+Math.random()*6,r:Math.random()*6,vr:(Math.random()-.5)*.4,c:col[i%col.length],o:1}); }
+    const t0=performance.now();
+    (function paso(t){
+      const el=t-t0; g.clearRect(0,0,W,H);
+      ps.forEach(p=>{ p.vy+=.32; p.vx*=.99; p.x+=p.vx; p.y+=p.vy; p.r+=p.vr; if(el>1900) p.o=Math.max(0,p.o-.03);
+        g.save(); g.globalAlpha=p.o; g.translate(p.x,p.y); g.rotate(p.r); g.fillStyle=p.c; g.fillRect(-p.w/2,-p.h/2,p.w,p.h); g.restore(); });
+      if(el<3000&&c.isConnected) requestAnimationFrame(paso); else c.remove();
+    })(t0);
   }catch(_){}
 }
