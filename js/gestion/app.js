@@ -844,6 +844,11 @@ function logout(){ if(typeof chStop==='function') chStop(); if(typeof gcalForget
    (no lee ni escribe en Supabase). Se muestra en un marco fijo debajo de la barra, fuera de #app, para que
    no se recargue (y pierda lo que llevas) cada vez que el portal se vuelve a dibujar. */
 function viewRegistroJornada(){ return '<div class="rj-hueco"></div>'; }
+/* Lo que Jornadas lee de Catálogos. Solo trabajo y contacto: nunca sueldo, contraseña, RFC, CURP, NSS ni salud. */
+function rjStaff(){
+  const L=(typeof store!=='undefined'&&store.d&&store.d.staff)||[];
+  return L.filter(u=>u.active!==false&&(u.tipo||'Interno')==='Interno').map(u=>({id:u.id,nombre:u.name||'',pila:u.firstName||u.name||'',segundo:u.secondName||'',apellidos:u.lastName||'',puesto:u.role||'',equipo:u.team||'',ingreso:u.joinDate||'',cumple:u.birthday||'',tel:u.phonePersonal||'',telTrab:u.phoneWork||'',gmail:u.gmail||'',correo:u.emailWork||'',col:u.color||''}));
+}
 function rjSync(){
   const active=(typeof view!=='undefined'&&view==='registro_jornada');
   try{ document.body.classList.toggle('rj-on', active); }catch(_){}
