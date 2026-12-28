@@ -176,12 +176,11 @@
         },60);
       };
     });
-    /* entrada animada al cambiar de interfaz: se detecta por render(), así también
-       cubre las vistas que se abren sin pasar por go() (Gestión, Agenda, Kanban…). */
+    /* Sin animación de entrada al cambiar de interfaz: evita el parpadeo de las pantallas.
+       El único movimiento al navegar es el indicador deslizante de la barra superior. */
     wrapFn('render',function(orig){
       return function(){
         var r=orig.apply(window,arguments), k=viewKey();
-        if(state.lastView!==null&&k!==state.lastView) viewIn();
         state.lastView=k;
         return r;
       };

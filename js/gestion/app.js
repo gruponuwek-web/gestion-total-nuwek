@@ -611,10 +611,28 @@ function render(){
   if(typeof view!=='undefined'&&view!==_rLastView){ _rLastView=view; if(view==='cobranza'&&typeof cobAnimKey!=='undefined') cobAnimKey=''; }
   const sig=renderSig(); const cambio=sig!==_rSig; const keep=(sig===_rSig)&&!!document.getElementById('app').firstChild; const y=window.scrollY, snap=keep?scrollSnap():null; _rSig=sig;
   renderBase();
-  /* Solo al CAMBIAR DE APARTADO (view): las interacciones dentro del mismo apartado
-     (pestañas, filtros, modales, guardados, sincronización) nunca re-animan la pantalla. */
-  if(typeof view!=='undefined'&&view!==_rLastAnimView){ _rLastAnimView=view; if(cambio) programarAnimVista(); }
+  /* Sin animación de entrada en el contenido: al tocar cualquier pestaña o interactuar,
+     la pantalla NO parpadea. El único movimiento es el indicador deslizante de la barra. */
   if(keep){ scrollRestore(snap); if(window.scrollY!==y) window.scrollTo(0,y); requestAnimationFrame(()=>{ if(Math.abs(window.scrollY-y)>2) window.scrollTo(0,y); }); }
+}
+/* Indicador amarillo que se desliza suavemente a la pestaña activa de la barra superior */
+let __navIndPrev=null;
+function syncNavInd(){
+  try{
+    const nav=document.getElementById('topnav'); if(!nav) return;
+    const ind=nav.querySelector('.nav-ind'), act=nav.querySelector('button.active');
+    if(!ind||!act) return;
+    const x=act.offsetLeft, w=act.offsetWidth;
+    ind.style.transition='none';
+    if(__navIndPrev){ ind.style.transform='translateX('+__navIndPrev.x+'px)'; ind.style.width=__navIndPrev.w+'px'; }
+    void ind.offsetWidth;
+    ind.style.transition='';
+    ind.style.transform='translateX('+x+'px)';
+    ind.style.width=w+'px';
+    __navIndPrev={x,w};
+    nav.classList.toggle('overflowing', nav.scrollWidth>nav.clientWidth+2);
+    if(act.scrollIntoView) act.scrollIntoView({block:'nearest',inline:'nearest'});
+  }catch(_){}
 }
 /* Entrada suave de cada apartado (solo opacidad, una vez al entrar: sin parpadeo al interactuar). */
 let __vistaAnimT=null;
@@ -682,23 +700,15 @@ function renderBase(){
   }
   // modal
   document.getElementById('modal-root').innerHTML = (puntosOpen ? puntosModal() : '') + (delAsk ? delAskModal() : '') + (trashOpen ? trashModal() : '') + (cliPeople ? cliPeopleModal() : '') + (modalTask ? taskModal() : (qm ? quickModal() : '')) + (libModal ? libraryModal() : '') + (wiz ? wizModal() : '') + (subEd ? subEditModal() : '') + (clientPop ? clientPopModal() : '') + (verbInfo ? verbInfoModal() : '') + (expS ? expModal() : '') + (pdfS ? pdfModal() : '') + (mnSum ? mnSumModal() : '') + (mnPreM ? mnPreModal() : '') + (mnAuth ? mnAuthModal() : '') + (joinAsk ? joinAskModal() : '') + (mnNew ? mnNewModal() : '') + (movT ? movTModal() : '') + (movS ? movModal() : '') + (dupS ? dupModal() : '') + (accEd ? accModal() : '') + (copyS ? copyModal() : '') + (depPrev ? depPrevModal() : '') + (lightbox ? lightboxModal() : '');
-  setTimeout(ganttAfter,0); setTimeout(rjSync,0);
+  setTimeout(ganttAfter,0); setTimeout(rjSync,0); requestAnimationFrame(syncNavInd);
 }
 function isMiEspacio(){ return view==='op_pendientes'||view==='op_kanban'||view==='op_agenda'||view==='op_desempeno'; }
 function openMiEspacio(){ view='op_pendientes'; opSelTask=null; modalTask=null; render(); }
 function miEspacioBody(){
-  let inner;
-  if(view==='op_kanban') inner=viewOpKanban();
-  else if(view==='op_agenda') inner=viewAgenda();
-  else if(view==='op_desempeno') inner=viewMiDesempeno();
-  else inner=viewMisPendientes();
-  const tab=(v,label,fn)=>`<button class="${view===v?'active':''}" onclick="${fn}">${label}</button>`;
-  return `<div class="subnav">
-    ${tab('op_pendientes','Mis pendientes',"go('op_pendientes')")}
-    ${tab('op_agenda','Agenda',"openAgenda()")}
-    ${tab('op_kanban','Kanban',"openKanban()")}
-    ${tab('op_desempeno','Mi desempeño',"go('op_desempeno')")}
-  </div>${inner}`;
+  if(view==='op_kanban') return viewOpKanban();
+  if(view==='op_agenda') return viewAgenda();
+  if(view==='op_desempeno') return viewMiDesempeno();
+  return viewMisPendientes();
 }
 function whoSelector(){
   const opts=store.activeStaff().map(u=>`<option value="${u.id}" ${currentUser===u.id?'selected':''}>${u.name}</option>`).join('');
@@ -850,12 +860,12 @@ function rjSync(){
     }catch(_){}
   }
 }
-window.addEventListener('resize',()=>{ if(typeof view!=='undefined'&&view==='registro_jornada') rjSync(); });
+window.addEventListener('resize',()=>{ if(typeof view!=='undefined'&&view==='registro_jornada') rjSync(); syncNavInd(); });
 function shellOp(body){
   return `
     <div class="topbar"><div class="topbar-in">
       <div class="brand" onclick="go('op_pendientes')"><span class="mark">N</span> Gestión Nuwek</div>
-      <div class="nav">
+      <div class="nav" id="topnav"><span class="nav-ind" aria-hidden="true"></span>
         <button class="${view==='op_pendientes'?'active':''}" onclick="go('op_pendientes')">Mis pendientes</button>
         <button class="${view==='op_agenda'?'active':''}" onclick="openAgenda()">Agenda</button>
         <button class="${view==='op_kanban'?'active':''}" onclick="openKanban()">Kanban</button>
@@ -873,8 +883,11 @@ function shell(body){
   return `
     <div class="topbar"><div class="topbar-in">
       <div class="brand" onclick="go('clientes')"><span class="mark">N</span> Gestión Nuwek</div>
-      <div class="nav">
-        <button class="${isMiEspacio()?'active':''}" onclick="openMiEspacio()">Mi espacio</button>
+      <div class="nav" id="topnav"><span class="nav-ind" aria-hidden="true"></span>
+        <button class="${view==='op_pendientes'?'active':''}" onclick="go('op_pendientes')">Mis pendientes</button>
+        <button class="${view==='op_agenda'?'active':''}" onclick="openAgenda()">Agenda</button>
+        <button class="${view==='op_kanban'?'active':''}" onclick="openKanban()">Kanban</button>
+        <button class="${view==='op_desempeno'?'active':''}" onclick="go('op_desempeno')">Mi desempeño</button>
         <button class="${view==='clientes'||view==='cliente'||view==='proyecto'||view==='wizard'?'active':''}" onclick="go('clientes')">Clientes</button>
         ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='gestion'?'active':''}" onclick="openGestion()">Gestión</button>
