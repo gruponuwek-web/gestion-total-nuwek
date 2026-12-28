@@ -768,6 +768,9 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-c{display:inline-block;min-width:48px;padding:3px 7px;border-radius:999px;color:var(--mut)}
 .nwk-c.ok{background:#e6f4ec;color:#1f7a47}.nwk-c.mal{background:#fdeced;color:#c22f34}.nwk-c.aviso{background:#fff3df;color:#9a5a00}.nwk-c.azul{background:#e9f0fe;color:#2b5fc0}
 .nwk-ligas{display:flex;gap:18px;margin-top:14px}
+.nwk-modo{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.74rem;font-weight:600;background:#eef1ea;color:#223c36}
+.nwk-modo.home{background:#e9f0fe;color:#2b5fc0}.nwk-modo.campo{background:#f1eafc;color:#6b3fb5}.nwk-modo.azul{background:#fff6d6;color:#8a6a00}
+.nwk-modo.gris{background:none;color:var(--mut)}.nwk-modo.falta{background:#fdeced;color:#c22f34}
 .nwk-falta{color:#c22f34}
 .nwk-lugar{display:block;font-size:.82rem;padding:2px 0}
 .nwk-reglas{max-width:720px;padding:4px 22px}
@@ -1720,6 +1723,17 @@ function diaDe(e,f){
 }
 const nomCorto=e=>esc(e.nombre.split(' ').slice(0,2).join(' '));
 /* las horas del día, cada una en verde (cumplió) o rojo (se pasó); el detalle sale al pasar el cursor */
+/* la segunda columna dice DÓNDE está (o falta / vacaciones); lo que pasó con sus horas ya se ve a la derecha */
+function modoDe(e,f){
+ if(vacEn(e,f))return['Vacaciones','azul'];
+ const reg=regDe(e,f);
+ const MOD={campo:['En campo','campo'],home:['Home office','home'],oficina:['Oficina','ofi']};
+ if(reg&&reg.ent!=null){const m=MOD[reg.modo]||MOD.oficina;return reg.modo==='campo'&&reg.cliente?[m[0]+' · '+esc(reg.cliente),m[1]]:m}
+ if(!laborable(e,f))return['Descanso','gris'];
+ if(f<TODAY||(f===TODAY&&estadoHoy(e.id)==='falta'))return['Falta','falta'];
+ if(campoAs(e.id,f))return MOD.campo;
+ return f.slice(0,7)==='2026-12'&&isHO(e.id,+f.slice(8))?MOD.home:MOD.oficina;
+}
 function horasDe(e,f){
  const reg=f===TODAY?hoy(e.id):S.recs.find(x=>x.emp===e.id&&x.f===f), vacio=['—','—','—','—','—'];
  if(!reg||reg.ent==null){const t=f===TODAY?turnoHoy(e):turnoDia(e,f); if(t&&laborable(e,f)&&!vacEn(e,f))vacio[0]=`<small>debía ${t.ent||e.ent}</small>`; return vacio;}
@@ -1731,10 +1745,11 @@ function horasDe(e,f){
  return [c.ent,receso,c.ci,ab&&ab.tipo==='comida'?no('no volvió'):c.cf,ab&&ab.estado==='sincerrar'&&reg.sal==null?no('sin salida'):c.sal||'—'];
 }
 const LP_HORAS=['Entrada','Receso','Comida','Regreso','Salida'];
+const modoChip=(e,f)=>{const[t,c]=modoDe(e,f);return `<span class="nwk-modo ${c}">${t}</span>`};
 function listaDia(emps,f){
  const rh=S.role!=='jefe', filas=emps.map(e=>diaDe(e,f)).sort((x,y)=>x.o-y.o||x.e.nombre.localeCompare(y.e.nombre,'es'));
- return `<div class="card nwk-lista"><div class="nwk-fila nwk-enc"><i></i><span></span><b></b><span class="txt"></span><span class="nwk-horas">${LP_HORAS.map(x=>`<span>${x}</span>`).join('')}</span></div>${filas.map(x=>`<${rh?`button onclick="ficha('${x.e.id}','asistencias')"`:'div'} class="nwk-fila ${x.c}">
-   <i></i>${av(x.e,34)}<b>${nomCorto(x.e)}</b><span class="txt">${x.txt}</span><span class="nwk-horas">${horasDe(x.e,f).map((h,k)=>`<span data-l="${LP_HORAS[k]}">${h}</span>`).join('')}</span></${rh?'button':'div'}>`).join('')||'<div class="nwk-fila">No hay personas en tu equipo.</div>'}</div>`;
+ return `<div class="card nwk-lista"><div class="nwk-fila nwk-enc"><i></i><span></span><b></b><span class="txt">Modalidad</span><span class="nwk-horas">${LP_HORAS.map(x=>`<span>${x}</span>`).join('')}</span></div>${filas.map(x=>`<${rh?`button onclick="ficha('${x.e.id}','asistencias')"`:'div'} class="nwk-fila ${x.c}">
+   <i></i>${av(x.e,34)}<b>${nomCorto(x.e)}</b><span class="txt">${modoChip(x.e,f)}</span><span class="nwk-horas">${horasDe(x.e,f).map((h,k)=>`<span data-l="${LP_HORAS[k]}">${h}</span>`).join('')}</span></${rh?'button':'div'}>`).join('')||'<div class="nwk-fila">No hay personas en tu equipo.</div>'}</div>`;
 }
 function tablaSemana(emps){
  const[a,b]=perRango(), dias=diasRango(a,b), rh=S.role!=='jefe';
@@ -1745,7 +1760,7 @@ function tablaSemana(emps){
 function vDash(){
  const emps=scope().filter(e=>e.checa!=='no'), pend=pendingForMe(), rh=S.role!=='jefe', f=perRef(), semana=perModo()==='semana';
  const filas=emps.map(e=>diaDe(e,f)), n=c=>filas.filter(c).length, dentro=x=>x.o!==0&&x.o!==4&&x.o!==5&&x.o!==6;
- const resumen=semana?'':[[n(dentro),f===TODAY?'presentes':'asistieron'],[n(x=>x.txt==='Home office'),'en home office'],[n(x=>x.txt.startsWith('En campo')),'en campo'],[n(x=>x.o===5),'de vacaciones'],[n(x=>x.o===0),'sin entrada']]
+ const resumen=semana?'':[[n(dentro),f===TODAY?'presentes':'asistieron'],[n(x=>x.txt==='Home office'),'en home office'],[n(x=>x.txt.startsWith('En campo')),'en campo'],[n(x=>x.o===5),'de vacaciones'],[n(x=>x.o===0),n(x=>x.o===0)===1?'falta':'faltas']]
   .filter((r,i)=>f>TODAY?r[0]:r[0]||i===0||i===4).map(r=>`<span><b>${r[0]}</b> ${r[1]}</span>`).join('');
  const msgs=msgsStaff().length, firmas=Object.entries(S.cortes).filter(([id,c])=>c.estado==='rechazado'&&(rh||E(id).jefe===USERS.jefe)).length,
   cel=rh?S.devReqs.filter(x=>x.estado==='pendiente').length:0, campo=avisosCampo().filter(a=>emps.some(e=>e.id===a.emp)).length;
