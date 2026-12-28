@@ -14,16 +14,13 @@
 
   /* topbar */
   .topbar{position:sticky;top:0;z-index:50;background:var(--green-deep);color:#eef2ee}
-  .topbar-in{max-width:1440px;margin:0 auto;padding:9px 18px;display:flex;align-items:center;gap:12px;flex-wrap:nowrap}
-  .brand{display:flex;align-items:center;gap:9px;font-family:'Syne';font-weight:800;font-size:1rem;cursor:pointer;flex:0 0 auto;white-space:nowrap}
+  .topbar-in{max-width:1160px;margin:0 auto;padding:11px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;row-gap:6px}
+  .brand{display:flex;align-items:center;gap:9px;font-family:'Syne';font-weight:800;font-size:1rem;cursor:pointer}
   .brand .mark{width:26px;height:26px;border-radius:7px;background:var(--yellow);color:var(--green);display:grid;place-items:center;font-weight:800}
-  .nav{position:relative;display:flex;gap:2px;margin-left:2px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  .nav.overflowing{-webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 22px),transparent 100%);mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 22px),transparent 100%)}
-  .nav::-webkit-scrollbar{display:none}
-  .nav button{position:relative;z-index:1;flex:0 0 auto;white-space:nowrap;background:transparent;border:none;color:#b9c6bf;font-family:'Space Grotesk';font-weight:600;font-size:.85rem;padding:8px 12px;border-radius:9px;cursor:pointer;transition:color .2s ease}
+  .nav{display:flex;gap:4px;margin-left:8px}
+  .nav button{background:transparent;border:none;color:#b9c6bf;font-family:'Space Grotesk';font-weight:600;font-size:.85rem;padding:7px 12px;border-radius:8px;cursor:pointer}
   .nav button:hover{color:#fff}
-  .nav button.active{color:var(--green)}
-  .nav-ind{position:absolute;top:0;left:0;height:100%;width:0;border-radius:9px;background:var(--yellow);pointer-events:none;z-index:0;transition:transform .3s cubic-bezier(.22,1,.36,1),width .3s cubic-bezier(.22,1,.36,1)}
+  .nav button.active{color:var(--green);background:var(--yellow)}
   .role{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:.8rem;color:#b9c6bf}
   .role select{background:#22463c;color:#fff;border:1px solid #33574c;border-radius:8px;padding:6px 8px}
 
@@ -223,10 +220,11 @@
   .kb-ctl .kb-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
   .gest-tabs{margin-bottom:14px}
   /* pestañas de los apartados: mismo diseño segmentado que los controles del Kanban */
-  .subnav{display:inline-flex;gap:0;margin-bottom:20px;background:#fff;border:2px solid var(--line);border-radius:10px;padding:0;overflow:hidden;flex-wrap:wrap;max-width:100%}
-  .subnav button{background:#fff;border:none;font-family:'Space Grotesk';font-weight:600;font-size:.84rem;color:var(--muted);padding:9px 16px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;transition:background .2s ease,color .2s ease}
-  .subnav button:hover{color:var(--green);background:#FAF9F5}
-  .subnav button.active{background:var(--green);color:#fff}
+  .subnav{position:relative;display:inline-flex;gap:0;margin-bottom:20px;background:#fff;border:2px solid var(--line);border-radius:10px;padding:0;overflow:hidden;flex-wrap:wrap;max-width:100%}
+  .subnav button{position:relative;z-index:1;background:transparent;border:none;font-family:'Space Grotesk';font-weight:600;font-size:.84rem;color:var(--muted);padding:9px 16px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;transition:color .2s ease}
+  .subnav button:hover{color:var(--green)}
+  .subnav button.active{color:#fff}
+  .subnav-ind{position:absolute;top:0;left:0;height:100%;width:0;border-radius:8px;background:var(--green);pointer-events:none;z-index:0;transition:transform .28s cubic-bezier(.22,1,.36,1),width .28s cubic-bezier(.22,1,.36,1)}
   /* Calendario */
   .gc-grid{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
   .gc-wdhead{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#fafaf7;border-bottom:1px solid var(--line)}
@@ -489,7 +487,7 @@
   .pin-cancel{margin-top:18px;background:transparent;border:1.5px solid rgba(255,255,255,.4);color:#fff;border-radius:9px;padding:9px 20px;font-size:.85rem;font-weight:600;cursor:pointer;font-family:inherit}
   .pin-cancel:hover{background:rgba(255,255,255,.12)}
   /* Session bar */
-  .sessbar{display:flex;align-items:center;gap:9px;margin-left:auto;flex:0 0 auto}
+  .sessbar{display:flex;align-items:center;gap:9px;margin-left:auto}
   .sess-info{line-height:1.15}
   .sess-nm{color:#fff;font-weight:600;font-size:.85rem}
   .sess-rl{color:rgba(255,255,255,.6);font-size:.7rem}
@@ -1645,10 +1643,10 @@
    5) Botones flotantes más chicos y espacio al final de la página para que no tapen lo último. */
 @media (max-width:640px){
   /* 1) barra superior en dos renglones */
-  .topbar-in{flex-wrap:nowrap;row-gap:0;padding:8px 10px;gap:8px}
+  .topbar-in{flex-wrap:wrap;row-gap:6px;padding:8px 12px 6px}
   .topbar-in .brand{order:1;flex:0 0 auto}
   .topbar-in .sessbar{order:2;flex:1 1 auto;min-width:0;justify-content:flex-end;gap:6px}
-  .topbar-in .nav{order:3;flex:1 1 auto;min-width:0;margin:0;padding:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .topbar-in .nav{order:3;flex:0 0 100%;margin:0 -12px;padding:0 12px 2px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   .topbar-in .nav::-webkit-scrollbar{display:none}
   .topbar-in .nav button{flex:0 0 auto;white-space:nowrap;min-height:40px;padding:8px 14px}
   .topbar-in .nav~.sessbar .sess-info{display:none}            /* el círculo con tu inicial ya dice quién eres */
@@ -1684,7 +1682,7 @@
 }
 /* tableta (641-900 px): la barra cabe en un renglón sin partir «Gestión Nuwek» ni «Mi espacio» */
 @media (min-width:641px) and (max-width:900px){
-  .topbar-in{gap:8px 10px;padding:9px 12px;flex-wrap:nowrap}
+  .topbar-in{gap:8px 10px;padding:10px 16px;flex-wrap:wrap}
   .topbar-in .brand,.topbar-in .nav button{white-space:nowrap}
   .topbar-in .nav{margin-left:0}
   .topbar-in .nav button{padding:7px 10px}
