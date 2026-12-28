@@ -786,6 +786,10 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-cols .head:empty{display:none}
 .nwk-tit{margin-bottom:10px}
 .nwk-barra{gap:10px;margin-bottom:14px;align-items:center}
+.nwk-nombres{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:10px}
+.nwk-nombre{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font:600 .85rem 'Space Grotesk';color:#223c36;cursor:pointer;text-align:left}
+.nwk-nombre:hover{background:#faf7f0}
+.nwk-nombre .badge{margin-left:auto}
 .iitop .nwk-horas{width:96px;flex:none;white-space:nowrap;display:inline-block;font-variant-numeric:tabular-nums}
 .iitop .nwk-firmas{margin-left:auto;display:flex;align-items:center;gap:10px}
 .iitop .nwk-quien{margin-left:0!important;display:inline-flex;align-items:center;gap:8px;font-weight:700;width:270px;flex:none}
@@ -2465,12 +2469,15 @@ function firSplit(){const Q=QUINCENAS(),W=Q.filter(x=>!semCerrada(x.lun)),lun=Q.
   return `<div class="small mut" style="margin-bottom:10px">${esc(sel.puesto)} · ${esc(sel.area)} · Jefe: ${jf?esc(jf.nombre):'sin jefe directo (firma RH)'}</div>${issues.length?`<div class="fsec"><div class="fsech">Antes de firmar, resuelve esto</div>${issues.join('')}</div>`:''}${dias}
   <div class="fsec"><div class="fsech">Firmas de la quincena ${w.lab}</div>${frow('Trabajador',sel.nombre,x.st,'trab',sel.id)}${frow('Jefe directo',jf?jf.nombre:'',x.sj,'jefe',sel.id,x.na)}${frow('Recursos Humanos','',x.sr,'rh',sel.id)}
   <div class="row" style="justify-content:flex-end;gap:10px;margin-top:12px;flex-wrap:wrap">${x.na?'':btn('jefe',sel.id)}${btn('rh',sel.id)}<button class="btn sm" onclick="corteDoc('${sel.id}','${lun}')">${ic('file',14)} Ver su corte (PDF)</button></div></div>`};
- const fila=e=>{const x=est(e),p=pend(e.id).length,cr=crz(e.id),op=S.firEmp===e.id,h=repRows([e],w.lun,w.dom)[0].min;
-  return `<div class="ii ${op?'op':''}"><div class="iirow" onclick="S.firEmp=S.firEmp==='${e.id}'?'':'${e.id}';render()"><div class="iitop"><span class="chev">${op?'▾':'▸'}</span><span class="nwk-quien">${av(e,24)}${esc(e.nombre)}</span><span class="nwk-horas">${durTxt(h)}</span>${cr?'<span class="badge b-red">Rechazó sus horas</span>':x.st?'<span class="badge b-green">Aprobó sus horas</span>':w.curso?'<span class="badge b-gray">En curso</span>':'<span class="badge b-amber">Falta su firma</span>'}${p?`<span class="badge b-amber">${p} incidencia${p===1?'':'s'}</span>`:''}<span class="nwk-firmas"><span class="fdots">${dot('trab',x.st)}${dot('jefe',x.sj,x.na)}${dot('rh',x.sr)}</span><b>${x.n}/3</b></span></div></div>${op?`<div class="iidet">${detalle(e)}</div>`:''}</div>`};
- const opt=(v,t,sel)=>`<option value="${esc(v)}" ${sel===v?'selected':''}>${esc(t)}</option>`;
- const barra=`<div class="row nwk-barra">${semChip(lun)}<span class="small mut">${W.length} quincena${W.length===1?'':'s'} por firmar · ${nC} firmada${nC===1?'':'s'}</span><span class="grow"></span><select class="inp" style="width:auto" onchange="S.semArea=this.value;S.semEmp='';render()">${opt('','Todas las áreas',S.semArea)}${areas.map(a=>opt(a,a,S.semArea)).join('')}</select><select class="inp" style="width:auto" onchange="S.semEmp=this.value;S.firEmp=this.value;render()">${opt('','Todas las personas',S.semEmp)}${sc.filter(e=>!S.semArea||e.area===S.semArea).map(e=>opt(e.id,e.nombre,S.semEmp)).join('')}</select></div>`;
- return `<div style="margin-top:16px">${barra}<div class="small mut" style="margin:0 0 10px"><span class="fdots">${dot('trab',1)}</span> Trabajador · <span class="fdots">${dot('jefe',1)}</span> Jefe directo · <span class="fdots">${dot('rh',1)}</span> RH · <span class="fdots">${dot('rh',0)}</span> Pendiente</span></div>
- <div class="card iright">${gente.map(fila).join('')||'<div class="pad mut">Sin colaboradores para este filtro.</div>'}</div></div>`}
+ /* solo nombres de quien todavía tiene firmas pendientes; al elegir uno sale su detalle */
+ const sel=S.firEmp?gente.find(e=>e.id===S.firEmp):null, pendientes=w.curso?[]:gente.filter(e=>est(e).n<3);
+ const nombre=e=>{const cr=crz(e.id),p=pend(e.id).length;return `<button class="nwk-nombre" onclick="S.firEmp='${e.id}';render()">${av(e,24)}${esc(e.nombre)}${cr?'<span class="badge b-red">Rechazó sus horas</span>':p?`<span class="badge b-amber">${p} incidencia${p===1?'':'s'}</span>`:''}</button>`};
+ const cuerpo=sel?`<div class="card iright"><div class="ch rowb" style="gap:12px"><div class="row" style="flex-wrap:nowrap;gap:12px">${av(sel,40)}<h2>${esc(sel.nombre)}</h2></div><button class="btn ghost sm" onclick="S.firEmp='';render()">‹ Volver</button></div><div class="pad">${detalle(sel)}</div></div>`
+  :pendientes.length?`<div class="card pad"><div class="fsech">Selecciona una persona</div><div class="nwk-nombres">${pendientes.map(nombre).join('')}</div></div>`
+  :w.curso?`<div class="small mut">La quincena sigue en curso: se podrá firmar a partir del ${fDia(addD(w.dom,1))}.</div>`:'';
+ const barra=`<div class="row nwk-barra">${semChip(lun)}<span class="grow"></span><select class="inp" style="width:auto" onchange="S.semArea=this.value;S.firEmp='';render()"><option value="">Todas las áreas</option>${areas.map(a=>`<option value="${esc(a)}" ${S.semArea===a?'selected':''}>${esc(a)}</option>`).join('')}</select></div>`;
+ return `<div style="margin-top:16px">${barra}${cuerpo}</div>`}
+
 function firRecordar(lun,id){const e=E(id),w=quinDe(lun);S.firRec=S.firRec||{};S.firRec[lun+'|'+id]=Date.now();avisoW(id,'Recuerda firmar tu quincena',`Quincena ${w.lab}: revisa tu corte y fírmalo en Mi corte.`,'warn','corte');log('Firma quincenal','Recordatorio de firma enviado a '+e.nombre+' · quincena '+w.lab);toast('Recordatorio enviado a '+e.nombre.split(' ')[0]+' como notificación.');render()}
 function corteEst(id,c,ini=PER.quin[0]){const e=E(id),fl=S.cortePer==='quin'?semFirmas(ini):null,st=fl&&fl.trab[id],sj=fl&&e.jefe?fl.j(id):null,sr=fl&&fl.r(id);
  if(st&&(!e.jefe||sj)&&sr)return['ok','APROBADO · FIRMAS COMPLETAS: TRABAJADOR'+(e.jefe?', JEFE DIRECTO':'')+' Y RH'];
@@ -2563,7 +2570,7 @@ function vRep(){
 function vFirmas(){if(S.repOut)return repResult(S.repOut);return vRepMod('firmas')}
 function vRepMod(mod){
  if(mod==='reportes'){if(S.repCat!=='pers')S.repCat='sem';}else if(!FIRCATS.includes(S.repCat))S.repCat='firsem';
- const tabs=mod==='reportes'?[['sem','Semanal','clock'],['pers','Reporte personalizado','file']]:[['firsem','Por firmar','edit'],['hist','Firmadas','list']];
+ const tabs=mod==='reportes'?[['sem','Semanal','clock'],['pers','Reporte personalizado','file']]:[['firsem','Por firmar','edit'],['hist','Historial','list']];
  let body='';
  if(S.repCat==='sem')body=semBody();
  if(S.repCat==='firsem')body=semBody('fir');
