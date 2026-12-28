@@ -206,12 +206,25 @@
   .perf-nm{font-weight:600}
   .perf-mt{font-size:.84rem;color:var(--muted)}
   .pill.gray{background:#e6e6e0;color:#666}
-  .kb-ctl{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+  .kb-ctl{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+  .kb-ctl-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .kb-ctl-row>*{height:40px;box-sizing:border-box}
+  .kb-ctl .subtoggle{margin-bottom:0;height:40px}
+  .kb-ctl .subtoggle button{height:100%;display:inline-flex;align-items:center;padding:0 14px}
+  .kb-ctl .kb-month{height:40px;padding:0 5px}
+  .kb-ctl .kb-month button{width:30px;height:30px}
+  .kb-ctl .btn{height:40px;display:inline-flex;align-items:center;padding:0 14px}
+  .kb-ctl .filt{height:40px;display:inline-flex;align-items:center;gap:8px;background:#fff;border:2px solid var(--line);border-radius:9px;padding:0 10px}
+  .kb-ctl .filt .glabel{white-space:nowrap;font-size:.68rem}
+  .kb-ctl .filt .filter-val{border:0;background:transparent;padding:0 4px;height:100%;font-size:.86rem;max-width:210px;text-overflow:ellipsis}
+  .kb-ctl .kb-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
   .gest-tabs{margin-bottom:14px}
-  .subnav{display:flex;gap:4px;margin-bottom:20px;border-bottom:2px solid var(--line);flex-wrap:wrap}
-  .subnav button{background:none;border:none;font-family:'Space Grotesk';font-weight:600;font-size:.92rem;color:var(--muted);padding:9px 16px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px}
-  .subnav button:hover{color:var(--green)}
-  .subnav button.active{color:var(--green);border-bottom-color:var(--green)}
+  /* pestañas de los apartados: mismo diseño segmentado que los controles del Kanban */
+  .subnav{display:inline-flex;gap:0;margin-bottom:20px;background:#fff;border:2px solid var(--line);border-radius:10px;padding:0;overflow:hidden;flex-wrap:wrap;max-width:100%}
+  .subnav button{background:#fff;border:none;font-family:'Space Grotesk';font-weight:600;font-size:.84rem;color:var(--muted);padding:9px 16px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;transition:background .2s ease,color .2s ease}
+  .subnav button:hover{color:var(--green);background:#FAF9F5}
+  .subnav button.active{background:var(--green);color:#fff}
+
   /* Calendario */
   .gc-grid{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
   .gc-wdhead{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#fafaf7;border-bottom:1px solid var(--line)}
@@ -1295,7 +1308,7 @@
   .gw-blk{position:absolute;padding:1px;box-sizing:border-box;z-index:1}.gw-blk .gc-chip{height:100%;box-sizing:border-box;white-space:normal;overflow:hidden;line-height:1.15;box-shadow:0 1px 3px rgba(34,60,54,.18);background:#fff}
 
   .gest-row1{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.gest-row1 .gest-tabs{margin-bottom:0}
-  .kb-ctl .btn.sm[onclick*="openKbTask"]{margin-left:auto}
+  .kb-actions .btn{margin-left:0}
   .gest-row1{align-items:center}.gest-row1 .subtoggle{margin-bottom:0}.gest-row1 .subtoggle button{height:40px;display:inline-flex;align-items:center;justify-content:center;line-height:1}
 
   .perf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.perf-row{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;border:1px solid #ecebe3;border-radius:10px;cursor:pointer;background:#fff}.perf-row:hover{background:#f7f6ef}.perf-row.lock{opacity:.7;cursor:default}.perf-row input{margin-top:3px}
