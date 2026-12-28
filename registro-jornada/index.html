@@ -251,11 +251,15 @@ tr.grp td{background:#f4f6f8;font-weight:800;font-size:12.5px;letter-spacing:.05
 .rj-near button{width:100%;display:flex;align-items:center;gap:6px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 8px;font-size:12px;cursor:pointer;margin-bottom:4px;color:var(--ink)}
 .rj-near button:hover{background:#fff8ec;border-color:#f2cf96}
 .hocal{border-collapse:separate;border-spacing:3px}
-.hocal.nwk-mes{width:100%;table-layout:fixed;border-spacing:2px;min-width:640px}
+.nwk-vac{overflow-x:auto;cursor:grab;user-select:none}.nwk-vac.drag{cursor:grabbing}
+.hocal.nwk-mes{width:calc((100% - 128px) * var(--n) / 15 + 128px);min-width:calc(var(--n) * 34px + 128px);table-layout:fixed;border-spacing:3px}
+.hocal.nwk-mes tr>th:first-child{position:sticky;left:0;z-index:3;background:#fff;box-shadow:-30px 0 0 #fff,4px 0 0 #fff}
+.hocal.nwk-mes th.m{text-align:left;font-size:12px}.hocal.nwk-mes th.m span{position:sticky;left:136px}
 .hocal.nwk-mes tr:first-child>th:first-child{width:128px}
 .hocal.nwk-mes td,.hocal.nwk-mes th{padding:0}
 .hocal.nwk-mes td.n{overflow:hidden;text-overflow:ellipsis;font-size:12px;padding-right:6px}
-.hocal.nwk-mes .c{width:100%;padding:0}
+.hocal.nwk-mes .c{width:100%;padding:0;height:28px;cursor:inherit}
+.hocal.nwk-mes .c.today{box-shadow:inset 0 0 0 2px #223c36}
 .hocal td,.hocal th{padding:0;border:0;background:none;text-align:center;font-size:11px}
 .hocal td.n{text-align:left;padding-right:8px;font-size:13px;white-space:nowrap}
 .hocal td.n,.hocal tr:first-child>th:first-child{position:sticky;left:0;z-index:2;background:#fff;box-shadow:-30px 0 0 #fff,6px 0 0 #fff,8px 0 8px -6px rgba(0,0,0,.12)}
@@ -1773,8 +1777,16 @@ function perTitulo(){
 }
 const vacMes=()=>S.vacMes||TODAY.slice(0,7), cap=t=>t[0].toUpperCase()+t.slice(1);
 const mesMas=(m,n)=>{const[y,mo]=m.split('-').map(Number);return ymd(new Date(y,mo-1+n,1)).slice(0,7)};
-function vacDias(){const m=vacMes();return diasRango(m+'-01',addD(mesMas(m,1)+'-01',-1))}
-function vacIr(n){S.vacMes=n?mesMas(vacMes(),n):TODAY.slice(0,7);render()}
+function vacDias(){const m=vacMes();return diasRango(mesMas(m,-1)+'-01',addD(mesMas(m,2)+'-01',-1))}
+/* deja a la vista hoy (si es el mes del centro) o el día 1 de ese mes, y permite arrastrar */
+function vacPos(){const c=document.querySelector('.nwk-vac');if(!c)return;const m=vacMes(),days=vacDias();
+ const d1=c.querySelector('td+td'),ancho=d1?d1.nextElementSibling.offsetLeft-d1.offsetLeft:0;
+ if(S.vacX==null||S.vacXm!==m){S.vacXm=m;S.vacX=Math.max(0,(m===TODAY.slice(0,7)?days.indexOf(TODAY)-7:days.indexOf(m+'-01'))*ancho)}
+ c.scrollLeft=S.vacX;S.vacX=c.scrollLeft;c.onscroll=()=>S.vacX=c.scrollLeft;
+ c.onpointerdown=ev=>{if(ev.pointerType!=='mouse'||ev.button)return;const x=ev.clientX,i=c.scrollLeft;c.classList.add('drag');
+  const mover=v=>c.scrollLeft=i-(v.clientX-x),fin=()=>{c.classList.remove('drag');removeEventListener('pointermove',mover);removeEventListener('pointerup',fin)};
+  addEventListener('pointermove',mover);addEventListener('pointerup',fin);ev.preventDefault()}}
+function vacIr(n){S.vacX=null;S.vacMes=n?mesMas(vacMes(),n):TODAY.slice(0,7);render()}
 function vacBar(){const m=vacMes();
  return `<div class="nwk-per noprint"><div class="nwk-per-nav"><button onclick="vacIr(-1)" aria-label="Mes anterior">‹</button></div><div class="nwk-per-modo">${[-1,0,1].map(n=>{const x=mesMas(m,n),k=+x.slice(5)-1;return `<button class="${n?'':'on'}" ${n?`onclick="vacIr(${n})"`:''}>${n?cap(MESL[k]).slice(0,3):cap(MESL[k])+' '+x.slice(0,4)}</button>`}).join('')}</div><div class="nwk-per-nav"><button onclick="vacIr(1)" aria-label="Mes siguiente">›</button></div>${m===TODAY.slice(0,7)?'':'<button class="nwk-per-hoy" onclick="vacIr(0)">Ir a hoy</button>'}</div>`}
 function perBar(){if(S.aView==='vacaciones')return vacBar();if(S.aView==='reportes'&&S.repCat==='pers')return '';if(S.aView==='firmas'&&S.repCat==='hist'&&!S.repOut)return histBar();
@@ -2881,8 +2893,8 @@ function vVac(){
  const days=vacDias();
  const cell=(e,f)=>{const q=S.reqs.find(x=>x.emp===e.id&&x.tipo==='Vacaciones'&&x.stage!=='rechazada'&&f>=x.fecha&&f<=(x.fin||x.fecha));const lab=laborable(e,f);return q&&lab?`<button class="c" title="${q.stage==='aprobada'?'Vacaciones aprobadas':'En aprobación'}" style="background:${q.stage==='aprobada'?'var(--st-vac)':'#fff3d6'};color:${q.stage==='aprobada'?'#fff':'#b25e00'};font-weight:800;${q.stage==='aprobada'?'':'border:1px dashed #f0b44c'}">V</button>`:`<button class="c ${f===TODAY?'today':''}" style="${lab?'':'background:#fafbfc;color:#ced4da'}">${lab?'':'·'}</button>`};
  return `<div class="head"><div><h1>Vacaciones</h1><div class="sub">Quién está de vacaciones y cuánto dura, antigüedad de cada trabajador y su periodo vacacional del año (art. 76 LFT). La antigüedad se calcula con la fecha de ingreso registrada al crear su cuenta.</div></div><span class="badge b-gray" style="padding:8px 12px">Las pide el trabajador · aprueban jefe y RH</span></div>
- <div class="row nwk-barra" style="margin-top:16px"><span class="small"><b>${hoyV.length}</b> de vacaciones hoy · <b>${prox.length}</b> próximas · <a style="cursor:pointer;text-decoration:underline" onclick="go('aprob')"><b>${pend.length}</b> en aprobación</a></span><span class="grow"></span><span class="small"><span class="cod" style="background:var(--st-vac);color:#fff">V</span> Aprobadas</span><span class="small"><span class="cod" style="background:#fff3d6;color:#b25e00;border:1px dashed #f0b44c">V</span> En aprobación</span></div>
- <div class="card pad" style="overflow:auto"><table class="hocal nwk-mes"><tr><th></th>${days.map(f=>`<th>${'DLMMJVS'[pYmd(f).getDay()]}<br>${pYmd(f).getDate()}</th>`).join('')}</tr>${emps.map(e=>`<tr><td class="n">${e.nombre.split(' ').slice(0,2).join(' ')}</td>${days.map(f=>`<td>${cell(e,f)}</td>`).join('')}</tr>`).join('')}</table></div>
+ <div class="row nwk-barra" style="margin-top:16px"><span class="small"><b>${hoyV.length}</b> de vacaciones hoy · <b>${prox.length}</b> próximas · <a style="cursor:pointer;text-decoration:underline" onclick="go('aprob')"><b>${pend.length}</b> en aprobación</a></span><span class="grow"></span><span class="small"><span class="cod" style="box-shadow:inset 0 0 0 2px #223c36">&nbsp;</span> Hoy</span><span class="small"><span class="cod" style="background:#fff3d6;color:#b25e00;border:1px dashed #f0b44c">V</span> Pedida</span><span class="small"><span class="cod" style="background:var(--st-vac);color:#fff">V</span> Aprobada</span></div>
+ <div class="card pad"><div class="small mut" style="margin-bottom:8px">Arrastra con el mouse para moverte entre los días.</div><div class="nwk-vac"><table class="hocal nwk-mes" style="--n:${days.length}"><tr><th></th>${[...new Set(days.map(f=>f.slice(0,7)))].map(x=>`<th class="m" colspan="${days.filter(f=>f.startsWith(x)).length}"><span>${cap(MESL[+x.slice(5)-1])} ${x.slice(0,4)}</span></th>`).join('')}</tr><tr><th></th>${days.map(f=>`<th>${'DLMMJVS'[pYmd(f).getDay()]}<br>${pYmd(f).getDate()}</th>`).join('')}</tr>${emps.map(e=>`<tr><td class="n">${e.nombre.split(' ').slice(0,2).join(' ')}</td>${days.map(f=>`<td>${cell(e,f)}</td>`).join('')}</tr>`).join('')}</table></div></div>
  <div class="card" style="margin-top:18px;overflow:auto"><div class="ch"><h2>${ic('users',18)} Antigüedad y periodo vacacional ${pYmd(TODAY).getFullYear()}</h2><div class="small mut">Los días por ley se cuentan desde que se cumple cada año de servicio: 12 días el primer año y +2 por año hasta el quinto; después +2 cada 5 años.</div></div>
  <table><tr><th>Colaborador</th><th>Fecha de ingreso</th><th>Tiempo en la empresa</th><th>Antigüedad</th><th>Periodo vacacional</th><th>Días que le corresponden</th><th>Disfrutados</th><th>En aprobación</th><th>Disponibles</th><th>Próximo aniversario</th></tr>
  ${emps.map(e=>{const v=vacSaldo(e.id),t=tEmp(e.ingreso),pv=periodoVac(e.ingreso);return `<tr class="click" onclick="ficha('${e.id}','empleo')"><td><div class="row" style="flex-wrap:nowrap">${av(e,32)}<div><b>${e.nombre}</b><div class="small mut">${e.area}</div></div></div></td><td>${e.ingreso?fF(e.ingreso):'—'}</td><td>${e.ingreso?tEmpTxt(t):'—'}</td><td><b>${v.a} año${v.a===1?'':'s'}</b></td><td class="small">${v.a<1?'Aún no cumple su primer año':fF(pv.ini)+' – '+fF(pv.fin)}</td><td><b>${v.l}</b></td><td>${v.u}</td><td>${v.pend||'—'}</td><td><b style="color:${v.disp>0?'var(--green-d)':'var(--red)'}">${v.disp}</b></td><td class="small">${e.ingreso?`${fF(pv.prox)} · tendrá ${diasLey(v.a+1)} días`:'Falta su fecha de ingreso'}</td></tr>`}).join('')}</table></div>`;
@@ -3258,7 +3270,7 @@ function shiftT(m){offset+=m*60000;render()}
 function setT(v){if(!v)return;const[h,m]=v.split(':').map(Number);offset=new Date(2026,11,1,h,m,0)-Date.now();render()}
 function pendJ(o){(S.pendJ=S.pendJ||[]).push(o);setTimeout(openPendJ,0)}
 function openPendJ(){if(S.role!=='trabajador'||S.act||!(S.pendJ&&S.pendJ.length)||document.getElementById('mdl')||!document.querySelector('.screen'))return;const o=S.pendJ[0];justifForm({cat:'exceso',titulo:o.titulo,texto:o.texto,forced:true,onOk:j=>{S.pendJ.shift();crearReq(o.tipo,WID(),{min:o.min,...j});render();push('Justificación enviada','Tu jefe directo la revisará.')}})}
-function render(){const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY,fx=S.role!=='trabajador'?fxPre():null;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();if(fx)try{fxPost(fx)}catch(_){}const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0)}
+function render(){const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY,fx=S.role!=='trabajador'?fxPre():null;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();if(fx)try{fxPost(fx)}catch(_){}const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();vacPos();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0)}
 
 /* ============ reloj y avisos automáticos ============ */
 let lastMin=nowMin();
@@ -3277,6 +3289,10 @@ setInterval(()=>{
  if(w.ent&&!w.sal){const sc=w.modo==='campo'?mins(w.ent)+me.jornada*60+me.comida:toMin(me.sal);if(w.modo==='campo'&&nowMin()>=sc)once('sal',()=>push('Ya es tu hora de salida','Registra tu salida.','warn'));if(nowMin()>=sc+S.cfg.margenSalida)once('nosal',()=>push('No has registrado tu salida','Por favor regístrala.','err'))}
  const m=nowMin();if(m!==lastMin){lastMin=m;if(S.role!=='trabajador'&&!document.getElementById('mdl')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))render();else if(S.role!=='trabajador')renderTop()}
 },1000);
+/* vacaciones de ejemplo (datos inventados) */
+(function(){const con=EMPS.filter(e=>e.activo!==false&&vacSaldo(e.id).l>=6);
+ [['2026-12-21','2026-12-24','aprobada'],['2026-12-29','2026-12-31','pedida'],['2027-01-04','2027-01-08','aprobada'],['2027-01-11','2027-01-13','pedida']].forEach(([fecha,fin,st],i)=>{const e=con[i];if(!e)return;
+  S.reqs.push({id:'vd'+i,tipo:'Vacaciones',emp:e.id,fecha,fin,ts:now(),cat:'',motivo:'Vacaciones',stage:st==='aprobada'?'aprobada':e.jefe?'jefe':'rh',msgs:[],hist:[{t:now(),quien:e.nombre,acc:'Solicitó vacaciones'}]})})})();
 (function(){const base=S.cortes;delete S.cortes;S.cortesP={sem:{},quin:base,mes:{}};Object.defineProperty(S,'cortes',{configurable:true,get(){const m=S.cortesP[S.cortePer];EMPS.forEach(e=>{if(!m[e.id])m[e.id]={estado:'pendiente',hist:[]}});return m}})})();
 render();setTimeout(()=>{if(S.role==='trabajador')setRole('trabajador')},1500);
 </script>
