@@ -24,8 +24,10 @@ const LP_MAXCAMBIOS=2;                  // cambios de día por persona por plan 
 const LP_DESHACER_H=24;                 // horas para deshacer gratis un cambio aceptado
 const LP_KEY='nuwekLimpieza2', LP_AVISO='nuwekLimpiezaAviso';
 
+/* Sin animaciones de entrada en los repintados: marcar tareas, filtrar o abrir modales
+   vuelve a dibujar el módulo y cualquier animación se re-dispararía como un parpadeo. */
 let lzAnimHasta=0;
-function lzA(d){ return Date.now()<lzAnimHasta?(' limpieza-anim'+(d?' limpieza-anim-'+d:'')):''; }
+function lzA(){ return ''; }
 let LZ=null, lzTab='cal', lzMes=null, lzFiltro='', lzDia=null, lzFaltOpen=false, lzCat='', lzLocal=false, lzSaveT=null, lzCargando=false, lzCompra=null, lzCambio=null, lzCamMes=null;
 
 /* ---------- utilidades ---------- */

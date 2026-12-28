@@ -12,7 +12,7 @@
 .gas-row.demo{background:#FFFEFA}
 .gas-mav{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:hsl(150,32%,52%);color:#fff;font-size:.5rem;font-weight:800;margin-right:3px;vertical-align:-3px}
 .gas-sel{font:600 .76rem 'Inter',sans-serif;color:var(--cob-ink);border:1px solid var(--cob-line2);background:#fff;border-radius:9px;padding:7px 9px;max-width:180px}
-.gas-form{background:#fff;border:1px solid var(--cob-line2);border-radius:14px;padding:14px;animation:cobPop .28s var(--cob-ease) both}
+.gas-form{background:#fff;border:1px solid var(--cob-line2);border-radius:14px;padding:14px;animation:none}
 .gas-form-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .gas-form-h b{font-size:.92rem}
 .gas-form-h .x{border:0;background:none;font-size:1.3rem;color:var(--cob-mut);cursor:pointer;line-height:1}

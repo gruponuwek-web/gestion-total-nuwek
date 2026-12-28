@@ -313,23 +313,23 @@
 .cob-obls-empty b{color:var(--cob-green)}
 
 /* ---------------------------------------------------------------- agenda / auditoría */
-.cob-tabs{display:flex;gap:3px;background:#F1EEE3;border:1px solid var(--cob-line);border-radius:11px;padding:3px;margin:0 0 12px}
+.cob-tabs{display:inline-flex;gap:0;background:#fff;border:2px solid var(--cob-line);border-radius:10px;padding:0;margin:0 0 12px;overflow:hidden;width:100%}
 .cob-tabs button{
-  flex:1;background:none;border:none;color:var(--cob-mut);font-family:'Space Grotesk';font-weight:700;
-  font-size:.76rem;padding:7px 8px;border-radius:8px;cursor:pointer;transition:background .2s,color .2s,box-shadow .2s;
+  flex:1;background:#fff;border:none;color:var(--cob-mut);font-family:'Space Grotesk';font-weight:600;
+  font-size:.8rem;padding:8px 10px;border-radius:0;cursor:pointer;transition:background .2s ease,color .2s ease;
 }
-.cob-tabs button:hover{color:var(--cob-green)}
-.cob-tabs button.on{background:#fff;color:var(--cob-green);box-shadow:0 1px 3px rgba(34,60,54,.16)}
+.cob-tabs button:hover{color:var(--cob-green);background:#FAF9F5}
+.cob-tabs button.on{background:var(--cob-green);color:#fff}
 .cob-tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:5px;border-radius:999px;background:var(--cob-red);color:#fff;font-size:.64rem;font-weight:800;vertical-align:1px}
 .cob-remind{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid var(--cob-line2);border-radius:10px;background:#fff;color:var(--cob-green);font:600 .76rem 'Inter',system-ui,sans-serif;cursor:pointer;transition:transform .2s var(--cob-ease),border-color .2s,background .2s,box-shadow .2s}
 .cob-remind:hover{transform:translateY(-1px);border-color:var(--cob-gold);background:var(--cob-goldbg);box-shadow:0 8px 18px -14px rgba(34,60,54,.6)}
 .cob-remind:focus-visible{outline:2px solid var(--cob-gold);outline-offset:2px}
 .cob-remind.has{border-color:#E6B9B0;background:var(--cob-redbg);color:var(--cob-red)}
+.cob-remind.on{background:var(--cob-green);color:#fff;border-color:var(--cob-green)}
+.cob-remind.on:hover{background:var(--cob-green);color:#fff;border-color:var(--cob-green)}
 .cob-remind-bell{font-size:1rem;line-height:1}
-.cob-remind.has .cob-remind-bell{animation:cobBell 1.8s var(--cob-ease) infinite}
 .cob-remind-n{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--cob-red);color:#fff;font-size:.68rem;font-weight:800}
-@keyframes cobBell{0%,72%,100%{transform:rotate(0)}78%{transform:rotate(-14deg)}84%{transform:rotate(12deg)}90%{transform:rotate(-8deg)}96%{transform:rotate(5deg)}}
-.cob-remind-sum{display:flex;gap:8px;align-items:flex-start;padding:9px 11px;margin:0 0 12px;border:1px solid #E6B9B0;border-radius:10px;background:var(--cob-redbg);color:var(--cob-red);font-size:.74rem;line-height:1.35;animation:cobUp .5s var(--cob-ease) both}
+.cob-remind-sum{display:flex;gap:8px;align-items:flex-start;padding:9px 11px;margin:0 0 12px;border:1px solid #E6B9B0;border-radius:10px;background:var(--cob-redbg);color:var(--cob-red);font-size:.74rem;line-height:1.35;animation:none}
 .cob-remind-sum b{font-weight:800}
 .cob-ag-when.soon{color:var(--cob-amber)}
 .cob-ag-sec:has(.cob-ag-when.soon) .cob-ag-h{color:var(--cob-amber)}
@@ -445,7 +445,7 @@ details.cob-ag-sec>summary::-webkit-details-marker{display:none}
   position:fixed;inset:0;z-index:2200;display:flex;align-items:flex-start;justify-content:center;
   padding:24px 16px;overflow:auto;background:rgba(22,38,31,.46);
   -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
-  animation:cobFade .2s ease both;
+  animation:none;
 }
 @keyframes cobFade{from{opacity:0}to{opacity:1}}
 .cob-modal-card.wide{max-width:780px}
@@ -457,7 +457,7 @@ details.cob-ag-sec>summary::-webkit-details-marker{display:none}
   overflow:hidden;color:var(--cob-ink);
   background:#fff;border:1px solid var(--cob-line2);border-radius:18px;
   box-shadow:0 40px 90px -30px rgba(15,28,22,.65),0 2px 6px rgba(15,28,22,.12);
-  animation:cobPop .36s cubic-bezier(.2,1.15,.3,1) both;
+  animation:none;
 }
 @keyframes cobPop{from{opacity:0;transform:translateY(14px) scale(.965)}to{opacity:1;transform:none}}
 .cob-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 19px;border-bottom:1px solid var(--cob-line);background:linear-gradient(180deg,#fff,#FBFAF6);flex-shrink:0}
@@ -512,26 +512,8 @@ details.cob-ag-sec>summary::-webkit-details-marker{display:none}
 .cob details[open] summary{color:var(--cob-green)}
 
 /* ---------------------------------------------------------------- animaciones de entrada */
-@keyframes cobUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-@keyframes cobGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.cob-enter .cob-kpi{animation:cobUp .55s var(--cob-ease) both}
-.cob-enter .cob-kpi:nth-child(1){animation-delay:.04s}
-.cob-enter .cob-kpi:nth-child(2){animation-delay:.09s}
-.cob-enter .cob-kpi:nth-child(3){animation-delay:.14s}
-.cob-enter .cob-kpi:nth-child(4){animation-delay:.19s}
-.cob-enter .cob-panel{animation:cobUp .6s var(--cob-ease) both;animation-delay:.16s}
-.cob-enter .cob-grid2>*:nth-child(2) .cob-panel,
-.cob-enter .cob-grid3>*:nth-child(2) .cob-panel{animation-delay:.22s}
-.cob-enter .cob-grid3>*:nth-child(3) .cob-panel{animation-delay:.28s}
-.cob-enter .cob-track>i,.cob-enter .cob-prog>i{animation:cobGrow .9s .18s var(--cob-ease) both}
-.cob-enter .cob-obls .cob-inv{animation:cobUp .45s var(--cob-ease) both}
-.cob-enter .cob-tbl tbody tr{animation:cobUp .4s var(--cob-ease) both}
-.cob-enter .cob-obls .cob-inv:nth-child(1),.cob-enter .cob-tbl tbody tr:nth-child(1){animation-delay:.05s}
-.cob-enter .cob-obls .cob-inv:nth-child(2),.cob-enter .cob-tbl tbody tr:nth-child(2){animation-delay:.09s}
-.cob-enter .cob-obls .cob-inv:nth-child(3),.cob-enter .cob-tbl tbody tr:nth-child(3){animation-delay:.13s}
-.cob-enter .cob-obls .cob-inv:nth-child(4),.cob-enter .cob-tbl tbody tr:nth-child(4){animation-delay:.17s}
-.cob-enter .cob-obls .cob-inv:nth-child(5),.cob-enter .cob-tbl tbody tr:nth-child(5){animation-delay:.21s}
-.cob-enter .cob-obls .cob-inv:nth-child(n+6),.cob-enter .cob-tbl tbody tr:nth-child(n+6){animation-delay:.25s}
+@keyframes cobUp{from{opacity:0}to{opacity:1}}
+.cob-enter{animation:cobUp .16s ease-out both}
 
 /* ---------------------------------------------------------------- accesibilidad */
 @media (prefers-reduced-motion: reduce){
@@ -815,7 +797,7 @@ details.cob-ag-sec>summary::-webkit-details-marker{display:none}
 .cob-badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:.66rem;font-weight:800;letter-spacing:.02em;white-space:nowrap}
 .cob-badge.on{background:var(--cob-greenbg);color:#1F5B3E;border:1px solid #BFE1D1}
 .cob-badge.off{background:#F1EFE9;color:var(--cob-mut);border:1px solid var(--cob-line2)}
-.cob-bform{background:var(--cob-panel2);border:1px solid var(--cob-line2);border-radius:14px;padding:14px;animation:cobPop .28s var(--cob-ease) both}
+.cob-bform{background:var(--cob-panel2);border:1px solid var(--cob-line2);border-radius:14px;padding:14px;animation:none}
 .cob-bform-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .cob-bform-h .x{background:none;border:none;font-size:1.3rem;line-height:1;cursor:pointer;color:var(--cob-mut);border-radius:6px;width:26px;height:26px}
 .cob-bform-h .x:hover{background:var(--cob-redbg);color:var(--cob-red)}

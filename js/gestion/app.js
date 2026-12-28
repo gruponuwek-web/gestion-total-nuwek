@@ -596,6 +596,7 @@ function taskEtapaIds(t){
 /* ================== RENDER DISPATCH ================== */
 let _rSig='';
 let _rLastView='';
+let _rLastAnimView='';
 function renderSig(){ return [view,selClient,selProject,selTab,(typeof cpView!=='undefined'&&clientSess&&!session)?cpView:'',session?'s':(clientSess?'c':'p'),(typeof gestSub!=='undefined')?gestSub:''].join('|'); }
 function domPath(e){ const a=[]; while(e&&e.id!=='app'&&e.id!=='modal-root'&&e.parentElement){ a.push(Array.prototype.indexOf.call(e.parentElement.children,e)); e=e.parentElement; } a.push(e&&e.id==='app'?'a':'m'); return a.reverse().join('.'); }
 function scrollSnap(){ const out=[]; document.querySelectorAll('#app *, #modal-root *').forEach(e=>{ if(e.scrollTop>0||e.scrollLeft>0) out.push({p:domPath(e),c:e.tagName+'|'+e.className,t:e.scrollTop,l:e.scrollLeft}); }); return out; }
@@ -610,11 +611,12 @@ function render(){
   if(typeof view!=='undefined'&&view!==_rLastView){ _rLastView=view; if(view==='cobranza'&&typeof cobAnimKey!=='undefined') cobAnimKey=''; }
   const sig=renderSig(); const cambio=sig!==_rSig; const keep=(sig===_rSig)&&!!document.getElementById('app').firstChild; const y=window.scrollY, snap=keep?scrollSnap():null; _rSig=sig;
   renderBase();
-  if(cambio) programarAnimVista();   // solo al cambiar de apartado: las actualizaciones en vivo no animan (sin parpadeo)
+  /* Solo al CAMBIAR DE APARTADO (view): las interacciones dentro del mismo apartado
+     (pestañas, filtros, modales, guardados, sincronización) nunca re-animan la pantalla. */
+  if(typeof view!=='undefined'&&view!==_rLastAnimView){ _rLastAnimView=view; if(cambio) programarAnimVista(); }
   if(keep){ scrollRestore(snap); if(window.scrollY!==y) window.scrollTo(0,y); requestAnimationFrame(()=>{ if(Math.abs(window.scrollY-y)>2) window.scrollTo(0,y); }); }
 }
-/* entrada suave de cada apartado (solo opacidad: no rompe posiciones ni elementos fijos).
-   Se aplica en el siguiente tick, cuando ya terminó la ráfaga de renders de la navegación. */
+/* Entrada suave de cada apartado (solo opacidad, una vez al entrar: sin parpadeo al interactuar). */
 let __vistaAnimT=null;
 function programarAnimVista(){ clearTimeout(__vistaAnimT); __vistaAnimT=setTimeout(animarVista,0); }
 function animarVista(){
@@ -623,8 +625,11 @@ function animarVista(){
     if(!session&&!clientSess) return;                        // pantallas de acceso: sin animación
     if(typeof view!=='undefined'&&view==='cobranza') return; // Cobranza ya tiene su propia animación de entrada
     const host=document.querySelector('#app .wrap')||document.querySelector('#app');
-    if(!host||host.classList.contains('view-enter')) return;
+    if(!host) return;
+    host.classList.remove('view-enter');
+    void host.offsetWidth;
     host.classList.add('view-enter');
+    setTimeout(()=>{ try{ if(host.isConnected) host.classList.remove('view-enter'); }catch(_){} },420);
   }catch(_){}
 }
 /* animación de entrada UNA sola vez por ventana/acción: al repintar por interacción no se repite
