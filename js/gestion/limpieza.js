@@ -90,7 +90,7 @@ function lzTouch(){ lzSave(); render(); }
    No interrumpe: se salta si hay un guardado en curso, una ventana abierta o alguien escribiendo. */
 let lzSyncEn=0, lzGuardando=false;
 async function lzSync(){
-  if(lzLocal||lzCargando||lzGuardando||lzArrastrando||lzFaltOpen||lzCompra||lzCambio||typeof dbLoadLimpieza!=='function'||document.hidden) return;
+  if(lzLocal||lzCargando||lzGuardando||lzArrastrando||lzEdit||lzFaltOpen||lzCompra||lzCambio||typeof dbLoadLimpieza!=='function'||document.hidden) return;
   if(Date.now()-lzSyncEn<25000) return; lzSyncEn=Date.now();
   const ae=document.activeElement; if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
   const est=await dbLoadLimpieza(); if(!est||est.v!==2||lzGuardando) return;
@@ -98,7 +98,7 @@ async function lzSync(){
   LZ=Object.assign(lzBlank(),est); lzAplicarReglas(); lzMenuRefresh();
   if(typeof view!=='undefined'&&view==='limpieza') render();
 }
-function lzSetTab(k){ lzTab=k; lzDia=null; lzFaltOpen=false; lzCompra=null; lzCambio=null; lzCat=''; lzAnimHasta=Date.now()+600; render(); }
+function lzSetTab(k){ lzEdit=null; lzTab=k; lzDia=null; lzFaltOpen=false; lzCompra=null; lzCambio=null; lzCat=''; lzAnimHasta=Date.now()+600; render(); }
 
 /* ---------- rotación ---------- */
 /* Reparte un ciclo: cada lugar (día de la semana) a una persona que NO tuvo ese mismo día
@@ -174,8 +174,8 @@ function lzSyncTareas(){
 }
 
 /* ---------- disponibilidad: home office, vacaciones y faltas ----------
-   Un registro por persona y rango: {id,uid,tipo:'ho'|'vac'|'falta',de,a}. Hoy lo captura administración;
-   cuando Jornadas guarde datos, escribirá aquí mismo. */
+   Un registro por persona y rango en LZ.aus: {id,uid,tipo:'ho'|'vac'|'falta',de,a}.
+   No se captura aquí: lo llenará Jornadas cuando guarde datos. */
 const LP_AUS={ho:'Home office',vac:'Vacaciones',falta:'No vino'};
 function lzAus(uid,f,tipo){ return (LZ.aus||[]).some(r=>r.uid===uid&&r.tipo===tipo&&f>=r.de&&f<=r.a); }
 /* motivo por el que se sabe de antemano que no puede ese día ('' = sí puede) */
@@ -563,76 +563,59 @@ function lzViewEquipo(){
     <div class="limpieza-row"><span class="limpieza-tag">＋</span><input id="lp-nueva" type="text" placeholder="Nueva tarea" onkeydown="if(event.key==='Enter'){event.preventDefault();lzTareaAdd()}"><button class="btn sm" onclick="lzTareaAdd()">Agregar</button></div>
   </div>
   </div>
-  <div class="limpieza-fila f11">${lzViewReglas()}${lzViewDisp(st)}</div>
+  <div class="limpieza-fila f11">
+  ${lzViewReglas()}
   <div class="limpieza-card${lzA(3)}">
-    <h3>5 · Plan</h3>
+    <h3>4 · Plan</h3>
     <div class="limpieza-sub">El sistema reparte los días solo: ${LP_ROL_DIAS.map(i=>LP_DC[i]).join(', ')}; pasan todos en cada ciclo y nadie repite el mismo día de la semana en el ciclo siguiente. Aviso a las ${lzHhmm(LP_SALIDA-LP_AVISO_MIN)}, se cierra a las ${lzHhmm(LP_CIERRE)}. Cubre ${LP_MESES} meses y se alarga solo.</div>
     ${LZ.plan?`<div class="limpieza-note" style="margin-top:10px">Plan vigente: ${(LZ.plan.personas||[]).length} personas · hasta el ${lzE(lzCorta(fs[fs.length-1]||lzHoy()))} · actualizado por ${lzE(lzFirst(lzNom(LZ.plan.por)))}.${lzPlanDesfasado()?'<br><b>Cambiaste quién participa o los días: actualiza el plan para que tome efecto.</b>':''}</div>`:''}
     <div class="limpieza-bar"><button class="btn ghost sm" style="color:#A3341F" onclick="lzReset()">Borrar todo</button><span class="sp"></span><button class="btn" onclick="lzGenerarPlan()">${LZ.plan?'↻ Actualizar plan':'✓ Generar plan'}</button></div>
+  </div>
   </div>`;
 }
+const LP_CAMPOS=[['salida','Hora de salida','time',''],['cierre','Cierre para marcar tareas','time',''],['aviso','Aviso antes de la salida','number','min'],['maxCambios','Cambios de día por persona','number',''],['meses','Duración del plan y del periodo','number','meses'],['deshacer','Plazo para deshacer un cambio','number','horas']];
+const LP_LIMITES={salida:[0,1439],cierre:[0,1439],aviso:[0,180],maxCambios:[0,20],meses:[1,12],deshacer:[0,168]};
+let lzEdit=null; // borrador mientras se editan las reglas
+function lzReglasHoy(){ return {dias:LP_ROL_DIAS.slice(),salida:lzHhmm(LP_SALIDA),cierre:lzHhmm(LP_CIERRE),aviso:LP_AVISO_MIN,maxCambios:LP_MAXCAMBIOS,meses:LP_MESES,deshacer:LP_DESHACER_H,ho:LZ.respetarHO!==false}; }
 function lzViewReglas(){
-  const ho=LZ.respetarHO!==false, lista=[['salida','Hora de salida','time'],['cierre','Cierre para marcar tareas','time'],['aviso','Aviso antes de la salida (min)','number'],['maxCambios','Cambios de día por persona','number'],['meses','Meses que cubre el plan y el periodo de cambios','number'],['deshacer','Horas para deshacer un cambio','number']];
-  const val={salida:lzHhmm(LP_SALIDA),cierre:lzHhmm(LP_CIERRE),aviso:LP_AVISO_MIN,maxCambios:LP_MAXCAMBIOS,meses:LP_MESES,deshacer:LP_DESHACER_H};
-  return `<div class="limpieza-card">
-    <h3>3 · Reglas</h3>
-    <div class="limpieza-sub" style="margin-bottom:8px">Días con limpieza</div>
-    <div class="limpieza-chips" style="margin-bottom:10px">${LP_DC.map((d,i)=>`<button class="limpieza-chip ${LP_ROL_DIAS.indexOf(i)>=0?'on':''}" onclick="lzReglaDia(${i})">${d}</button>`).join('')}</div>
-    <div class="limpieza-campos">${lista.map(([k,l,t])=>`<label>${l}<input type="${t}" ${t==='number'?'min="0" step="1"':''} value="${val[k]}" onchange="lzReglaSet('${k}',this.value)"></label>`).join('')}</div>
-    <div class="limpieza-bar" style="margin-top:12px"><span><b>Respetar HO</b><br><span class="limpieza-sub">A nadie le toca limpieza el día que hace home office.</span></span><span class="sp"></span><button class="limpieza-tog ${ho?'on':''}" onclick="lzHOTog()">${ho?'✓ Activado':'Apagado'}</button></div>
+  const e=lzEdit, v=e||lzReglasHoy();
+  const dias=LP_DC.map((d,i)=>`<button type="button" class="limpieza-dia ${v.dias.indexOf(i)>=0?'on':''}" aria-pressed="${v.dias.indexOf(i)>=0}" ${e?`onclick="lzEditDia(${i},this)"`:'disabled'}>${d}</button>`).join('');
+  const campos=LP_CAMPOS.map(([k,l,t,u])=>`<label class="limpieza-regla"><span>${l}</span><span class="val">${e?`<input type="${t}" ${t==='number'?'min="0" step="1" inputmode="numeric"':''} value="${lzE(v[k])}" oninput="lzEdit.${k}=this.value">`:`<b>${lzE(v[k])}</b>`}${u?`<em>${u}</em>`:''}</span></label>`).join('');
+  return `<div class="limpieza-card limpieza-reglas ${e?'editando':''}">
+    <div class="limpieza-reglas-head"><h3>3 · Reglas</h3>${e?'':'<button class="btn ghost sm" onclick="lzReglasEditar()">✎ Editar</button>'}</div>
+    <div class="limpieza-sub">Días con limpieza</div>
+    <div class="limpieza-dias">${dias}</div>
+    <div class="limpieza-reglas-grid">${campos}</div>
+    <div class="limpieza-ho"><span><b>Respetar HO</b><span class="limpieza-sub">A nadie le toca limpieza el día que hace home office. El dato llega de Jornadas.</span></span>
+      <button type="button" class="limpieza-sw ${v.ho?'on':''}" role="switch" aria-checked="${v.ho}" aria-label="Respetar HO" ${e?'onclick="lzEditHO(this)"':'disabled'}><i></i><span>${v.ho?'On':'Off'}</span></button></div>
+    <div class="limpieza-err" id="lpr-err"></div>
+    ${e?'<div class="limpieza-bar"><span class="sp"></span><button class="btn ghost sm" onclick="lzReglasCancelar()">Cancelar</button><button class="btn sm" onclick="lzReglasGuardar()">✓ Guardar</button></div>':''}
   </div>`;
 }
-function lzViewDisp(st){
-  const h=lzHoy(), l=(LZ.aus||[]).filter(r=>r.a>=h).sort((x,y)=>x.de<y.de?-1:1);
-  return `<div class="limpieza-card">
-    <h3>4 · Disponibilidad</h3>
-    <div class="limpieza-sub" style="margin-bottom:8px">Home office y vacaciones mueven el turno solos. «No vino» activa el botón «Te cubro».</div>
-    <div class="limpieza-campos">
-      <label>Persona<select id="lpa-u">${st.map(u=>`<option value="${lzE(u.id)}">${lzE(u.name)}</option>`).join('')}</select></label>
-      <label>Motivo<select id="lpa-t">${Object.keys(LP_AUS).map(k=>`<option value="${k}">${LP_AUS[k]}</option>`).join('')}</select></label>
-      <label>Del<input id="lpa-de" type="date" value="${h}"></label>
-      <label>Al<input id="lpa-a" type="date" value="${h}"></label>
-    </div>
-    <div class="limpieza-err" id="lpa-err"></div>
-    <div class="limpieza-bar"><span class="sp"></span><button class="btn sm" onclick="lzAusAdd()">Registrar</button></div>
-    ${l.length?`<ul class="limpieza-mini limpieza-camlista">${l.map(r=>`<li><span><b>${lzE(lzFirst(lzNom(r.uid)))}</b> · ${LP_AUS[r.tipo]}<br><span style="font-size:.66rem;color:var(--mut)">${lzE(lzCorta(r.de))}${r.a!==r.de?' al '+lzE(lzCorta(r.a)):''}</span></span><button class="limpieza-x" title="Quitar" onclick="lzAusDel('${r.id}')">×</button></li>`).join('')}</ul>`:'<div class="limpieza-empty">Nada registrado de hoy en adelante.</div>'}
-  </div>`;
+function lzReglasEditar(){ if(!lzEsAdm(lzYo())) return; lzEdit=lzReglasHoy(); render(); }
+function lzReglasCancelar(){ lzEdit=null; render(); }
+/* días y HO se marcan sin redibujar, para no perder lo que se está escribiendo */
+function lzEditDia(i,el){ if(!lzEdit) return; const on=lzEdit.dias.indexOf(i)<0; lzEdit.dias=on?lzEdit.dias.concat(i).sort((a,b)=>a-b):lzEdit.dias.filter(x=>x!==i); el.classList.toggle('on',on); el.setAttribute('aria-pressed',on); }
+function lzEditHO(el){ if(!lzEdit) return; lzEdit.ho=!lzEdit.ho; el.classList.toggle('on',lzEdit.ho); el.setAttribute('aria-checked',lzEdit.ho); el.querySelector('span').textContent=lzEdit.ho?'On':'Off'; }
+function lzReglasGuardar(){
+  if(!lzEdit||!lzEsAdm(lzYo())) return;
+  const err=m=>{ const e=document.getElementById('lpr-err'); if(e) e.textContent=m; }, r={dias:lzEdit.dias.slice()};
+  if(!r.dias.length){ err('Marca al menos un día.'); return; }
+  for(const [k,l,t] of LP_CAMPOS){
+    const v=String(lzEdit[k]); let n;
+    if(t==='time'){ const m=/^(\d\d):(\d\d)/.exec(v); n=m?+m[1]*60+ +m[2]:NaN; } else n=v.trim()===''?NaN:Math.floor(Number(v));
+    if(!(n>=LP_LIMITES[k][0]&&n<=LP_LIMITES[k][1])){ err('Revisa «'+l+'».'); return; }
+    r[k]=n;
+  }
+  if(r.cierre<r.salida){ err('El cierre no puede ser antes de la hora de salida.'); return; }
+  LZ.reglas=r; LZ.respetarHO=lzEdit.ho; lzEdit=null; shareToast('Reglas guardadas'); lzAlCambiar();
 }
-/* tras cambiar reglas o disponibilidad: aplica, alarga el plan y mueve los turnos que ya no se puedan */
+/* tras cambiar las reglas: aplica, alarga el plan y mueve los turnos que ya no se puedan */
 function lzAlCambiar(){
   lzAplicarReglas(); lzExtender(); const n=lzAjustar();
   if(n) shareToast(n===1?'Se movió 1 turno':'Se movieron '+n+' turnos');
   lzTouch(); lzMenuRefresh();
 }
-function lzRegla(k,v){ LZ.reglas=Object.assign({},LZ.reglas); LZ.reglas[k]=v; lzAlCambiar(); }
-function lzReglaDia(i){
-  if(!lzEsAdm(lzYo())) return; const d=LP_ROL_DIAS.indexOf(i)>=0?LP_ROL_DIAS.filter(x=>x!==i):LP_ROL_DIAS.concat(i).sort((a,b)=>a-b);
-  if(!d.length){ alert('Debe quedar al menos un día.'); return; }
-  lzRegla('dias',d);
-}
-function lzReglaSet(k,v){
-  if(!lzEsAdm(lzYo())) return; let n;
-  if(k==='salida'||k==='cierre'){ const m=/^(\d\d):(\d\d)/.exec(v); n=m?+m[1]*60+ +m[2]:NaN; }
-  else n=Math.floor(Number(v===''?NaN:v));
-  const lim={salida:[0,1439],cierre:[0,1439],aviso:[0,180],maxCambios:[0,20],meses:[1,12],deshacer:[0,168]}[k];
-  if(!lim||!(n>=lim[0]&&n<=lim[1])){ alert('Ese valor no es válido.'); render(); return; }
-  if((k==='cierre'&&n<LP_SALIDA)||(k==='salida'&&n>LP_CIERRE)){ alert('El cierre no puede ser antes de la hora de salida.'); render(); return; }
-  lzRegla(k,n);
-}
-function lzHOTog(){ if(!lzEsAdm(lzYo())) return; LZ.respetarHO=LZ.respetarHO===false; lzAlCambiar(); }
-function lzAusAdd(){
-  if(!lzEsAdm(lzYo())) return;
-  const uid=val('lpa-u'), tipo=val('lpa-t'), de=val('lpa-de'), a=val('lpa-a')||de, h=lzHoy();
-  const err=m=>{ const e=document.getElementById('lpa-err'); if(e) e.textContent=m; };
-  if(!lzU(uid)||!LP_AUS[tipo]||!de){ err('Completa persona, motivo y fecha.'); return; }
-  if(a<de){ err('La fecha final es anterior a la inicial.'); return; }
-  if(a<h){ err('Esas fechas ya pasaron.'); return; }
-  if(tipo==='falta'&&de>h){ err('«No vino» solo se registra el mismo día.'); return; }
-  LZ.aus=LZ.aus||[]; LZ.aus.push({id:Date.now().toString(36),uid,tipo,de,a,por:lzYo()});
-  lzAlCambiar();
-}
-/* quitar un registro no regresa los turnos que ya se movieron */
-function lzAusDel(id){ if(!lzEsAdm(lzYo())) return; LZ.aus=(LZ.aus||[]).filter(r=>r.id!==id); lzAlCambiar(); }
 /* registro de cambios para administración: un mes a la vez, con scroll */
 function lzCamHistorial(){
   const ym=lzCamMes||lzHoy().slice(0,7), [y,m]=ym.split('-').map(Number);
