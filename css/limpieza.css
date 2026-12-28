@@ -188,7 +188,7 @@
 .limpieza-legend .lg.miss{background:#FBE1DB;border-color:#E2A294}
 .limpieza-campos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .limpieza-campos label{display:flex;flex-direction:column;gap:4px;font:700 .68rem 'Space Grotesk';letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
-.limpieza-campos input{width:100%;box-sizing:border-box;text-transform:none;letter-spacing:0;font-weight:400}
+.limpieza-campos input,.limpieza-campos select{width:100%;box-sizing:border-box;text-transform:none;letter-spacing:0;font-weight:400}
 .limpieza-card h3 .limpieza-tag{vertical-align:middle;margin-left:4px;font-family:'Inter',sans-serif}
 @media(max-width:480px){.limpieza-campos{grid-template-columns:1fr}}
 /* ventana para pedir cambio de día */
