@@ -251,6 +251,11 @@ tr.grp td{background:#f4f6f8;font-weight:800;font-size:12.5px;letter-spacing:.05
 .rj-near button{width:100%;display:flex;align-items:center;gap:6px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 8px;font-size:12px;cursor:pointer;margin-bottom:4px;color:var(--ink)}
 .rj-near button:hover{background:#fff8ec;border-color:#f2cf96}
 .hocal{border-collapse:separate;border-spacing:3px}
+.hocal.nwk-mes{width:100%;table-layout:fixed;border-spacing:2px;min-width:640px}
+.hocal.nwk-mes tr:first-child>th:first-child{width:128px}
+.hocal.nwk-mes td,.hocal.nwk-mes th{padding:0}
+.hocal.nwk-mes td.n{overflow:hidden;text-overflow:ellipsis;font-size:12px;padding-right:6px}
+.hocal.nwk-mes .c{width:100%;padding:0}
 .hocal td,.hocal th{padding:0;border:0;background:none;text-align:center;font-size:11px}
 .hocal td.n{text-align:left;padding-right:8px;font-size:13px;white-space:nowrap}
 .hocal td.n,.hocal tr:first-child>th:first-child{position:sticky;left:0;z-index:2;background:#fff;box-shadow:-30px 0 0 #fff,6px 0 0 #fff,8px 0 8px -6px rgba(0,0,0,.12)}
@@ -1766,7 +1771,13 @@ function perTitulo(){
  const[a,b]=perRango();if(perModo()==='dia')return fDia(a);
  const x=pYmd(a),y=pYmd(b);return x.getDate()+(x.getMonth()===y.getMonth()?'':' '+MCORTO[x.getMonth()])+' – '+y.getDate()+' '+MCORTO[y.getMonth()];
 }
-function perBar(){if(S.aView==='reportes'&&S.repCat==='pers')return '';if(S.aView==='firmas'&&S.repCat==='hist'&&!S.repOut)return histBar();
+const vacMes=()=>S.vacMes||TODAY.slice(0,7), cap=t=>t[0].toUpperCase()+t.slice(1);
+const mesMas=(m,n)=>{const[y,mo]=m.split('-').map(Number);return ymd(new Date(y,mo-1+n,1)).slice(0,7)};
+function vacDias(){const m=vacMes();return diasRango(m+'-01',addD(mesMas(m,1)+'-01',-1))}
+function vacIr(n){S.vacMes=n?mesMas(vacMes(),n):TODAY.slice(0,7);render()}
+function vacBar(){const m=vacMes();
+ return `<div class="nwk-per noprint"><div class="nwk-per-nav"><button onclick="vacIr(-1)" aria-label="Mes anterior">‹</button></div><div class="nwk-per-modo">${[-1,0,1].map(n=>{const x=mesMas(m,n),k=+x.slice(5)-1;return `<button class="${n?'':'on'}" ${n?`onclick="vacIr(${n})"`:''}>${n?cap(MESL[k]).slice(0,3):cap(MESL[k])+' '+x.slice(0,4)}</button>`}).join('')}</div><div class="nwk-per-nav"><button onclick="vacIr(1)" aria-label="Mes siguiente">›</button></div>${m===TODAY.slice(0,7)?'':'<button class="nwk-per-hoy" onclick="vacIr(0)">Ir a hoy</button>'}</div>`}
+function perBar(){if(S.aView==='vacaciones')return vacBar();if(S.aView==='reportes'&&S.repCat==='pers')return '';if(S.aView==='firmas'&&S.repCat==='hist'&&!S.repOut)return histBar();
  if(!PER_DEF[S.aView])return'';
  const firmas=S.aView==='firmas'||S.aView==='reportes';
  if(firmas&&!['sem','firsem'].includes(S.repCat))return'';
@@ -2867,19 +2878,11 @@ function habTurno(e,a,b){let n=0;for(let d=pYmd(a);ymd(d)<=b;d.setDate(d.getDate
 function vVac(){
  const emps=scope(),can=S.role!=='jefe',vs=S.reqs.filter(q=>q.tipo==='Vacaciones'&&emps.find(e=>e.id===q.emp)&&q.stage!=='rechazada'&&(q.fin||q.fecha)>=TODAY).sort((a,b)=>a.fecha<b.fecha?-1:1);
  const hoyV=vs.filter(q=>q.stage==='aprobada'&&q.fecha<=TODAY),prox=vs.filter(q=>q.stage==='aprobada'&&q.fecha>TODAY),pend=vs.filter(q=>q.stage!=='aprobada');
- const VMS=['2026-10','2026-11','2026-12','2027-01'],vm=VMS.includes(S.vacMes)?S.vacMes:TODAY.slice(0,7),vmi=VMS.indexOf(vm),[vy,vmo]=vm.split('-').map(Number),nd=new Date(vy,vmo,0).getDate(),MESN=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
- const days=diasRango(...perRango());
+ const days=vacDias();
  const cell=(e,f)=>{const q=S.reqs.find(x=>x.emp===e.id&&x.tipo==='Vacaciones'&&x.stage!=='rechazada'&&f>=x.fecha&&f<=(x.fin||x.fecha));const lab=laborable(e,f);return q&&lab?`<button class="c" title="${q.stage==='aprobada'?'Vacaciones aprobadas':'En aprobación'}" style="background:${q.stage==='aprobada'?'var(--st-vac)':'#fff3d6'};color:${q.stage==='aprobada'?'#fff':'#b25e00'};font-weight:800;${q.stage==='aprobada'?'':'border:1px dashed #f0b44c'}">V</button>`:`<button class="c ${f===TODAY?'today':''}" style="${lab?'':'background:#fafbfc;color:#ced4da'}">${lab?'':'·'}</button>`};
- const vRow=q=>{const e=E(q.emp),fin=q.fin||q.fecha,dur=habTurno(e,q.fecha,fin),reg=new Date(pYmd(fin));do{reg.setDate(reg.getDate()+1)}while(!laborable(e,ymd(reg)));const enCurso=q.fecha<=TODAY;
-  return `<div class="list-item"><div class="row" style="flex-wrap:nowrap;gap:16px;width:100%;align-items:center">${av(e,38)}<div class="grow" style="min-width:0"><b>${e.nombre}</b><div class="small mut">${e.puesto} · ${e.area}</div></div>
-  <div style="text-align:right;flex:0 0 auto;margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px"><div class="b" style="font-size:14px">${fDia(q.fecha)} – ${fDia(fin)}</div><div class="small mut">${dur} día${dur===1?'':'s'} hábil${dur===1?'':'es'} · ${habiles(q.fecha,fin)===dur?'':''}regresa el ${fDia(reg)}</div>
-  <div style="margin-top:4px">${q.stage!=='aprobada'?`<span class="badge b-amber">En aprobación (${q.stage==='jefe'?'jefe directo':'RH'})</span>${canAct(q)?`<div style="margin-top:6px"><button class="btn sm pri" onclick="S.aprobTab='mias';S.incTipo='';S.incEmp='${q.emp}';S.incOpen='${q.id}';go('aprob')">${ic('check',14)} Revisar y aprobar</button></div>`:''}`:enCurso?'<span class="badge b-blue">De vacaciones hoy</span>':`<span class="badge b-green">Inicia en ${Math.round((pYmd(q.fecha)-pYmd(TODAY))/864e5)} días</span>`}</div></div></div></div>`};
  return `<div class="head"><div><h1>Vacaciones</h1><div class="sub">Quién está de vacaciones y cuánto dura, antigüedad de cada trabajador y su periodo vacacional del año (art. 76 LFT). La antigüedad se calcula con la fecha de ingreso registrada al crear su cuenta.</div></div><span class="badge b-gray" style="padding:8px 12px">Las pide el trabajador · aprueban jefe y RH</span></div>
- <div class="pills" style="margin-bottom:18px"><div class="pill"><b style="color:var(--blue)">${ic('cal',16)}${hoyV.length}</b><span>De vacaciones hoy</span></div><div class="pill"><b style="color:#2b8a3e">${ic('clock',16)}${prox.length}</b><span>Próximas</span></div><div class="pill" style="cursor:pointer" onclick="go('aprob')"><b style="color:var(--amber)">${ic('alert',16)}${pend.length}</b><span>En aprobación</span></div></div>
- <div class="grid g2 vacgrid" style="align-items:start"><div class="card"><div class="ch"><h2>${ic('cal',18)} En vacaciones y próximas</h2><div class="small mut">Periodos aprobados y solicitudes en aprobación.</div></div>
- ${vs.length?vs.map(vRow).join(''):'<div class="pad mut">Nadie tiene vacaciones programadas.</div>'}</div>
- <div class="card pad"><div class="rowb" style="margin-bottom:10px;flex-wrap:wrap;gap:10px"><div class="row" style="gap:6px;flex-wrap:nowrap"><h2 style="margin-right:6px">Calendario</h2></div><div class="row small" style="gap:10px"><span><span class="cod" style="background:var(--st-vac);color:#fff">V</span> Aprobadas</span><span><span class="cod" style="background:#fff3d6;color:#b25e00;border:1px dashed #f0b44c">V</span> En aprobación</span></div></div>
- <div style="overflow:auto"><table class="hocal"><tr><th></th>${days.map(f=>`<th>${'DLMMJVS'[pYmd(f).getDay()]}<br>${pYmd(f).getDate()}</th>`).join('')}</tr>${emps.map(e=>`<tr><td class="n">${e.nombre.split(' ').slice(0,2).join(' ')}</td>${days.map(f=>`<td>${cell(e,f)}</td>`).join('')}</tr>`).join('')}</table></div></div></div>
+ <div class="row nwk-barra" style="margin-top:16px"><span class="small"><b>${hoyV.length}</b> de vacaciones hoy · <b>${prox.length}</b> próximas · <a style="cursor:pointer;text-decoration:underline" onclick="go('aprob')"><b>${pend.length}</b> en aprobación</a></span><span class="grow"></span><span class="small"><span class="cod" style="background:var(--st-vac);color:#fff">V</span> Aprobadas</span><span class="small"><span class="cod" style="background:#fff3d6;color:#b25e00;border:1px dashed #f0b44c">V</span> En aprobación</span></div>
+ <div class="card pad" style="overflow:auto"><table class="hocal nwk-mes"><tr><th></th>${days.map(f=>`<th>${'DLMMJVS'[pYmd(f).getDay()]}<br>${pYmd(f).getDate()}</th>`).join('')}</tr>${emps.map(e=>`<tr><td class="n">${e.nombre.split(' ').slice(0,2).join(' ')}</td>${days.map(f=>`<td>${cell(e,f)}</td>`).join('')}</tr>`).join('')}</table></div>
  <div class="card" style="margin-top:18px;overflow:auto"><div class="ch"><h2>${ic('users',18)} Antigüedad y periodo vacacional ${pYmd(TODAY).getFullYear()}</h2><div class="small mut">Los días por ley se cuentan desde que se cumple cada año de servicio: 12 días el primer año y +2 por año hasta el quinto; después +2 cada 5 años.</div></div>
  <table><tr><th>Colaborador</th><th>Fecha de ingreso</th><th>Tiempo en la empresa</th><th>Antigüedad</th><th>Periodo vacacional</th><th>Días que le corresponden</th><th>Disfrutados</th><th>En aprobación</th><th>Disponibles</th><th>Próximo aniversario</th></tr>
  ${emps.map(e=>{const v=vacSaldo(e.id),t=tEmp(e.ingreso),pv=periodoVac(e.ingreso);return `<tr class="click" onclick="ficha('${e.id}','empleo')"><td><div class="row" style="flex-wrap:nowrap">${av(e,32)}<div><b>${e.nombre}</b><div class="small mut">${e.area}</div></div></div></td><td>${e.ingreso?fF(e.ingreso):'—'}</td><td>${e.ingreso?tEmpTxt(t):'—'}</td><td><b>${v.a} año${v.a===1?'':'s'}</b></td><td class="small">${v.a<1?'Aún no cumple su primer año':fF(pv.ini)+' – '+fF(pv.fin)}</td><td><b>${v.l}</b></td><td>${v.u}</td><td>${v.pend||'—'}</td><td><b style="color:${v.disp>0?'var(--green-d)':'var(--red)'}">${v.disp}</b></td><td class="small">${e.ingreso?`${fF(pv.prox)} · tendrá ${diasLey(v.a+1)} días`:'Falta su fecha de ingreso'}</td></tr>`}).join('')}</table></div>`;
