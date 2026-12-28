@@ -782,6 +782,11 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-cols>.nwk-nav button{width:100%;justify-content:flex-start;text-align:left;border-radius:14px;padding:11px 16px}
 .nwk-cols>.nwk-nav .cnt{margin-left:auto}
 .nwk-cols .head{margin-top:0}
+.nwk-cols .head{justify-content:flex-end}
+.nwk-cols .head:empty{display:none}
+.nwk-tit{margin-bottom:10px}
+.nwk-tit h1{font-size:1.2rem;line-height:1.2}
+.nwk-tit .sub{font-size:.8rem;line-height:1.45;margin-top:6px}
 .nwk-cols .nwk-reglas{max-width:none}
 .nwk-cols .nwk-per{margin-top:0}
 @media(max-width:760px){.nwk-cols{grid-template-columns:1fr}.nwk-cols>.nwk-nav{position:static;flex-direction:row;flex-wrap:wrap}.nwk-cols>.nwk-nav button{width:auto}}
@@ -1715,6 +1720,12 @@ const perFirma=()=>S.aView==='firmas'||S.aView==='reportes';
 const perRef=()=>perFirma()&&perModo()==='semana'&&S.semSel?S.semSel:(S.ref||TODAY);
 function perRango(){const r=perRef();if(perModo()==='dia')return[r,r];const l=lunDe(r);return[l,addD(l,6)]}
 const enPer=(a,b)=>{if(perModo()==='todas')return true;const[x,y]=perRango();return a<=y&&(b||a)>=x};
+/* en las pantallas de dos columnas, el título y su explicación van arriba de los botones */
+function tituloALaIzquierda(){
+ const nav=document.querySelector('.nwk-cols>.nwk-nav'), t=document.querySelector('.nwk-cols>section .head>div:first-child');
+ if(!nav||!t||!t.querySelector('h1'))return;
+ t.classList.add('nwk-tit'); nav.prepend(t);
+}
 function perPoner(m){(S.perV||(S.perV={}))[S.aView]=m;if(m==='semana'&&perFirma())S.semSel=lunDe(S.ref||TODAY);render()}
 function perIr(n){S.firEmp='';S.ref=n?addD(perRef(),n*(perModo()==='semana'?7:1)):TODAY;if(perFirma())S.semSel=lunDe(S.ref);render()}
 function perTitulo(){
@@ -3203,7 +3214,7 @@ function shiftT(m){offset+=m*60000;render()}
 function setT(v){if(!v)return;const[h,m]=v.split(':').map(Number);offset=new Date(2026,11,1,h,m,0)-Date.now();render()}
 function pendJ(o){(S.pendJ=S.pendJ||[]).push(o);setTimeout(openPendJ,0)}
 function openPendJ(){if(S.role!=='trabajador'||S.act||!(S.pendJ&&S.pendJ.length)||document.getElementById('mdl')||!document.querySelector('.screen'))return;const o=S.pendJ[0];justifForm({cat:'exceso',titulo:o.titulo,texto:o.texto,forced:true,onOk:j=>{S.pendJ.shift();crearReq(o.tipo,WID(),{min:o.min,...j});render();push('Justificación enviada','Tu jefe directo la revisará.')}})}
-function render(){const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY,fx=S.role!=='trabajador'?fxPre():null;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();if(fx)try{fxPost(fx)}catch(_){}const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0)}
+function render(){const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY,fx=S.role!=='trabajador'?fxPre():null;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();if(fx)try{fxPost(fx)}catch(_){}const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0)}
 
 /* ============ reloj y avisos automáticos ============ */
 let lastMin=nowMin();
