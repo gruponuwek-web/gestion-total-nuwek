@@ -768,6 +768,7 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-c{display:inline-block;min-width:48px;padding:3px 7px;border-radius:999px;color:var(--mut)}
 .nwk-c.ok{background:#e6f4ec;color:#1f7a47}.nwk-c.mal{background:#fdeced;color:#c22f34}.nwk-c.aviso{background:#fff3df;color:#9a5a00}.nwk-c.azul{background:#e9f0fe;color:#2b5fc0}
 .nwk-ligas{display:flex;gap:18px;margin-top:14px}
+.nwk-nav:empty{display:none}
 .nwk-modo{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.74rem;font-weight:600;background:#eef1ea;color:#223c36}
 .nwk-modo.home{background:#e9f0fe;color:#2b5fc0}.nwk-modo.campo{background:#f1eafc;color:#6b3fb5}.nwk-modo.azul{background:#fff6d6;color:#8a6a00}
 .nwk-modo.gris{background:none;color:var(--mut)}.nwk-modo.plan{opacity:.5}
@@ -1642,7 +1643,7 @@ const NAV=[
  ['aprob','Incidencias','check',['jefe','rh','admin']],['firmas','Firmas','edit',['jefe','rh','admin']],['reportes','Reportes','chart',['jefe','rh','admin']],['vacaciones','Vacaciones','cal',['jefe','rh','admin']],['receso','Receso','pause',['jefe','rh','admin']],
  ['empleados','Empleados y altas','users',['rh','admin']],['turnos','Turnos y horarios','cal',['rh','admin']],['home','Home office','laptop',['rh','admin']],['celulares','Celulares','phone',['rh','admin']],['reglas','Reglas de horario','gear',['rh','admin']],
  ['geocercas','Geocercas','pin',['admin']],['bitacora','Auditoría','log',['rh','admin']],['config','Sistema','gear',['admin']]];
-const NAVG=[['Hoy',['dashboard','aprob','firmas']],['Configuración',['reglas','empleados','turnos','vacaciones','home','receso','celulares']],['Reportes',['reportes','bitacora']],['Ajustes',['geocercas','config']]];
+const NAVG=[['Hoy',['dashboard','aprob','firmas']],['Configuración',['reglas','empleados','turnos','vacaciones','home','receso','celulares']],['Reportes',['reportes']],['Auditoría',['bitacora']],['Ajustes',['geocercas','config']]];
 function adminView(){
  const items=NAV.filter(n=>n[3].includes(S.role));if(!items.find(n=>n[0]===S.aView)&&!(S.aView==='ficha'&&S.role!=='jefe'))S.aView='dashboard';
  const u=curUser(),pend=pendingForMe().length,dev=S.devReqs.filter(d=>d.estado==='pendiente').length,hop=S.hoReqs.filter(d=>d.estado==='pendiente').length;
@@ -1656,7 +1657,7 @@ function adminView(){
  const ir=k=>`${k==='empleados'?"S.empVTab='lista';":''}go('${k}')`;
  return `<div class="layout nwk"><main class="main"><nav class="nwk-menu noprint">
  <div class="nwk-tabs">${grupos.map(([g,ks])=>`<button class="${g===grupo[0]?'on':''}" onclick="${ir(ks[0])}">${g}${num(ks.reduce((t,k)=>t+cuenta(k),0))}</button>`).join('')}</div>
- <div class="nwk-nav">${grupo[1].filter(k=>k!=='reportes').map(k=>{const n=items.find(x=>x[0]===k);return `<button class="${actual===k?'on':''}" onclick="${ir(k)}">${ic(n[2],16)}${n[1]}${num(cuenta(k))}</button>`}).join('')}</div>
+ <div class="nwk-nav">${grupo[1].filter(k=>k!=='reportes'&&k!=='bitacora').map(k=>{const n=items.find(x=>x[0]===k);return `<button class="${actual===k?'on':''}" onclick="${ir(k)}">${ic(n[2],16)}${n[1]}${num(cuenta(k))}</button>`}).join('')}</div>
  </nav>${perBar()}${cuerpo}</main></div>`;
 }
 const FIRCATS=['firsem','cortes','pers','hist'];
@@ -3049,7 +3050,7 @@ function vBit(){
   <td><select class="inp ${F.u?'act':''}" onchange="${set('u','this.value')}"><option value="">Todos los usuarios</option>${users.map(u=>`<option ${F.u===u?'selected':''} value="${esc(u)}">${esc(u)}</option>`).join('')}</select></td>
   <td><select class="inp ${F.t?'act':''}" onchange="${set('t','this.value')}"><option value="">Todos los tipos</option>${tipos.map(t=>`<option ${F.t===t?'selected':''} value="${esc(t)}">${esc(t)}</option>`).join('')}</select><select class="inp ${F.p?'act':''}" style="margin-top:6px" onchange="${set('p','this.value')}"><option value="">Todas las personas</option>${ALLP().map(e=>`<option value="${e.id}" ${F.p===e.id?'selected':''}>${esc(e.nombre)}</option>`).join('')}</select></td>
   <td class="small mut" style="white-space:nowrap">${l.length} de ${S.log.length} registros${on?` · <a class="bitclr" onclick="S.bitF={de:'',a:'',u:'',t:'',p:''};render()">Quitar filtros</a>`:''}</td></tr>`;
- return `<div class="head"><div><h1>Bitácora de auditoría</h1><div class="sub">Registra cada checada, intento rechazado, aprobación y cambio de configuración. Ningún registro se edita ni se borra.</div></div><div class="row"><span class="badge b-gray">${ic('lock',13)} Inalterable · solo lectura</span></div></div>
+ return `<div class="head"><div><h1>Auditoría</h1><div class="sub">Registra cada checada, intento rechazado, aprobación y cambio de configuración. Ningún registro se edita ni se borra.</div></div><div class="row"><span class="badge b-gray">${ic('lock',13)} Inalterable · solo lectura</span></div></div>
  <div class="card" style="overflow:auto"><table class="bittab"><tr><th>Fecha y hora (servidor)</th><th>Usuario</th><th>Tipo</th><th>Detalle</th></tr>${fil}${l.map(x=>`<tr><td style="white-space:nowrap">${fTs(x.ts)}</td><td>${esc(x.quien)}</td><td><span class="badge ${x.tipo==='Intento rechazado'?'b-red':x.tipo==='Checada'?'b-green':x.tipo==='Aprobación'?'b-blue':x.tipo==='Configuración'?'b-purple':'b-gray'}">${x.tipo}</span></td><td class="small">${esc(x.det)}</td></tr>`).join('')||`<tr><td colspan="4" class="pad mut" style="text-align:center">Ningún registro coincide con los filtros.</td></tr>`}</table></div>`;
 }
 /* Configuración */
