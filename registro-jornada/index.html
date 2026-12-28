@@ -866,6 +866,8 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-ligas button{border:0;background:none;padding:0;font:600 .8rem 'Space Grotesk';color:var(--mut);cursor:pointer}
 .nwk-ligas button:hover{color:#223c36;text-decoration:underline}
 @media(max-width:620px){.nwk-enc{display:none!important}.nwk-fila{grid-template-columns:10px 34px minmax(0,1fr);row-gap:4px}.nwk-fila .txt{grid-column:3}.nwk-horas{grid-column:1/-1}.nwk-horas>span::before{content:attr(data-l);display:block;font-size:.58rem;text-transform:uppercase;color:var(--mut)}}
+/* sin transiciones: marean al pasar de una pantalla a otra */
+.overlay,.overlay .dlg,.sheet,.sheet.full,.pbody.tabin,.toast{animation:none!important}
 </style>
 <div id="topbar"></div>
 <div id="app"></div>
@@ -1161,28 +1163,7 @@ function push(title,msg,kind=''){const sc=document.querySelector('.screen');if(!
 
 /* ============ modales ============ */
 function openModal(html,o={}){const had=!!document.getElementById('mdl');closeModal(true);document.querySelectorAll('.mdl-out').forEach(x=>x.remove());const sc=S.role==='trabajador'&&!o.desk?document.querySelector('.screen'):null;const w=document.createElement('div');w.id='mdl';w.className=sc?'sheetwrap':'overlay';w.innerHTML=`<div class="${sc?'sheet'+(o.full?' full':''):'dlg'+(o.wide?' wide':'')}">${html}</div>`;if(had)w.classList.add('noanim');(sc||document.body).appendChild(w);if(o.forced)w.dataset.forced='1';if(!o.forced)w.addEventListener('mousedown',e=>{if(e.target===w)closeModal()});return w}
-function closeModal(instant){const m=document.getElementById('mdl');if(!m)return;if(instant||!m.classList.contains('overlay')||RMOT())return m.remove();m.id='';m.classList.add('mdl-out');setTimeout(()=>m.remove(),200)}
-/* ===== Animaciones del panel (jefe, RH, admin): se activan comparando el antes y el después de cada render ===== */
-function fxPre(){const q=s=>[...document.querySelectorAll(s)],pills={};q('.main .pill').forEach(p=>{const k=p.querySelector('span')?.textContent;if(k)pills[k]=p.querySelector('b')?.textContent.trim()});
- const card=document.querySelector('.attcard'),rows=card?[...card.querySelectorAll('.att')].map(r=>({k:r.querySelector('b')?.textContent,n:r.querySelector('.an')?.textContent,html:r.outerHTML})):[];
- return {key:S.role+'|'+S.aView,pills,rows,cnt:document.querySelector('.attcnt')?.textContent||'',area:S._fxArea}}
-function fxNum(el,to){const tn=[...el.childNodes].reverse().find(n=>n.nodeType===3);if(!tn||isNaN(to)||to<=0)return;const t0=performance.now(),d=650;tn.textContent='0';
- const st=t=>{const k=Math.min(1,(t-t0)/d),e=1-Math.pow(1-k,3);tn.textContent=Math.round(to*e);if(k<1)requestAnimationFrame(st)};requestAnimationFrame(st);setTimeout(()=>{tn.textContent=to},d+80)}
-function fxPost(pre){if(RMOT()){S._fxKey=S.role+'|'+S.aView;S._fxArea=S.areaSel;return}
- const key=S.role+'|'+S.aView,nuevo=S._fxKey!==key,q=s=>[...document.querySelectorAll(s)],main=document.querySelector('.main');S._fxKey=key;
- if(nuevo&&main)main.classList.add('vin');
- // 1. indicadores de arriba: cuentan al entrar; destello si cambian
- q('.main .pill').forEach(p=>{const k=p.querySelector('span')?.textContent,b=p.querySelector('b'),v=b?.textContent.trim();if(!b)return;if(nuevo)fxNum(b,parseInt(v));else if(pre.pills[k]!=null&&pre.pills[k]!==v){p.classList.add('pflash');setTimeout(()=>p.classList.remove('pflash'),1300)}});
- // 2. filas de "Requiere tu atención" que se resuelven o cambian
- const card=document.querySelector('.attcard');if(card&&!nuevo){const now=[...card.querySelectorAll('.att')],ks=now.map(r=>r.querySelector('b')?.textContent);
-  pre.rows.forEach((r,i)=>{if(r.k==='Todo al día')return;if(!ks.includes(r.k)){const g=document.createElement('div');g.innerHTML=r.html;const el=g.firstElementChild;el.classList.add('attgone');const ref=card.querySelectorAll('.att')[i];ref?ref.before(el):card.appendChild(el);setTimeout(()=>el.remove(),520)}
-   else{const nr=now[ks.indexOf(r.k)].querySelector('.an');if(nr&&nr.textContent!==r.n){nr.classList.add('bump');setTimeout(()=>nr.classList.remove('bump'),600)}}});
-  const c=document.querySelector('.attcnt');if(c&&c.textContent!==pre.cnt){c.classList.add('bump');setTimeout(()=>c.classList.remove('bump'),600)}}
- // 3. barras por área: se llenan al entrar; el área abierta se despliega
- if(nuevo)q('.abar').forEach((b,i)=>{b.style.animationDelay=(i*90)+'ms';b.classList.add('fill')});
- if(S.areaSel&&S.areaSel!==pre.area){const l=document.querySelector('.alist');if(l)l.classList.add('aopen')}S._fxArea=S.areaSel;
- // 4. contadores rojos del menú: laten una vez cuando aumentan
- const seen=(S._navSeen||(S._navSeen={}))[S.role]||(S._navSeen[S.role]={});q('.nwk-nav button').forEach(n=>{const k=(n.getAttribute('onclick')||'').match(/go\('(\w+)'\)/)?.[1],c=n.querySelector('.cnt'),v=c?+c.textContent:0;if(!k)return;if(c&&seen[k]!=null&&v>seen[k])c.classList.add('beat');seen[k]=v})}
+function closeModal(instant){const m=document.getElementById('mdl');if(!m)return;m.remove()}
 /* Avisos al trabajador: lo que hacen jefe/RH le llega como notificación al abrir la app y queda en la campana */
 function avisoW(emp,titulo,msg,kind='',dest='',pushed=false){(S.wAvisos||(S.wAvisos=[])).unshift({id:'av'+Date.now()+Math.random().toString(36).slice(2,6),emp,titulo,msg,kind,dest,ts:now(),leido:false,pushed})}
 const avisosW=()=>(S.wAvisos||[]).filter(a=>a.emp===USERS.trabajador);
@@ -3272,7 +3253,7 @@ function shiftT(m){offset+=m*60000;render()}
 function setT(v){if(!v)return;const[h,m]=v.split(':').map(Number);offset=new Date(2026,11,1,h,m,0)-Date.now();render()}
 function pendJ(o){(S.pendJ=S.pendJ||[]).push(o);setTimeout(openPendJ,0)}
 function openPendJ(){if(S.role!=='trabajador'||S.act||!(S.pendJ&&S.pendJ.length)||document.getElementById('mdl')||!document.querySelector('.screen'))return;const o=S.pendJ[0];justifForm({cat:'exceso',titulo:o.titulo,texto:o.texto,forced:true,onOk:j=>{S.pendJ.shift();crearReq(o.tipo,WID(),{min:o.min,...j});render();push('Justificación enviada','Tu jefe directo la revisará.')}})}
-function render(){const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY,fx=S.role!=='trabajador'?fxPre():null;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();if(fx)try{fxPost(fx)}catch(_){}const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();vacPos();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0)}
+function render(){const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();vacPos();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0)}
 
 /* ============ reloj y avisos automáticos ============ */
 let lastMin=nowMin();
