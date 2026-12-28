@@ -1660,14 +1660,13 @@ function vDash(){
 }
 function statCard(i,bg,c,n,t,s,sc){return `<div class="card stat"><div class="ico" style="background:${bg};color:${c}">${ic(i,24)}</div><div><b>${n}</b><div>${t}</div><div class="small" style="color:${sc||c};margin-top:4px">${s}</div></div></div>`}
 let COMTOL=5; /* margen al regresar de comida */
-let COMVENT=30; /* la comida puede empezar hasta 30 min antes o después de la hora del turno */
 function durTx(m){m=Math.round(m);return m>=60?Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':''):m+' min'}
 function hk(m,ok,det,tip){if(m==null)return '—';return `<span class="hk ${ok?'ok':'no'}" title="${esc(tip||'')}">${m2h(m)}</span>${det?`<div class="hkd ${ok?'ok':'no'}">${det}</div>`:''}`}
 function turnoDia(e,f){const t=T(e.turno);return t?t.dias[DSEM[(new Date(f+'T12:00').getDay()+6)%7][0]]:null}
 function asisCeldas(e,h,f){const b=f?turnoDia(e,f):turnoHoy(e);if(!b)return{ent:hk(h.ent,true),ci:hk(h.ci,true),cf:hk(h.cf,true),sal:hk(h.sal,true)};
  const E0=toMin(b.ent),lim=E0+(e.tol||0),r={};
  r.ent=h.ent==null?'—':h.ent<=lim?hk(h.ent,true,'',`Horario ${b.ent} · tolerancia ${e.tol} min`):hk(h.ent,false,`+${durTx(h.ent-E0)} tarde`,`Horario ${b.ent} · tolerancia ${e.tol} min`);
- if(b.ci){const C0=toMin(b.ci),d=h.ci==null?0:h.ci-C0;r.ci=h.ci==null?'—':Math.abs(d)<=COMVENT?hk(h.ci,true,'',`Comida ${b.ci} (± ${COMVENT} min)`):hk(h.ci,false,`${durTx(Math.abs(d))} ${d<0?'antes':'después'}`,`Comida ${b.ci} (± ${COMVENT} min)`);
+ if(b.ci){r.ci=h.ci==null?'—':hk(h.ci,true,'','La salida a comer es libre; lo que cuenta es el regreso');
   const dur=h.ci!=null&&h.cf!=null?h.cf-h.ci:null,max=durM(b.ci,b.cf);r.cf=h.cf==null?'—':dur<=max+COMTOL?hk(h.cf,true,'',`Comida de ${max} min (+${COMTOL} de margen) · tomó ${dur} min`):hk(h.cf,false,`+${durTx(dur-max)} de comida`,`Comida de ${max} min (+${COMTOL} de margen) · tomó ${dur} min`)}
  else{r.ci=hk(h.ci,true);r.cf=hk(h.cf,true)}
  const S0=toMin(b.sal);r.sal=h.sal==null?null:h.sal>=S0?hk(h.sal,true,'',`Salida ${b.sal}`):hk(h.sal,false,`${durTx(S0-h.sal)} antes`,`Salida ${b.sal}`);
@@ -1686,7 +1685,7 @@ function vAsis(){
   return `<tr class="click" onclick="ficha('${e.id}','asistencias')"><td><div class="row" style="flex-wrap:nowrap">${av(e,34)}<div><b>${e.nombre}</b><div class="small mut">${e.puesto} · ${e.area}</div></div></div></td><td>${mod}</td><td>${hc.ent}</td><td>${hc.ci}</td><td>${hc.cf}</td><td>${sal}</td><td class="small">${lugar?esc(lugar)+(esHoy&&h.dist!=null?' · '+h.dist+' m':''):'—'}${h.modo==='campo'&&h.cliente?'<div class="mut">'+esc(h.cliente)+'</div>':''}</td><td>${est}</td>${esHoy?`<td><span class="badge ${ahoraBadge(a)}">${a}</span></td>`:''}</tr>`};
  return `<div class="head"><div><h1>Asistencia ${esHoy?'de hoy':'del '+lbl(dia)}</h1><div class="sub">${esHoy?'Checadas en tiempo real con la hora del servidor, ubicación y distancia a la geocerca.':'Checadas registradas ese día, comparadas con el horario de cada persona.'}</div></div></div>
  <div class="adias">${dias.map(f=>`<button class="${f===dia?'on':''}" onclick="S.asisDia='${f}';render()">${lbl(f)}</button>`).join('')}</div>
- <div class="row small mut" style="gap:16px;margin:0 0 12px"><span><span class="hk ok">09:05</span> Dentro de su horario</span><span><span class="hk no">09:24</span> Fuera de su horario, con cuánto se pasó</span><span>Entrada con tolerancia · comida ± ${COMVENT} min · regreso con ${COMTOL} min de margen · salida no antes de la hora</span></div>
+ <div class="row small mut" style="gap:16px;margin:0 0 12px"><span><span class="hk ok">09:05</span> Dentro de su horario</span><span><span class="hk no">09:24</span> Fuera de su horario, con cuánto se pasó</span><span>Entrada con tolerancia · salida a comer libre · regreso con ${COMTOL} min de margen · salida no antes de la hora</span></div>
  ${nadie?`<div class="alert blue small" style="margin-bottom:12px">${ic('clock',16)}<div>Todavía nadie ha checado hoy. Para ver ejemplos de horas en verde y en rojo, abre un día anterior: <button class="btn sm" style="margin-left:6px" onclick="S.asisDia='${dias[1]||TODAY}';render()">Ver ${dias[1]?lbl(dias[1]):''}</button></div></div>`:''}
  <div class="card" style="overflow:auto"><table><tr><th>Colaborador</th><th>Modalidad</th><th>Entrada</th><th>Comida</th><th>Regreso</th><th>Salida</th><th>Ubicación</th><th>Estado</th>${esHoy?'<th>Ahora</th>':''}</tr>
  ${emps.map(fila).join('')}</table></div>`;
@@ -3003,7 +3002,6 @@ function validarDlg(k,ok){const m=S.cfg.metodo,x=METODOS[m],face=m==='face';
 const REGLAS=[
  ['tol','Tolerancia de entrada','min','Llegar dentro de este margen cuenta en verde.',()=>S.cfg.tolDefault,v=>{S.cfg.tolDefault=v;EMPS.forEach(e=>e.tol=v)}],
  ['receso','Receso máximo al día','min','Pasarse de este tiempo sale en rojo.',()=>RECMAX,v=>{RECMAX=v;EMPS.forEach(e=>e.receso=v)}],
- ['comvent','Salida a comer: antes o después de su hora','± min','Fuera de este rango sale en rojo.',()=>COMVENT,v=>{COMVENT=v}],
  ['comtol','Margen al regresar de comida','min','Minutos extra permitidos sobre el tiempo de comida.',()=>COMTOL,v=>{COMTOL=v}],
  ['campo','Margen de entrada en campo','± min','Para quien inicia el día en campo.',()=>S.cfg.margenCampo,v=>{S.cfg.margenCampo=v}],
  ['salida','Aviso de "salida no registrada"','min','Tiempo después de su hora de salida para marcarlo.',()=>S.cfg.margenSalida,v=>{S.cfg.margenSalida=v}]];
