@@ -762,6 +762,17 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-c{display:inline-block;min-width:48px;padding:3px 7px;border-radius:999px;color:var(--mut)}
 .nwk-c.ok{background:#e6f4ec;color:#1f7a47}.nwk-c.mal{background:#fdeced;color:#c22f34}.nwk-c.aviso{background:#fff3df;color:#9a5a00}.nwk-c.azul{background:#e9f0fe;color:#2b5fc0}
 .nwk-ligas{display:flex;gap:18px;margin-top:14px}
+.nwk-semana th{position:sticky;top:0;background:#FAF8F1;z-index:1}
+/* el scroll es solo de las personas: menús, fecha y resumen se quedan quietos */
+@media(min-height:560px) and (min-width:621px){
+ body.nwk-fijo{height:100vh;overflow:hidden;display:flex;flex-direction:column}
+ body.nwk-fijo #app{flex:1;min-height:0}
+ body.nwk-fijo .layout.nwk{height:100%}
+ body.nwk-fijo .layout.nwk .main{height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding-bottom:14px}
+ body.nwk-fijo .main>*{flex:none}
+ body.nwk-fijo .main>.nwk-lista,body.nwk-fijo .main>.nwk-semana{flex:0 1 auto;min-height:0;overflow:auto;padding-bottom:72px}
+ body.nwk-fijo .nwk-menu{margin-bottom:14px}
+}
 .nwk-ligas button{border:0;background:none;padding:0;font:600 .8rem 'Space Grotesk';color:var(--mut);cursor:pointer}
 .nwk-ligas button:hover{color:#223c36;text-decoration:underline}
 @media(max-width:620px){.nwk-fila{grid-template-columns:10px 34px minmax(0,1fr);row-gap:2px}.nwk-fila .txt,.nwk-fila .det{grid-column:3;text-align:left}}
@@ -3008,7 +3019,7 @@ function shiftT(m){offset+=m*60000;render()}
 function setT(v){if(!v)return;const[h,m]=v.split(':').map(Number);offset=new Date(2026,11,1,h,m,0)-Date.now();render()}
 function pendJ(o){(S.pendJ=S.pendJ||[]).push(o);setTimeout(openPendJ,0)}
 function openPendJ(){if(S.role!=='trabajador'||S.act||!(S.pendJ&&S.pendJ.length)||document.getElementById('mdl')||!document.querySelector('.screen'))return;const o=S.pendJ[0];justifForm({cat:'exceso',titulo:o.titulo,texto:o.texto,forced:true,onOk:j=>{S.pendJ.shift();crearReq(o.tipo,WID(),{min:o.min,...j});render();push('Justificación enviada','Tu jefe directo la revisará.')}})}
-function render(){fixMsgs();renderTop();const y=window.scrollY,fx=S.role!=='trabajador'?fxPre():null;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();if(fx)try{fxPost(fx)}catch(_){}const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0)}
+function render(){const yl=document.querySelector('.nwk-lista,.nwk-semana')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY,fx=S.role!=='trabajador'?fxPre():null;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();if(fx)try{fxPost(fx)}catch(_){}const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0)}
 
 /* ============ reloj y avisos automáticos ============ */
 let lastMin=nowMin();
