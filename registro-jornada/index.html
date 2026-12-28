@@ -785,9 +785,10 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-cols .head{justify-content:flex-end}
 .nwk-cols .head:empty{display:none}
 .nwk-tit{margin-bottom:10px}
-.nwk-nav .nwk-filtro{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:10px 0 0}
-.nwk-nav .nwk-filtro select{width:100%!important}
-.nwk-nav .nwk-filtro span{margin:0!important}
+.nwk-barra{gap:10px;margin-bottom:14px;align-items:center}
+.iitop .nwk-quien{margin-left:0!important;display:inline-flex;align-items:center;gap:8px;font-weight:700;width:270px;flex:none}
+.nwk-cols .iright .iitop{justify-content:flex-start}
+.nwk-cols .iright .ipill{margin-left:auto}
 .nwk-nav .semcol{position:static;max-height:none;overflow:visible;width:auto;margin:6px 0 0;flex:none}
 .nwk-nav .semcol .mtog button{width:auto;flex:none;padding:4px 10px;border-radius:8px;justify-content:center}
 .nwk-nav .semcol .semw{display:block;padding:10px 14px}
@@ -1734,11 +1735,9 @@ function tituloALaIzquierda(){
  if(!nav||!sec)return;
  const t=sec.querySelector('.head>div:first-child');
  if(t&&t.querySelector('h1')){t.classList.add('nwk-tit'); nav.prepend(t);}
- /* Incidencias, Firmas y Reportes: sus pestañas, filtros y lista de semanas también van a la izquierda */
+ /* Incidencias, Firmas y Reportes: sus pestañas y la lista de semanas también van a la izquierda */
  if(!DOS_COLUMNAS.includes(S.aView))return;
  sec.querySelectorAll(':scope>.tabs2,:scope>.rtabs').forEach(g=>{nav.append(...g.querySelectorAll(':scope>button')); g.remove();});
- const filtro=S.aView==='aprob'&&sec.querySelector(':scope>.row>select');
- if(filtro){filtro.parentElement.classList.add('nwk-filtro'); nav.append(filtro.parentElement);}
  const semanas=sec.querySelector('.semgrid>.semcol');
  if(semanas)nav.append(semanas);
 }
@@ -2168,15 +2167,11 @@ function vAprob(){
  const gente=[...new Set(list.map(r=>r.emp))].map(E).sort((a,b)=>a.nombre<b.nombre?-1:1);
  if(S.incEmp&&!gente.find(e=>e.id===S.incEmp))S.incEmp='';
  const sel=S.incEmp?E(S.incEmp):null,mine=sel?list.filter(r=>r.emp===sel.id):[];
- const persona=e=>{const q=list.filter(r=>r.emp===e.id),pe=q.filter(canAct).length,on=S.incEmp===e.id;return `<div class="pp ${on?'on':''}" onclick="S.incEmp=S.incEmp==='${e.id}'?'':'${e.id}';S.incOpen=null;render()">${av(e,36)}<div class="grow" style="min-width:0"><b>${e.nombre}</b><div class="small mut">${e.puesto} · ${e.area}</div><div class="row" style="gap:4px;margin-top:5px">${[...new Set(q.map(r=>r.tipo))].map(t=>`<span class="badge ${tipoCol[t]||'b-gray'}" style="font-size:10.5px;padding:1px 7px">${t} ${q.filter(r=>r.tipo===t).length}</span>`).join('')}</div></div><div style="text-align:right"><div class="b" style="font-size:18px">${q.length}</div>${pe?`<span class="badge b-amber" style="font-size:10.5px">${pe} por aprobar</span>`:''}${q.some(r=>r.msgs.some(m=>mNuevoS(m,r.emp)))?'<span class="badge b-blue" style="font-size:10.5px;display:block;margin-top:3px">Mensaje nuevo</span>':''}${(()=>{const nr=q.filter(r=>r.stage==='rechazada').length;return nr?`<span class="badge b-red" style="font-size:10.5px">${nr} rechazada${nr===1?'':'s'}</span>`:''})()}</div></div>`};
- const fila=r=>{const op=S.incOpen===r.id,x=ETAPA(r),nm=r.msgs.some(m=>mNuevoS(m,r.emp));return `<div class="ii ${op?'op':''}"><div class="iirow" onclick="S.incOpen=S.incOpen==='${r.id}'?null:'${r.id}';render()"><div class="iitop"><span class="chev">${op?'▾':'▸'}</span><b class="iname"><i class="tdotc ${tipoCol[r.tipo]||'b-gray'}"></i>${r.tipo}</b><span class="ifecha">${fecha(r)}</span>${nm?'<span class="ndot" title="Mensaje nuevo"></span>':''}<span class="ipill" style="--pc:${x[1]}">${x[0]}</span></div></div>${op?`<div class="iidet">${incDetalle(r)}</div>`:''}</div>`};
+ const fila=r=>{const op=S.incOpen===r.id,x=ETAPA(r),nm=r.msgs.some(m=>mNuevoS(m,r.emp));return `<div class="ii ${op?'op':''}"><div class="iirow" onclick="S.incOpen=S.incOpen==='${r.id}'?null:'${r.id}';render()"><div class="iitop"><span class="chev">${op?'▾':'▸'}</span>${sel?'':`<span class="nwk-quien">${av(E(r.emp),24)}${E(r.emp).nombre}</span>`}<b class="iname"><i class="tdotc ${tipoCol[r.tipo]||'b-gray'}"></i>${r.tipo}</b><span class="ifecha">${fecha(r)}</span>${nm?'<span class="ndot" title="Mensaje nuevo"></span>':''}<span class="ipill" style="--pc:${x[1]}">${x[0]}</span></div></div>${op?`<div class="iidet">${incDetalle(r)}</div>`:''}</div>`};
  return `<div class="head"><div><h1>Incidencias</h1><div class="sub">Retardos, excesos, cierres tardíos y vacaciones. Doble aprobación: primero el jefe directo y después RH. El rechazo exige comentario.</div></div></div>
  <div class="tabs2">${tabs.map(t=>`<button class="${S.aprobTab===t[0]?'on':''}" onclick="S.aprobTab='${t[0]}';S.incOpen=null;render()">${t[1]}</button>`).join('')}</div>
- <div class="row" style="gap:10px;margin-bottom:14px"><select class="inp" style="width:auto" onchange="S.incTipo=this.value;render()"><option value="">Todos los tipos</option>${tipos.map(t=>`<option ${S.incTipo===t?'selected':''}>${t}</option>`).join('')}</select><span class="small mut" style="margin-left:auto">${list.length} incidencia${list.length===1?'':'s'} de ${gente.length} persona${gente.length===1?'':'s'}</span></div>
- <div class="isplit"><div class="card ileft"><div class="ch"><h2 style="font-size:15px">Personas</h2><div class="small mut">Clic para ver sus incidencias; otro clic para cerrar.</div></div>${gente.map(persona).join('')||'<div class="pad mut">Sin incidencias en esta sección.</div>'}</div>
- <div class="card iright">${sel?`<div class="ch rowb" style="gap:12px"><div class="row" style="flex-wrap:nowrap;gap:12px">${av(sel,46)}<div><h2>${sel.nombre}</h2><div class="small mut">${sel.puesto} · ${sel.area} · Jefe: ${sel.jefe?E(sel.jefe).nombre:'sin jefe directo (va a RH)'}</div></div></div><button class="btn ghost sm" onclick="S.incEmp='';S.incOpen=null;render()">${ic('x',15)} Cerrar</button></div>
-${mine.map(fila).join('')}`
- :`<div class="iempty">${ic('users',34)}<b>Selecciona una persona</b><div class="small mut">Sus incidencias, fotos, historial y acciones aparecen aquí.</div></div>`}</div></div>`;
+ <div class="row nwk-barra"><span class="small mut">${list.length} incidencia${list.length===1?'':'s'} de ${gente.length} persona${gente.length===1?'':'s'}</span><span class="grow"></span><select class="inp" style="width:auto" onchange="S.incTipo=this.value;render()"><option value="">Todos los tipos</option>${tipos.map(t=>`<option ${S.incTipo===t?'selected':''}>${t}</option>`).join('')}</select><select class="inp" style="width:auto" onchange="S.incEmp=this.value;S.incOpen=null;render()"><option value="">Todas las personas</option>${gente.map(e=>`<option value="${e.id}" ${S.incEmp===e.id?'selected':''}>${esc(e.nombre)} (${list.filter(r=>r.emp===e.id).length})</option>`).join('')}</select></div>
+ <div class="card iright">${(sel?mine:list).map(fila).join('')||`<div class="iempty">${ic('check',34)}<b>Sin incidencias</b><div class="small mut">No hay nada en esta sección con los filtros elegidos.</div></div>`}</div>`;
 }
 function reqCard(r){
  const e=E(r.emp);
