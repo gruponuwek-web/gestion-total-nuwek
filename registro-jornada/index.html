@@ -770,7 +770,7 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-ligas{display:flex;gap:18px;margin-top:14px}
 .nwk-modo{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.74rem;font-weight:600;background:#eef1ea;color:#223c36}
 .nwk-modo.home{background:#e9f0fe;color:#2b5fc0}.nwk-modo.campo{background:#f1eafc;color:#6b3fb5}.nwk-modo.azul{background:#fff6d6;color:#8a6a00}
-.nwk-modo.gris{background:none;color:var(--mut)}.nwk-modo.falta{background:#fdeced;color:#c22f34}
+.nwk-modo.gris{background:none;color:var(--mut)}.nwk-modo.plan{opacity:.5}
 .nwk-falta{color:#c22f34}
 .nwk-lugar{display:block;font-size:.82rem;padding:2px 0}
 .nwk-reglas{max-width:720px;padding:4px 22px}
@@ -969,7 +969,7 @@ const av=(e,s=38)=>`<div class="av" style="background:${e.col};width:${s}px;heig
 
 /* Estado global */
 const S={role:'jefe',wView:'checar',aView:'dashboard',loc:'oficina',device:'vinculado',ayerAbierta:false,simOpen:false,cortePer:'sem',
- cfg:{tolDefault:10,margenSalida:30,margenCampo:60,antVac:7,maxSemanal:48,radioHO:50,metodo:'geo',af:{vida:true,gps:true,foto:false},notif:{trab:{push:true,email:false,wa:false},jefes:{push:true,email:true,wa:false},waNum:'',waOk:false,canal:'email',ev:{recEnt:true,comida:true,receso:true,salida:true,resp:true,msg:true,nuevaJust:true,celular:true,corte:true}}},cfgTab:'check',
+ cfg:{tolDefault:10,faltaMin:60,margenSalida:30,margenCampo:60,antVac:7,maxSemanal:48,radioHO:50,metodo:'geo',af:{vida:true,gps:true,foto:false},notif:{trab:{push:true,email:false,wa:false},jefes:{push:true,email:true,wa:false},waNum:'',waOk:false,canal:'email',ev:{recEnt:true,comida:true,receso:true,salida:true,resp:true,msg:true,nuevaJust:true,celular:true,corte:true}}},cfgTab:'check',
  w:{ent:null,ci:null,cf:null,sal:null,modo:null,cliente:'',ubic:null,recesos:[],recActivo:false,notif:{}},
  reqs:[],log:[],recs:[],intentos:[],devReqs:[],hoReqs:[],hoCand:null,cortes:{},retiros:{},ajustes:[],campoVal:{},semSel:null,semArea:'',semEmp:'',firmasSem:{},
  hoDays:{},
@@ -1041,7 +1041,7 @@ async function rjLoadFromSupabase(){
 }
 setTimeout(rjLoadFromSupabase, 50);
 const incAprob=(id,f,tp)=>S.reqs.some(q=>q.emp===id&&q.fecha===f&&q.tipo===tp&&q.stage==='aprobada');
-function estadoHoy(id){const e=E(id),h=hoy(id),x=turnoHoy(e),ent=toMin(x&&x.ent?x.ent:e.ent),lim=(campoAs(id)||h.modo==='campo')?S.cfg.margenCampo:e.tol;if(h.ent==null&&vacEn(e,TODAY))return 'vacaciones';if(h.ent==null)return nowMin()>ent+lim?'falta':'pendiente';if(h.ent>ent+lim)return incAprob(id,TODAY,'Retardo')?'justificado':'retardo';return 'puntual'}
+function estadoHoy(id){const e=E(id),h=hoy(id),x=turnoHoy(e),ent=toMin(x&&x.ent?x.ent:e.ent),lim=(campoAs(id)||h.modo==='campo')?S.cfg.margenCampo:e.tol;if(h.ent==null&&vacEn(e,TODAY))return 'vacaciones';if(h.ent==null)return nowMin()>ent+Math.max(lim,S.cfg.faltaMin)?'falta':'pendiente';if(h.ent>ent+lim)return incAprob(id,TODAY,'Retardo')?'justificado':'retardo';return 'puntual'}
 function ahora(id){const h=hoy(id);if(h.ent==null)return'—';if(h.sal!=null)return'Salió';if(h.recAct)return'En receso';if(h.ci!=null&&h.cf==null)return'En comida';return h.modo==='campo'?'En campo':'Trabajando'}
 function salidaCalc(id){const e=E(id),h=hoy(id);if(h.ent==null)return null;return h.modo==='campo'?h.ent+e.jornada*60+e.comida:toMin(e.sal)}
 function noSalida(id){const h=hoy(id);if(h.ent==null||h.sal!=null)return false;return nowMin()>salidaCalc(id)+S.cfg.margenSalida}
@@ -1730,13 +1730,12 @@ function modoDe(e,f){
  const MOD={campo:['En campo','campo'],home:['Home office','home'],oficina:['Oficina','ofi']};
  if(reg&&reg.ent!=null){const m=MOD[reg.modo]||MOD.oficina;return reg.modo==='campo'&&reg.cliente?[m[0]+' · '+esc(reg.cliente),m[1]]:m}
  if(!laborable(e,f))return['Descanso','gris'];
- if(f<TODAY||(f===TODAY&&estadoHoy(e.id)==='falta'))return['Falta','falta'];
- if(campoAs(e.id,f))return MOD.campo;
- return f.slice(0,7)==='2026-12'&&isHO(e.id,+f.slice(8))?MOD.home:MOD.oficina;
+ const m=campoAs(e.id,f)?MOD.campo:f.slice(0,7)==='2026-12'&&isHO(e.id,+f.slice(8))?MOD.home:MOD.oficina;
+ return[m[0],m[1]+' plan']; /* aún no checa: se muestra dónde le toca, atenuado */
 }
 function horasDe(e,f){
  const reg=f===TODAY?hoy(e.id):S.recs.find(x=>x.emp===e.id&&x.f===f), vacio=['—','—','—','—','—'];
- if(!reg||reg.ent==null){const t=f===TODAY?turnoHoy(e):turnoDia(e,f); if(t&&laborable(e,f)&&!vacEn(e,f))vacio[0]=`<small>debía ${t.ent||e.ent}</small>`; return vacio;}
+ if(!reg||reg.ent==null){const t=f===TODAY?turnoHoy(e):turnoDia(e,f); if(t&&laborable(e,f)&&!vacEn(e,f)){const h=t.ent||e.ent, falta=f<TODAY||(f===TODAY&&estadoHoy(e.id)==='falta'); vacio[0]=falta?`<span class="hk no" title="Debía entrar ${h}">Falta</span>`:`<small>${f===TODAY&&nowMin()>toMin(h)?'debía':'entra'} ${h}</small>`;} return vacio;}
  const c=asisCeldas(reg.modo==='campo'||e.checa==='campo'?Object.assign({},e,{tol:S.cfg.margenCampo}):e,reg,f===TODAY?null:f);
  let rec=reg.rec||0;
  if(f===TODAY){const w=e.id===WID()?S.w:(S.wAll||{})[e.id], L=(w&&w.recesos)||[]; rec=Math.round(L.reduce((t,x)=>t+((x.fin||now())-x.ini)/60000,0)); if(!L.length)rec=null;}
@@ -3103,6 +3102,7 @@ function validarDlg(k,ok){const m=S.cfg.metodo,x=METODOS[m],face=m==='face';
 /* Reglas de horario: una sola para todos; se cambian solo con Editar → Guardar */
 const REGLAS=[
  ['tol','Tolerancia de entrada','min','Llegar dentro de este margen cuenta en verde.',()=>S.cfg.tolDefault,v=>{S.cfg.tolDefault=v;EMPS.forEach(e=>e.tol=v)}],
+ ['falta','Se considera falta','min','Si pasan estos minutos de su hora de entrada y no ha checado.',()=>S.cfg.faltaMin,v=>{S.cfg.faltaMin=v}],
  ['receso','Receso máximo al día','min','Pasarse de este tiempo sale en rojo.',()=>RECMAX,v=>{RECMAX=v;EMPS.forEach(e=>e.receso=v)}],
  ['comtol','Margen al regresar de comida','min','Minutos extra permitidos sobre el tiempo de comida.',()=>COMTOL,v=>{COMTOL=v}],
  ['campo','Margen de entrada en campo','± min','Para quien inicia el día en campo.',()=>S.cfg.margenCampo,v=>{S.cfg.margenCampo=v}],
