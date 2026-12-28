@@ -3244,7 +3244,7 @@ function viewCatalogos(){
     ['🛠️','Taller de catálogos abierto','Escoge una pestaña para crear o ajustar lo que usa todo el portal. Lo que hagas aquí lo heredan los proyectos nuevos.']];
   const em=EMPTY[catEmptyN%EMPTY.length];
   panes.serv_etq=()=>`<div class="subtoggle"><button class="${svcSec==='servicios'?'on':''}" onclick="setSvcSec('servicios')">Servicios</button><button class="${svcSec==='etiquetas'?'on':''}" onclick="setSvcSec('etiquetas')">Etiquetas</button></div>`+panes[svcSec]();
-  const body=catTab&&panes[catTab]?panes[catTab]():(typeof window.lgCatalogCard==='function'?window.lgCatalogCard():`<div class="cat-empty"><div class="cat-empty-i">${em[0]}</div><b>${em[1]}</b><p>${em[2]}</p></div>`);
+  const body=catTab&&panes[catTab]?panes[catTab]():`<div class="cat-empty"><div class="cat-empty-i">${em[0]}</div><b>${em[1]}</b><p>${em[2]}</p></div>`;
   return `<div class="subnav">${bars}</div><div class="op-hello"><h2>Catálogos</h2><div class="muted">La base reutilizable. Los <b>Servicios</b> son plantillas: al crear un proyecto precargan sus frentes y tareas.</div></div>
     ${body}`;
 }
