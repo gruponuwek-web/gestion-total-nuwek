@@ -768,6 +768,8 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-c{display:inline-block;min-width:48px;padding:3px 7px;border-radius:999px;color:var(--mut)}
 .nwk-c.ok{background:#e6f4ec;color:#1f7a47}.nwk-c.mal{background:#fdeced;color:#c22f34}.nwk-c.aviso{background:#fff3df;color:#9a5a00}.nwk-c.azul{background:#e9f0fe;color:#2b5fc0}
 .nwk-ligas{display:flex;gap:18px;margin-top:14px}
+.nwk-falta{color:#c22f34}
+.nwk-lugar{display:block;font-size:.82rem;padding:2px 0}
 .nwk-reglas{max-width:720px;padding:4px 22px}
 .nwk-regla{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:14px 0;border-bottom:1px solid var(--line)}
 .nwk-regla:last-child{border-bottom:0}
@@ -917,32 +919,48 @@ try{CON_CATALOGO=ligarCatalogo(window.parent!==window&&window.parent.rjStaff&&wi
 /* jefe directo y quién checa: se capturan en Jornadas */
 const CHECA={normal:'Normal',campo:'De campo',no:'No checa'};
 ALLP().forEach(e=>e.checa=e.checa||'normal');
-(function(){try{const m=JSON.parse(localStorage.getItem('rj_persona_v1')||'{}');ALLP().forEach(e=>{const x=m[e.id];if(!x)return;if(CHECA[x.checa])e.checa=x.checa;if('jefe' in x)e.jefe=x.jefe})}catch(_){}})();
-function personaEditar(id){const e=E(id);S.perEdit={id,jefe:e.jefe||'',checa:e.checa};render()}
+(function(){try{const m=JSON.parse(localStorage.getItem('rj_persona_v1')||'{}');ALLP().forEach(e=>{const x=m[e.id];if(!x)return;['jefe','checa','rol','turno','recesoOn','lugares','campo'].forEach(k=>{if(k in x)e[k]=x[k]});if(!CHECA[e.checa])e.checa='normal';applyTurno(e)})}catch(_){}})();
+const PERSONA=['jefe','checa','rol','turno','recesoOn','lugares','campo'];
+function personaEditar(id){const e=E(id);S.perEdit=Object.assign({id},JSON.parse(JSON.stringify(Object.fromEntries(PERSONA.map(k=>[k,e[k]??null])))));render()}
 function personaCancelar(){S.perEdit=null;render()}
+function personaLugar(p,on){const d=S.perEdit;d.lugares=on?[...new Set([...d.lugares,p])]:d.lugares.filter(x=>x!==p)}
 function personaGuardar(){
- const d=S.perEdit,e=E(d.id),jefe=d.jefe||null;
- if(e.checa!==d.checa)log('Configuración',`${e.nombre} · quién checa: ${CHECA[e.checa]} → ${CHECA[d.checa]}`);
- if(e.jefe!==jefe)log('Configuración',`${e.nombre} · jefe directo: ${e.jefe?E(e.jefe).nombre:'sin jefe'} → ${jefe?E(jefe).nombre:'sin jefe'}`);
- e.checa=d.checa;e.jefe=jefe;
- try{const m=JSON.parse(localStorage.getItem('rj_persona_v1')||'{}');m[e.id]={checa:e.checa,jefe:e.jefe};localStorage.setItem('rj_persona_v1',JSON.stringify(m))}catch(_){}
+ const d=S.perEdit,e=E(d.id),NOM={jefe:'jefe directo',checa:'quién checa',rol:'rol',turno:'turno',recesoOn:'receso',lugares:'lugares',campo:'salida a campo'};
+ const ver=(k,v)=>k==='jefe'?(v?E(v).nombre:'sin jefe'):k==='checa'?CHECA[v]:k==='turno'?(T(v)||{}).nombre:k==='lugares'?v.map(p=>(PLACES.find(x=>x.id===p)||{}).nombre).join(', '):typeof v==='boolean'?(v?'sí':'no'):v;
+ d.jefe=d.jefe||null;
+ const dif=PERSONA.filter(k=>JSON.stringify(e[k]??null)!==JSON.stringify(d[k])).map(k=>`${NOM[k]}: ${ver(k,e[k])} → ${ver(k,d[k])}`);
+ PERSONA.forEach(k=>e[k]=d[k]); applyTurno(e);
+ try{const m=JSON.parse(localStorage.getItem('rj_persona_v1')||'{}');m[e.id]=Object.fromEntries(PERSONA.map(k=>[k,e[k]]));localStorage.setItem('rj_persona_v1',JSON.stringify(m))}catch(_){}
+ if(dif.length)log('Configuración',`${e.nombre} · ${dif.join(' · ')}`);
  S.perEdit=null;render();toast('Guardado.');
 }
+const kvF=a=>`<div class="kv">${a.map(([k,x])=>`<div><b>${k}</b><span>${x||'—'}</span></div>`).join('')}</div>`;
+/* Datos: solo lectura, vienen de Catálogos */
 function fichaPersona(e){
- const c=e.cat||{}, d=S.perEdit&&S.perEdit.id===e.id?S.perEdit:null, kv=a=>`<div class="kv">${a.map(([k,x])=>`<div><b>${k}</b><span>${x||'—'}</span></div>`).join('')}</div>`;
+ const c=e.cat||{};
  const cumple=/^\d\d-\d\d$/.test(c.cumple||'')?+c.cumple.slice(3)+' '+MCORTO[+c.cumple.slice(0,2)-1]:'';
- const cat=e.cat?kv([['Nombre',esc(e.nombre)],['Puesto',esc(e.puesto)],['Equipo',esc(c.equipo)],['Fecha de ingreso',c.ingreso&&c.ingreso.split('-').reverse().join('/')],['Cumpleaños',cumple],['Teléfono personal',esc(c.tel)],['Teléfono de empresa',esc(c.telTrab)],['Correo empresarial',esc(c.correo)],['Gmail',esc(c.gmail)]])
+ const cat=e.cat?kvF([['Nombre',esc(e.nombre)],['Puesto',esc(e.puesto)],['Equipo',esc(c.equipo)],['Fecha de ingreso',c.ingreso?c.ingreso.split('-').reverse().join('/'):'<span class="nwk-falta">Falta en Catálogos</span>'],['Cumpleaños',cumple],['Teléfono personal',esc(c.tel)],['Teléfono de empresa',esc(c.telTrab)],['Correo empresarial',esc(c.correo)],['Gmail',esc(c.gmail)]])
   :`<div class="small mut">${e.fueraCatalogo?'No está como persona interna activa en Catálogos.':'Abre Jornadas desde el portal para ver sus datos de Catálogos.'}</div>`;
+ return `<div class="card pad"><div class="rowb" style="margin-bottom:16px"><h2>Datos</h2><span class="small mut">Solo lectura · se cambian en Catálogos</span></div>${cat}</div>`;
+}
+/* Horario y jefe: el único lugar donde se edita lo de Jornadas */
+function fichaTrabajo(e){
+ const d=S.perEdit&&S.perEdit.id===e.id?S.perEdit:null, v=d||e, t=T(v.turno);
+ const sel=(k,ops,extra='')=>`<select class="inp" onchange="S.perEdit.${k}=this.value;${extra}">${ops.map(([o,n])=>`<option value="${o}" ${String(d[k]??'')===String(o)?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
+ const sino=k=>`<select class="inp" onchange="S.perEdit.${k}=this.value==='1'"><option value="1" ${d[k]?'selected':''}>Sí</option><option value="0" ${d[k]?'':'selected'}>No</option></select>`;
  const jefes=EMPS.filter(x=>x.id!==e.id&&x.activo!==false).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
- const sel=(k,ops)=>`<select class="inp" onchange="S.perEdit.${k}=this.value">${ops.map(([v,t])=>`<option value="${v}" ${d[k]===v?'selected':''}>${esc(t)}</option>`).join('')}</select>`;
- const t=T(e.turno);
- return `<div class="card pad" style="margin-bottom:16px"><div class="rowb" style="margin-bottom:16px"><h2>De Catálogos</h2><span class="small mut">Se edita en Catálogos</span></div>${cat}</div>
- <div class="card pad"><div class="rowb" style="margin-bottom:16px"><h2>De Jornadas</h2>${d?`<div class="row"><button class="btn" onclick="personaCancelar()">Cancelar</button><button class="btn pri" onclick="personaGuardar()">Guardar</button></div>`:`<button class="btn" onclick="personaEditar('${e.id}')">${ic('edit',15)} Editar</button>`}</div>${kv([
-  ['Jefe directo',d?sel('jefe',[['','Sin jefe (va directo a RH)'],...jefes.map(x=>[x.id,x.nombre])]):e.jefe?esc(E(e.jefe).nombre):'Sin jefe (va directo a RH)'],
+ const b=t&&turnoBase(t), horario=b?`${b.ent} – ${b.sal} · ${diasTxt(t)}${b.ci?' · comida '+b.ci+' – '+b.cf:''}`:'—';
+ const lugares=d?PLACES.map(p=>`<label class="nwk-lugar"><input type="checkbox" ${d.lugares.includes(p.id)?'checked':''} onchange="personaLugar('${p.id}',this.checked)"> ${esc(p.nombre)}</label>`).join(''):e.lugares.map(p=>(PLACES.find(x=>x.id===p)||{}).nombre).filter(Boolean).join(', ');
+ return `<div class="card pad"><div class="rowb" style="margin-bottom:16px"><h2>Horario y jefe</h2>${d?`<div class="row"><button class="btn" onclick="personaCancelar()">Cancelar</button><button class="btn pri" onclick="personaGuardar()">Guardar</button></div>`:`<button class="btn" onclick="personaEditar('${e.id}')">✎ Editar</button>`}</div>${kvF([
   ['Quién checa',d?sel('checa',Object.entries(CHECA)):CHECA[e.checa]],
-  ['Horario',(t?esc(t.nombre||t.n)+' · ':'')+e.ent+' – '+e.sal+' · '+e.dias],
-  ['Lugares asignados',e.lugares.map(p=>(PLACES.find(x=>x.id===p)||{}).nombre).filter(Boolean).join(', ')],
-  ['Celular vinculado',e.cel.id==='—'?'Sin vincular':esc(e.cel.modelo)+' · '+esc(e.cel.id)]])}</div>`;
+  ['Jefe directo',d?sel('jefe',[['','Sin jefe (va directo a RH)'],...jefes.map(x=>[x.id,x.nombre])]):e.jefe?esc(E(e.jefe).nombre):'Sin jefe (va directo a RH)'],
+  ['Turno',d?sel('turno',TURNOS.map(x=>[x.id,x.nombre]),'render()'):t?esc(t.nombre):'—'],
+  ['Horario del turno',horario],
+  ['Tiene receso',d?sino('recesoOn'):e.recesoOn?'Sí, '+e.receso+' min':'No'],
+  ['Puede salir a campo',d?sino('campo'):e.campo?'Sí':'No'],
+  ['Lugares donde checa',lugares],
+  ['Rol en el sistema',d?sel('rol',['Trabajador','Jefe directo','RH','Administrador'].map(x=>[x,x])):e.rol]])}
+  <div class="small mut" style="margin-top:12px">Las horas se cambian en Turnos y horarios; la tolerancia, en Reglas de horario.</div></div>`;
 }
 const av=(e,s=38)=>`<div class="av" style="background:${e.col};width:${s}px;height:${s}px;font-size:${s/3}px">${ini(e.nombre)}</div>`;
 
@@ -2661,17 +2679,17 @@ function vEmps(){
  <div class="card pad" style="margin-bottom:16px"><b>Las altas se hacen en Catálogos</b><div class="small mut" style="margin-top:4px">Ahí capturas a la persona una sola vez. Aquí aparece sola y solo le asignas jefe, horario, lugares y celular.</div></div>
  ${accPanel()}${S.empAcc?`<div class="card" style="margin:-4px 0 16px;overflow:auto"><table><tr><th>Persona</th><th>Área y puesto</th><th>Acceso a la app</th></tr>${empLista().map(e=>`<tr class="click" onclick="ficha('${e.id}')"><td><div class="row" style="flex-wrap:nowrap">${av(e,32)}<b>${esc(e.nombre)}</b></div></td><td class="small"><b>${esc(e.puesto)}</b><div class="mut">${e.area}</div></td><td>${invCell(e.id)}</td></tr>`).join('')}</table></div>`:''}
  ${ivPanel()}`;
- return `<div class="head"><div><h1>Empleados y altas</h1><div class="sub">Puesto, rol y jefe directo. Horario, días laborales, tolerancia, comida, receso y fecha de ingreso para calcular vacaciones.</div></div><button class="btn pri" onclick="empWizard()">${ic('plus',16)} Nuevo empleado</button></div>${tabs}
+ return `<div class="head"><div><h1>Empleados y altas</h1><div class="sub">Las personas vienen de Catálogos. Entra a una para ver sus datos o cambiar su horario y jefe.</div></div></div>${tabs}
  <div class="card" style="overflow:auto"><table><tr><th>Nombre</th><th>Rol</th><th>Área y puesto</th><th>Jefe directo</th><th>Horario</th><th>Tolerancia</th><th>Comida</th><th>Receso</th><th>Vacaciones</th><th>Acceso a la app</th><th></th></tr>
  ${ALLP().map(e=>{const v=vacSaldo(e.id);return `<tr class="click" onclick="ficha('${e.id}')"><td><div class="row" style="flex-wrap:nowrap">${av(e,36)}<div><u class="b">${e.nombre.toUpperCase()}</u><div class="small mut">${e.correo}</div><span class="origc ${e.orig||'base'}">${ORIG[e.orig||'base']}</span></div></div></td><td><span class="badge ${e.rol==='RH'?'b-green':e.rol==='Jefe directo'?'b-blue':'b-gray'}">${e.rol}</span></td><td><b style="font-size:13px">${e.puesto.toUpperCase()}</b><div class="small mut">${e.area}</div></td><td class="small">${e.jefe?E(e.jefe).nombre:'— (va a RH)'}</td><td>${e.ent} – ${e.sal}<div class="small mut">${e.dias}${T(e.turno)?' · '+esc(T(e.turno).nombre):''}</div></td><td>${e.tol} min</td><td>${e.comida} min</td><td>${e.recesoOn?e.receso+' min':'—'}</td><td>${v.disp} / ${v.l}</td><td>${invCell(e.id)}</td><td>${ic('eye',17)}</td></tr>`}).join('')}</table></div>`;
 }
 function ficha(id,tab){S.empSel=id;S.empTab=tab||'personal';S.aView=S.role==='jefe'?S.aView:'ficha';if(S.role==='jefe'){S.repOut={k:'asis',modo:'det',a:'2026-11-16',b:'2026-11-30',agr:'area',emp:id,ts:now(),quien:curUser().nombre};S.repCat='pers';S.aView='firmas'}render();window.scrollTo(0,0)}
 function vFicha(){
  const e=E(S.empSel),v=vacSaldo(e.id),kv=a=>`<div class="kv">${a.map(([k,x])=>`<div><b>${k}</b><span>${x}</span></div>`).join('')}</div>`;
- const tabs=[['personal','Personal'],['empleo','Empleo y horario'],['asistencias','Asistencias'],['incidencias','Incidencias'],['ubic','Ubicaciones y celular'],['historial','Historial']];
+ const tabs=[['personal','Datos'],['empleo','Horario y jefe'],['asistencias','Asistencias'],['incidencias','Incidencias'],['ubic','Ubicaciones y celular'],['historial','Historial']];
  let body='';
  if(S.empTab==='personal')body=fichaPersona(e);
- if(S.empTab==='empleo')body=`<div class="card pad"><div class="rowb" style="margin-bottom:16px"><h2>Detalle del empleo y horario</h2><button class="btn" onclick="empWizard('${e.id}',1)">${ic('edit',15)} Editar</button></div>${kv([['Área',e.area],['Puesto',e.puesto],['Rol en el sistema',e.rol],['Jefe directo',e.jefe?E(e.jefe).nombre:'Sin jefe (sus solicitudes van directo a RH)'],['Tipo de contrato',e.contrato],['Fecha de ingreso',e.ingreso.split('-').reverse().join('/')],['Turno',T(e.turno)?T(e.turno).nombre:'—'],['Jornada laboral',e.dias+' · '+e.ent+' a '+e.sal],['Descansos de hoy',(()=>{const x=turnoHoy(e);return x?`Receso ${x.rec&&e.recesoOn?e.receso+' min, a cualquier hora':'no'} · Comida ${x.ci?x.ci+'–'+x.cf:'no'}`:'No labora hoy'})()],['Tolerancia',e.tol+' min'],['Comida',e.comida+' min'],['Receso',e.recesoOn?e.receso+' min diarios':'No asignado'],['Permiso de campo',e.campo?'Sí':'No'],['Lugares asignados',e.lugares.map(p=>PLACES.find(x=>x.id===p).nombre).join(', ')],['Días de vacaciones (art. 76)',v.l+' (antigüedad '+v.a+' años)'],['Tomados / en trámite',v.u+' / '+v.pend],['Restantes',v.disp],['Home office en diciembre',(S.hoDays[e.id]||[]).map(d=>d+' dic').join(', ')||'—']])}</div>`;
+ if(S.empTab==='empleo')body=fichaTrabajo(e);
  if(S.empTab==='asistencias'){const rs=S.recs.filter(r=>r.emp===e.id).slice(-10).reverse();body=`<div class="card" style="overflow:auto"><table><tr><th>Día</th><th>Modalidad</th><th>Entrada</th><th>Comida</th><th>Regreso</th><th>Receso</th><th>Salida</th><th>Horas</th></tr>${rs.map(r=>`<tr><td>${fDia(r.f)}</td><td>${r.modo==='campo'?'<span class="badge b-purple">Campo</span>':'Oficina'}</td><td>${m2h(r.ent)}</td><td>${m2h(r.ci)}</td><td>${m2h(r.cf)}</td><td>${r.rec} min</td><td>${m2h(r.sal)}</td><td><b>${m2h(recHoras(r))}</b></td></tr>`).join('')}</table></div>`}
  if(S.empTab==='incidencias'){const q=S.reqs.filter(r=>r.emp===e.id).sort((a,b)=>b.ts-a.ts);body=`<div class="grid">${q.map(reqCard).join('')||'<div class="card pad mut">Sin incidencias.</div>'}</div>`}
  if(S.empTab==='ubic')body=`<div class="grid g2"><div class="card pad"><h2 style="margin-bottom:12px">Celular vinculado</h2>${kv([['Modelo',e.cel.modelo],['Identificador',e.cel.id],['Vinculado desde',e.cel.desde.split('-').reverse().join('/')],['Último uso',e.cel.uso]])}</div><div class="card pad"><h2 style="margin-bottom:12px">Ubicaciones de home office (${e.hoLocs.length}/5)</h2>${mapSvg({pins:e.hoLocs.map(l=>({x:l.x,y:l.y,c:'#2f6fed',l:l.n})),circles:e.hoLocs.map(l=>({x:l.x,y:l.y,r:S.cfg.radioHO}))})}</div></div>`;
@@ -2682,22 +2700,6 @@ function vFicha(){
  <div style="margin-top:20px">${kv([['Horario',e.ent+' – '+e.sal+' · '+e.dias],['Hoy',ahora(e.id)+' · '+(hoy(e.id).ent!=null?'entrada '+m2h(hoy(e.id).ent):'sin entrada')],['Antigüedad',v.a+' años'],['Vacaciones restantes',v.disp+' días']])}</div></div>
  <div class="tabs2" style="margin-top:20px">${tabs.map(t=>`<button class="${S.empTab===t[0]?'on':''}" onclick="S.empTab='${t[0]}';render()">${t[1]}</button>`).join('')}</div>${body}`;
 }
-let WZ=null;
-function empWizard(id,step=0){const e=id?E(id):null;WZ={id,step,d:e?JSON.parse(JSON.stringify(e)):{nombre:'',puesto:'',area:'MARKETING',rol:'Trabajador',jefe:'e4',ingreso:'',ent:'09:00',sal:'18:00',dias:'L-V',jornada:8,comida:60,tol:S.cfg.tolDefault,receso:20,recesoOn:true,campo:false,turno:'t1',lugares:['p1'],correo:'',tel:'',genero:'',nac:'2000-01-01'}};wzRender()}
-function wzRender(){
- const d=WZ.d,s=WZ.step,steps=[['Datos','Información personal'],['Puesto','Área, rol y jefe'],['Horario','Jornada, comida y receso'],['Finalizar','Revisar y guardar']];
- const f=(l,k,t='text',ext='')=>`<div class="field"><label>${l}</label><input class="inp" type="${t}" value="${esc(d[k])}" oninput="WZ.d['${k}']=${t==='number'?'+this.value':'this.value'}" ${ext}></div>`;
- const sel=(l,k,opts)=>`<div class="field"><label>${l}</label><select class="inp" onchange="WZ.d['${k}']=this.value">${opts.map(o=>{const[v,t]=Array.isArray(o)?o:[o,o];return `<option value="${v}" ${String(d[k])===String(v)?'selected':''}>${t}</option>`}).join('')}</select></div>`;
- let body='';
- if(s===0)body=`<div class="fgrid">${f('Nombre completo','nombre')}${f('Correo','correo','email')}${f('Celular','tel')}${f('Fecha de nacimiento','nac','date')}${sel('Género','genero',['','Femenino','Masculino','Otro'])}</div>`;
- if(s===1)body=`<div class="fgrid">${sel('Área','area',['MARKETING','ADMINISTRACION','CONSULTORIA'])}${f('Puesto','puesto','text',d.cat?'disabled':'')}${sel('Rol en el sistema','rol',['Trabajador','Jefe directo','RH','Administrador'])}${sel('Jefe directo','jefe',[['','Sin jefe (va directo a RH)'],...EMPS.filter(x=>x.rol==='Jefe directo').map(x=>[x.id,x.nombre])])}${`<div class="field"><label>Fecha de ingreso a la empresa *</label><input class="inp" type="date" value="${esc(d.ingreso||'')}" onchange="WZ.d.ingreso=this.value;wzRender()" ${d.cat&&d.cat.ingreso?'disabled':''} style="${d.ingreso?'':'border-color:var(--red)'}"><div class="small" style="margin-top:4px;color:${d.ingreso?'var(--green-d)':'var(--red)'}">${d.ingreso?(()=>{const t=tEmp(d.ingreso),a=t.fut?0:t.y;return `${tEmpTxt(t)} · ${a} año${a===1?'':'s'} de antigüedad · ${diasLey(a)} días de vacaciones`})():'Obligatoria: con ella se calculan la antigüedad y las vacaciones.'}</div></div>`}<div class="field"><label>Lugares asignados</label><div class="row">${PLACES.map(p=>`<label class="row small" style="gap:4px"><input type="checkbox" ${d.lugares.includes(p.id)?'checked':''} onchange="WZ.d.lugares=this.checked?[...WZ.d.lugares,'${p.id}']:WZ.d.lugares.filter(x=>x!=='${p.id}')">${p.nombre}</label>`).join('')}</div></div></div>`;
- if(s===2)body=`<div class="alert blue small" style="margin-bottom:10px">${ic('cal',16)}<div>El turno define entrada, receso, comida y salida por día. Puedes ajustar las horas de esta persona abajo.</div></div><div class="fgrid"><div class="field"><label>Turno</label><select class="inp" onchange="WZ.d.turno=this.value;applyTurno(WZ.d);wzRender()">${TURNOS.map(t=>`<option value="${t.id}" ${WZ.d.turno===t.id?'selected':''}>${esc(t.nombre)} · ${diasTxt(t)}</option>`).join('')}</select></div>${f('Hora de entrada','ent','time')}${f('Hora de salida','sal','time')}${sel('Días laborales','dias',['L-V','L-S','Mar-S'])}${f('Jornada (horas)','jornada','number')}${f('Tolerancia (min)','tol','number')}${f('Comida (min)','comida','number')}
- <div class="field"><label>Receso asignado</label><div class="row"><button class="switch ${d.recesoOn?'on':''}" onclick="WZ.d.recesoOn=!WZ.d.recesoOn;wzRender()"></button><span class="small">${d.recesoOn?'Sí':'No'}</span></div></div>${d.recesoOn?f('Duración del receso (min, máx. 30)','receso','number','min="5" max="30" step="5"'):'<div></div>'}</div>`;
- if(s===3)body=`<div class="kv">${[['Nombre',d.nombre||'—'],['Puesto',d.puesto+' · '+d.area],['Rol',d.rol],['Jefe directo',d.jefe?E(d.jefe).nombre:'Sin jefe (RH)'],['Turno',T(d.turno)?T(d.turno).nombre:'—'],['Horario',d.ent+' – '+d.sal+' · '+d.dias],['Tolerancia',d.tol+' min'],['Comida',d.comida+' min'],['Receso',d.recesoOn?d.receso+' min':'No'],['Ingreso',d.ingreso?fF(d.ingreso)+' · '+tEmpTxt(tEmp(d.ingreso)):'Falta capturar']].map(([k,x])=>`<div><b>${k}</b><span>${esc(x)}</span></div>`).join('')}</div><p class="small mut">El cambio queda registrado en la bitácora de auditoría. ${WZ.id?'El celular se vincula cuando la persona activa su cuenta.':'Al guardar se genera su link personal para activar su cuenta (vence en '+INVH+' h); lo copias y se lo compartes. En él revisa sus datos, crea su PIN, firma el aviso de privacidad y vincula su celular. Aparece en asistencia cuando activa su cuenta. También puedes mostrarle un QR o darle un código.'}</p>`;
- openModal(`<div class="dh" style="justify-content:center;position:relative">${WZ.id?'Editar empleado':'Nuevo empleado'}<button class="btn ghost" style="position:absolute;right:14px" onclick="closeModal()">${ic('x')}</button></div><div class="db"><div class="stepper">${steps.map((t,i)=>`<div class="s ${i<s?'ok':i===s?'cur':''}"><div class="n">${i<s?'✓':i+1}</div><div><b>${t[0]}</b><small>${t[1]}</small></div></div>`).join('')}</div>${body}</div>
- <div class="df" style="justify-content:center"><button class="btn pri" style="min-width:180px;justify-content:center" onclick="${s>(d.cat?1:0)?'WZ.step--;wzRender()':'closeModal()'}">‹ ${s>(d.cat?1:0)?'Atrás':'Cancelar'}</button><button class="btn pri" style="min-width:180px;justify-content:center;background:#8cc95f;border-color:#8cc95f" onclick="${s<3?'WZ.step++;wzRender()':'wzSave()'}">${s<3?'Siguiente ›':'Guardar'}</button></div>`,{wide:true,desk:true});
-}
-function wzSave(){const d=WZ.d;if(!d.ingreso){WZ.step=1;wzRender();return toast('Captura la fecha de ingreso a la empresa.')}d.receso=Math.max(5,Math.min(RECMAX,+d.receso||RECMAX));if(!d.nombre.trim()){WZ.step=0;return wzRender()}if(WZ.id){const pv=E(WZ.id),dd=Object.assign({},d);['cons','cel','hoLocs','vacUsados','num','orig','col','activo','id'].forEach(k=>delete dd[k]);const NOM={nombre:'nombre',puesto:'puesto',area:'área',rol:'rol',jefe:'jefe',ent:'entrada',sal:'salida',tol:'tolerancia',comida:'comida',receso:'receso',recesoOn:'receso activo',dias:'días',turno:'turno',correo:'correo',tel:'teléfono',ingreso:'ingreso',jornada:'jornada'};const vv=(k,x)=>k==='jefe'?(x?E(x)?.nombre||x:'sin jefe'):k==='turno'?(T(x)?.n||T(x)?.nombre||x):typeof x==='boolean'?(x?'sí':'no'):(x??'—');const dif=Object.keys(NOM).filter(k=>k in dd&&typeof dd[k]!=='object'&&String(pv[k]??'')!==String(dd[k]??'')).map(k=>`${NOM[k]}: ${vv(k,pv[k])} → ${vv(k,dd[k])}`);Object.assign(pv,dd);log('Configuración',`Editó empleado ${dd.nombre}${dif.length?' · '+dif.join(' · '):' · sin cambios'}`)}else{let k=ALLP().length+1;while(E('e'+k))k++;const id='e'+k;BASEP.push(Object.assign({id,orig:'manual',num:String(60000+Math.floor(Math.random()*9999)).padStart(6,'0'),col:'#495057',hoLocs:[],vacUsados:0,activo:true,contrato:'Indeterminado',cel:{modelo:'Pendiente',id:'—',desde:'—',uso:'Se vincula al activar su cuenta'}},d));log('Configuración',`Alta de empleado ${d.nombre} · ${d.puesto}`)}const nid=WZ.id?null:BASEP[BASEP.length-1].id;if(nid){S.inv[nid]={est:'sinenviar',hist:[]};invSend(nid)}closeModal();render();if(nid){invDlg(nid);toast('Empleado guardado · su link está listo: cópialo y compárteselo')}else toast('Empleado guardado')}
 /* Turnos */
 function tLines(t,f){return `<div class="tln">${DSEM.filter(([k])=>t.dias[k]).map(([k,n])=>`<div>${f(t.dias[k],n)}</div>`).join('')}</div>`}
 function tCol(t,f){return `<div class="tdl">${DSEM.filter(([k])=>t.dias[k]).map(([k,n])=>{const v=f(t.dias[k]);return `<span class="dchip ${v[0]}">${n}</span><span>${v[1]}</span>`}).join('')}</div>`}
