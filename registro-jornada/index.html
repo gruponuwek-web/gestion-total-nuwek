@@ -768,6 +768,9 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-c{display:inline-block;min-width:48px;padding:3px 7px;border-radius:999px;color:var(--mut)}
 .nwk-c.ok{background:#e6f4ec;color:#1f7a47}.nwk-c.mal{background:#fdeced;color:#c22f34}.nwk-c.aviso{background:#fff3df;color:#9a5a00}.nwk-c.azul{background:#e9f0fe;color:#2b5fc0}
 .nwk-ligas{display:flex;gap:18px;margin-top:14px}
+.nwk-top{width:100%;align-self:stretch;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.nwk-top>.nwk-tabs{margin:0}
+.nwk-top>.nwk-per{margin:0 0 0 auto}
 .nwk-cols{display:grid;grid-template-columns:minmax(200px,1fr) 3fr;gap:24px;align-items:start}
 .nwk-cols>section{min-width:0}
 .nwk-cols .card{min-width:0;overflow-x:auto}
@@ -1670,8 +1673,8 @@ function adminView(){
  const num=c=>c?` <span class="cnt">${c}</span>`:'';
  const ir=k=>`${k==='empleados'?"S.empVTab='lista';":''}go('${k}')`;
  return `<div class="layout nwk"><main class="main"><nav class="nwk-menu noprint">
- <div class="nwk-tabs">${grupos.map(([g,ks])=>`<button class="${g===grupo[0]?'on':''}" onclick="${ir(ks[0])}">${g}${num(ks.reduce((t,k)=>t+cuenta(k),0))}</button>`).join('')}</div>
- </nav>${grupo[1].length>1?`<div class="nwk-cols"><aside class="nwk-nav noprint">${(grupo[1].length>1?grupo[1]:[]).map(k=>{const n=items.find(x=>x[0]===k);return `<button class="${actual===k?'on':''}" onclick="${ir(k)}">${ic(n[2],16)}${n[1]}${num(cuenta(k))}</button>`}).join('')}</aside><section>${perBar()}${cuerpo}</section></div>`:perBar()+cuerpo}</main></div>`;
+ <div class="nwk-top"><div class="nwk-tabs">${grupos.map(([g,ks])=>`<button class="${g===grupo[0]?'on':''}" onclick="${ir(ks[0])}">${g}${num(ks.reduce((t,k)=>t+cuenta(k),0))}</button>`).join('')}</div>${perBar()}</div>
+ </nav>${grupo[1].length>1?`<div class="nwk-cols"><aside class="nwk-nav noprint">${(grupo[1].length>1?grupo[1]:[]).map(k=>{const n=items.find(x=>x[0]===k);return `<button class="${actual===k?'on':''}" onclick="${ir(k)}">${ic(n[2],16)}${n[1]}${num(cuenta(k))}</button>`}).join('')}</aside><section>${cuerpo}</section></div>`:cuerpo}</main></div>`;
 }
 const FIRCATS=['firsem','cortes','pers','hist'];
 function go(v){if((v==='reportes'||v==='firmas')&&S.aView!==v)S.repOut=null;if(v==='reportes')S.repCat='sem';if(v==='firmas'&&!FIRCATS.includes(S.repCat))S.repCat='firsem';S.aView=v;render();window.scrollTo(0,0)}
