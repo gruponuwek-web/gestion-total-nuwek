@@ -1700,7 +1700,7 @@ function adminView(){
  <div class="nwk-top"><div class="nwk-tabs">${grupos.map(([g,ks])=>`<button class="${g===grupo[0]?'on':''}" onclick="${ir(ks[0])}">${g}${num(ks.reduce((t,k)=>t+cuenta(k),0))}</button>`).join('')}</div>${perBar()}</div>
  </nav>${grupo[1].length>1||DOS_COLUMNAS.includes(actual)?`<div class="nwk-cols"><aside class="nwk-nav noprint">${(grupo[1].length>1?grupo[1]:[]).map(k=>{const n=items.find(x=>x[0]===k);return `<button class="${actual===k?'on':''}" onclick="${ir(k)}">${ic(n[2],16)}${n[1]}${num(cuenta(k))}</button>`}).join('')}</aside><section>${cuerpo}</section></div>`:cuerpo}</main></div>`;
 }
-const FIRCATS=['firsem','cortes','pers','hist'];
+const FIRCATS=['firsem','cortes','hist'];
 function go(v){if((v==='reportes'||v==='firmas')&&S.aView!==v)S.repOut=null;if(v==='reportes')S.repCat='sem';if(v==='firmas'&&!FIRCATS.includes(S.repCat))S.repCat='firsem';S.aView=v;render();window.scrollTo(0,0)}
 const estBadge=s=>({puntual:'<span class="badge b-green">Puntual</span>',retardo:'<span class="badge b-amber">Retardo</span>',falta:'<span class="badge b-red">Sin entrada</span>',pendiente:'<span class="badge b-gray">Por llegar</span>',vacaciones:'<span class="badge b-blue">Vacaciones</span>',justificado:'<span class="badge b-green">Retardo justificado</span>',fjust:'<span class="badge b-blue">Falta justificada</span>'}[s]);
 const ahoraBadge=a=>({'Trabajando':'b-green','En comida':'b-amber','En receso':'b-blue','En campo':'b-purple','Salió':'b-gray','—':'b-gray'}[a]);
@@ -1747,7 +1747,7 @@ function perTitulo(){
  const[a,b]=perRango();if(perModo()==='dia')return fDia(a);
  const x=pYmd(a),y=pYmd(b);return x.getDate()+(x.getMonth()===y.getMonth()?'':' '+MCORTO[x.getMonth()])+' – '+y.getDate()+' '+MCORTO[y.getMonth()];
 }
-function perBar(){
+function perBar(){if(S.aView==='reportes'&&S.repCat==='pers')return '';
  if(!PER_DEF[S.aView])return'';
  const firmas=S.aView==='firmas'||S.aView==='reportes';
  if(firmas&&!['sem','firsem'].includes(S.repCat))return'';
@@ -2565,18 +2565,20 @@ function vRep(){
  return vRepMod('reportes')}
 function vFirmas(){if(S.repOut)return repResult(S.repOut);return vRepMod('firmas')}
 function vRepMod(mod){
- if(mod==='reportes')S.repCat='sem';else if(!FIRCATS.includes(S.repCat))S.repCat='firsem';
- const tabs=mod==='reportes'?[]:[['firsem','Semana','edit'],['cortes','Cortes','shield'],['pers','Reporte personalizado','file'],['hist','Historial','list']];
+ if(mod==='reportes'){if(S.repCat!=='pers')S.repCat='sem';}else if(!FIRCATS.includes(S.repCat))S.repCat='firsem';
+ const tabs=mod==='reportes'?[['sem','Semanal','clock'],['pers','Reporte personalizado','file']]:[['firsem','Semana','edit'],['cortes','Cortes','shield'],['hist','Historial','list']];
  let body='';
  if(S.repCat==='sem')body=semBody();
  if(S.repCat==='firsem')body=semBody('fir');
  if((S.repCat==='sem'||S.repCat==='firsem')&&perModo()==='dia')body=`<div class="small mut" style="margin:14px 0">Registros del ${fDia(perRef())}. La firma es por periodo: cambia a Semana para firmar.</div>${listaDia(scope(),perRef())}`;
- if(S.repCat==='pers')body=rpPanel();
+ if(S.repCat==='pers'){body=rpPanel();
+  body+=`<div class="rcard" style="margin-top:16px"><div class="rch">Últimos reportes generados</div>${S.repHist.length?`<div style="overflow:auto"><table><tr><th>Reporte</th><th>Parámetros</th><th>Generado</th><th>Por</th><th></th></tr>${S.repHist.map((h,i)=>`<tr><td><b>${REPN[h.k]}</b></td><td class="small">${repParams(h)}</td><td class="small">${fTs(h.ts)}</td><td class="small">${esc(h.quien)}</td><td><button class="btn sm" onclick="S.repOut=S.repHist[${i}];render()">${ic('eye',14)} Ver</button></td></tr>`).join('')}</table></div>`:'<div class="pad mut">Aún no se ha generado ningún reporte en esta sesión.</div>'}</div>`;
+ }
  if(S.repCat==='cortes')body=`<div style="padding-top:16px">${cortesBody(scope())}</div>`;
  if(S.repCat==='hist'){const HW=SEMANAS().filter(x=>semCerrada(x.lun));
   body=`<div class="rcard" style="margin-top:16px"><div class="rch rowb"><span>Semanas firmadas</span><span class="small mut">Pasan aquí en automático cuando firman trabajador, jefe directo y RH</span></div>${HW.length?`<div style="overflow:auto"><table><tr><th>Semana</th><th>Estado</th><th>Firmas</th><th>Cerrada por RH</th><th></th></tr>${HW.map(x=>{const f=semFirmas(x.lun),c=semConteo(x.lun),k=semEstado(x.lun);return `<tr class="${S.histNew===x.lun?'hnew':''}"><td><b>Semana ${x.lab}</b>${S.histNew===x.lun?' <span class="badge b-green">Nueva</span>':''}</td><td><span class="semchip" style="color:${SEMEST[k][2]}"><i style="background:${SEMEST[k][1]}"></i>${SEMEST[k][0]}</span></td><td class="small">${c[0]}/${c[1]} ✍</td><td class="small">${esc(f.rh.quien)}<br><span class="mut">${fTs(f.rh.ts)}</span></td><td style="white-space:nowrap;text-align:right"><button class="btn sm" onclick="histSemVer('${x.lun}')">${ic('eye',14)} Ver firmas</button> <button class="btn sm" onclick="S.semSel='${x.lun}';S.semArea='';S.semEmp='';semPdf('firmas')">${ic('file',14)} PDF</button></td></tr>`}).join('')}</table></div>`:'<div class="pad mut">Todavía no hay semanas con las tres firmas.</div>'}</div>`;
-  body+=`<div class="rcard" style="margin-top:16px"><div class="rch">Últimos reportes generados</div>${S.repHist.length?`<div style="overflow:auto"><table><tr><th>Reporte</th><th>Parámetros</th><th>Generado</th><th>Por</th><th></th></tr>${S.repHist.map((h,i)=>`<tr><td><b>${REPN[h.k]}</b></td><td class="small">${repParams(h)}</td><td class="small">${fTs(h.ts)}</td><td class="small">${esc(h.quien)}</td><td><button class="btn sm" onclick="S.repOut=S.repHist[${i}];render()">${ic('eye',14)} Ver</button></td></tr>`).join('')}</table></div>`:'<div class="pad mut">Aún no se ha generado ningún reporte en esta sesión.</div>'}</div>`;}
- return `<div class="head"><div><h1>${mod==='reportes'?'Reportes':'Firmas'}</h1><div class="sub">${mod==='reportes'?'Revisa la asistencia, incidencias y horas de la semana de tu equipo. Las firmas y el reporte por rango de fechas están en Firmas.':'Firma de la semana, cortes de cada trabajador, reportes por rango de fechas e historial de reportes generados.'}</div></div></div>
+ }
+ return `<div class="head"><div><h1>${mod==='reportes'?'Reportes':'Firmas'}</h1><div class="sub">${mod==='reportes'?'Asistencia, incidencias y horas de tu equipo, por semana o por el rango de fechas que elijas.':'Firma de la semana, cortes de cada trabajador y semanas ya firmadas.'}</div></div></div>
  <div class="rtabs" ${tabs.length?'':'style="display:none"'}>${tabs.map(t=>`<button class="${S.repCat===t[0]?'on':''}" onclick="S.repCat='${t[0]}';render()">${ic(t[2],17)} ${t[1]}${t[0]==='cortes'&&Object.values(S.cortes).some(c=>c.estado==='rechazado')?' <span class="badge b-red" style="padding:1px 7px">!</span>':''}</button>`).join('')}</div>${body}`;
 }
 function repParams(o){const g=(o.agr?` · agrupado ${o.agr==='area'?'por área':'por lugar de registro'}`:'')+(o.areaF&&!o.emp?' · área '+o.areaF:'');
