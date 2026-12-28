@@ -1641,8 +1641,8 @@ const NAV=[
  ['dashboard','Quién está','home',['jefe','rh','admin']],['asistencia','Asistencia de hoy','clock',['jefe','rh','admin']],['campo','En campo','map',['jefe','rh','admin']],
  ['aprob','Incidencias','check',['jefe','rh','admin']],['firmas','Firmas','edit',['jefe','rh','admin']],['reportes','Reportes','chart',['jefe','rh','admin']],['vacaciones','Vacaciones','cal',['jefe','rh','admin']],['receso','Receso','pause',['jefe','rh','admin']],
  ['empleados','Empleados y altas','users',['rh','admin']],['turnos','Turnos y horarios','cal',['rh','admin']],['home','Home office','laptop',['rh','admin']],['celulares','Celulares','phone',['rh','admin']],['reglas','Reglas de horario','gear',['rh','admin']],
- ['geocercas','Geocercas','pin',['admin']],['bitacora','Bitácora','log',['rh','admin']],['config','Sistema','gear',['admin']]];
-const NAVG=[['Hoy',['dashboard','aprob','firmas']],['Configuración',['reglas','empleados','turnos','vacaciones','home','receso','celulares']],['Control',['reportes','bitacora']],['Ajustes',['geocercas','config']]];
+ ['geocercas','Geocercas','pin',['admin']],['bitacora','Auditoría','log',['rh','admin']],['config','Sistema','gear',['admin']]];
+const NAVG=[['Hoy',['dashboard','aprob','firmas']],['Configuración',['reglas','empleados','turnos','vacaciones','home','receso','celulares']],['Reportes',['reportes','bitacora']],['Ajustes',['geocercas','config']]];
 function adminView(){
  const items=NAV.filter(n=>n[3].includes(S.role));if(!items.find(n=>n[0]===S.aView)&&!(S.aView==='ficha'&&S.role!=='jefe'))S.aView='dashboard';
  const u=curUser(),pend=pendingForMe().length,dev=S.devReqs.filter(d=>d.estado==='pendiente').length,hop=S.hoReqs.filter(d=>d.estado==='pendiente').length;
@@ -1656,7 +1656,7 @@ function adminView(){
  const ir=k=>`${k==='empleados'?"S.empVTab='lista';":''}go('${k}')`;
  return `<div class="layout nwk"><main class="main"><nav class="nwk-menu noprint">
  <div class="nwk-tabs">${grupos.map(([g,ks])=>`<button class="${g===grupo[0]?'on':''}" onclick="${ir(ks[0])}">${g}${num(ks.reduce((t,k)=>t+cuenta(k),0))}</button>`).join('')}</div>
- <div class="nwk-nav">${grupo[1].map(k=>{const n=items.find(x=>x[0]===k);return `<button class="${actual===k?'on':''}" onclick="${ir(k)}">${ic(n[2],16)}${n[1]}${num(cuenta(k))}</button>`}).join('')}</div>
+ <div class="nwk-nav">${grupo[1].filter(k=>k!=='reportes').map(k=>{const n=items.find(x=>x[0]===k);return `<button class="${actual===k?'on':''}" onclick="${ir(k)}">${ic(n[2],16)}${n[1]}${num(cuenta(k))}</button>`}).join('')}</div>
  </nav>${perBar()}${cuerpo}</main></div>`;
 }
 const FIRCATS=['firsem','cortes','pers','hist'];
