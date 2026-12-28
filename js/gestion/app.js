@@ -1300,14 +1300,19 @@ function viewOpKanban(){
   const board=cols.map(col=>`<div class="kb-col"><div class="kb-col-h ${col.cls||''}" ${col.color?`style="border-top:3px solid ${col.color}"`:''}>${col.label} <span class="kb-cnt">${col.tasks.length}</span></div><div class="kb-col-body">${col.tasks.map(kbCard).join('')||'<div class="kb-empty">—</div>'}</div></div>`).join('');
   return `<div class="op-hello"><h2>Kanban del equipo</h2><div class="muted">Tareas por ${kbGroup==='estado'?'estado':'frente'} · ${kbClient?store.client(kbClient).name:'todos los clientes'} · ${kbPerson?store.person(kbPerson).name:'todo el equipo'} · ${tasks.length} en ${kbScopeWord()}</div></div>
     <div class="kb-ctl">
-      <div class="subtoggle"><button class="${kbGroup==='frente'?'on':''}" onclick="setKbGroup('frente')">Por frente</button><button class="${kbGroup==='estado'?'on':''}" onclick="setKbGroup('estado')">Por estado</button></div>
-      <div class="subtoggle"><button class="${kbScope==='dia'?'on':''}" onclick="setKbScope('dia')">Día</button><button class="${kbScope==='semana'?'on':''}" onclick="setKbScope('semana')">Semana</button><button class="${kbScope==='mes'?'on':''}" onclick="setKbScope('mes')">Mes</button></div>
-      <div class="kb-month"><button onclick="kbShift(-1)" title="Anterior">‹</button><span class="kb-month-lbl">${R.label}</span><button onclick="kbShift(1)" title="Siguiente">›</button></div>
-      <button class="btn ghost sm" onclick="kbToday()">Hoy</button>
-      <label class="filt"><span class="glabel">Cliente</span><select class="filter-val" onchange="setKbClient(this.value)">${cliOpts}</select></label>
-      <label class="filt"><span class="glabel">Proyecto</span><select class="filter-val" onchange="setKbProject(this.value)">${projOpts}</select></label>
-      <label class="filt"><span class="glabel">Persona</span><select class="filter-val" onchange="setKbPerson(this.value)">${persOpts}</select></label>
-      ${kbGroup==='frente'&&(kbNDone||!kbHideDone)?`<button class="btn ghost sm" style="margin-left:auto" onclick="toggleKbDone()">${kbHideDone?'👁 Mostrar hechas ('+kbNDone+')':'🙈 Ocultar hechas'}</button>`:''}<button class="btn sm" ${kbGroup==='frente'&&(kbNDone||!kbHideDone)?'':'style="margin-left:auto"'} onclick="openKbTask()">+ Nueva tarea</button>
+      <div class="kb-ctl-row">
+        <div class="subtoggle"><button class="${kbGroup==='frente'?'on':''}" onclick="setKbGroup('frente')">Por frente</button><button class="${kbGroup==='estado'?'on':''}" onclick="setKbGroup('estado')">Por estado</button></div>
+        <div class="subtoggle"><button class="${kbScope==='dia'?'on':''}" onclick="setKbScope('dia')">Día</button><button class="${kbScope==='semana'?'on':''}" onclick="setKbScope('semana')">Semana</button><button class="${kbScope==='mes'?'on':''}" onclick="setKbScope('mes')">Mes</button></div>
+        <div class="kb-month"><button onclick="kbShift(-1)" title="Anterior">‹</button><span class="kb-month-lbl">${R.label}</span><button onclick="kbShift(1)" title="Siguiente">›</button></div>
+        <button class="btn ghost sm" onclick="kbToday()">Hoy</button>
+        <div class="kb-actions"><button class="btn sm" onclick="openKbTask()">+ Nueva tarea</button></div>
+      </div>
+      <div class="kb-ctl-row">
+        <label class="filt"><span class="glabel">Cliente</span><select class="filter-val" onchange="setKbClient(this.value)">${cliOpts}</select></label>
+        <label class="filt"><span class="glabel">Proyecto</span><select class="filter-val" onchange="setKbProject(this.value)">${projOpts}</select></label>
+        <label class="filt"><span class="glabel">Persona</span><select class="filter-val" onchange="setKbPerson(this.value)">${persOpts}</select></label>
+        ${kbGroup==='frente'&&(kbNDone||!kbHideDone)?`<div class="kb-actions"><button class="btn ghost sm" onclick="toggleKbDone()">${kbHideDone?'👁 Mostrar hechas ('+kbNDone+')':'🙈 Ocultar hechas'}</button></div>`:''}
+      </div>
     </div>
     <div class="kb-board">${board||`<div class="muted" style="padding:20px">Sin tareas en ${kbScopeWord()}.</div>`}</div>`;
 }
@@ -1517,11 +1522,13 @@ function viewGestion(){
       <button class="gf-chip gf-new" onclick="openGestFilterForm()">+ Nueva vista</button>
     </div>
     <div class="kb-ctl">
-      <label class="filt"><span class="glabel">Proyecto</span><select class="filter-val" onchange="setGestProject(this.value)">${projOpts}</select></label>
-      <label class="filt"><span class="glabel">Persona</span><select class="filter-val" onchange="setGestPerson(this.value)">${persOpts}</select></label>
-      <label class="filt"><span class="glabel">Estado</span><select class="filter-val" onchange="setGestEstado(this.value)"><option value="">Todos</option><option value="hecha" ${gestEstado==='hecha'?'selected':''}>✓ Realizadas</option><option value="vencida" ${gestEstado==='vencida'?'selected':''}>⚠️ Vencidas y pendientes</option><option value="plan" ${gestEstado==='plan'?'selected':''}>Planeadas / en curso</option></select></label>
-      <div class="kb-month"><button onclick="gestShift(-1)" title="Anterior">‹</button><span class="kb-month-lbl">${gestRangeLabel(R)}</span><button onclick="gestShift(1)" title="Siguiente">›</button></div>
-      <button class="btn sm" style="margin-left:auto" onclick="openKbTask()">+ Tarea</button>
+      <div class="kb-ctl-row">
+        <div class="kb-month"><button onclick="gestShift(-1)" title="Anterior">‹</button><span class="kb-month-lbl">${gestRangeLabel(R)}</span><button onclick="gestShift(1)" title="Siguiente">›</button></div>
+        <label class="filt"><span class="glabel">Proyecto</span><select class="filter-val" onchange="setGestProject(this.value)">${projOpts}</select></label>
+        <label class="filt"><span class="glabel">Persona</span><select class="filter-val" onchange="setGestPerson(this.value)">${persOpts}</select></label>
+        <label class="filt"><span class="glabel">Estado</span><select class="filter-val" onchange="setGestEstado(this.value)"><option value="">Todos</option><option value="hecha" ${gestEstado==='hecha'?'selected':''}>✓ Realizadas</option><option value="vencida" ${gestEstado==='vencida'?'selected':''}>⚠️ Vencidas y pendientes</option><option value="plan" ${gestEstado==='plan'?'selected':''}>Planeadas / en curso</option></select></label>
+        <div class="kb-actions"><button class="btn sm" onclick="openKbTask()">+ Tarea</button></div>
+      </div>
     </div>
     ${(gestSub==='cal'||gestSub==='citas')?tipoLegend():''}
     ${body}`;
