@@ -736,13 +736,19 @@ button,input,select,textarea{font-family:inherit}
 .nwk-otros{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .nwk-chip{border:1px solid #EAD79A;background:#fffaf0;color:#74570A;border-radius:999px;padding:5px 12px;font:600 .76rem 'Space Grotesk';cursor:pointer}
 .nwk-lista{overflow:hidden;padding:0}
-.nwk-fila{display:grid;grid-template-columns:10px 34px minmax(0,1.2fr) minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:12px;width:100%;padding:10px 16px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:.86rem;color:var(--ink)}
+.nwk-fila{display:grid;grid-template-columns:10px 34px minmax(0,1.1fr) minmax(0,1fr) minmax(0,2.4fr);align-items:center;gap:12px;width:100%;padding:10px 16px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:.86rem;color:var(--ink)}
 .nwk-fila:last-child{border-bottom:0}
 button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-fila>i{width:9px;height:9px;border-radius:50%;background:#cfd6dd}
 .nwk-fila.ok>i{background:#2f9e5b}.nwk-fila.mal>i{background:#e03e43}.nwk-fila.aviso>i{background:#f08c00}.nwk-fila.azul>i{background:#3b7bf0}
 .nwk-fila.mal .txt{color:#c22f34;font-weight:600}
-.nwk-fila .det{text-align:right;color:var(--mut);font-size:.8rem}
+.nwk-horas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;text-align:center;font-variant-numeric:tabular-nums;color:var(--mut)}
+.nwk-horas .hk{font-weight:700;background:none;border:0;padding:0}
+.nwk-horas .hk.ok{color:#1f7a47}.nwk-horas .hk.no{color:#c22f34}
+.nwk-horas .hkd{display:none}
+.nwk-horas small{font-size:.72rem;white-space:nowrap}
+.nwk-fila.nwk-enc{position:sticky;top:0;z-index:1;background:#FAF8F1;padding-top:7px;padding-bottom:7px;font:700 .64rem 'Space Grotesk';letter-spacing:.07em;text-transform:uppercase}
+.nwk-enc>i{visibility:hidden}
 .nwk-per{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:-8px 0 18px}
 .nwk-per-modo{display:inline-flex;background:#fff;border:2px solid var(--line);border-radius:999px;padding:2px}
 .nwk-per-modo button{border:0;background:none;border-radius:999px;padding:5px 14px;font:600 .76rem 'Space Grotesk';color:var(--mut);cursor:pointer}
@@ -775,7 +781,7 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 }
 .nwk-ligas button{border:0;background:none;padding:0;font:600 .8rem 'Space Grotesk';color:var(--mut);cursor:pointer}
 .nwk-ligas button:hover{color:#223c36;text-decoration:underline}
-@media(max-width:620px){.nwk-fila{grid-template-columns:10px 34px minmax(0,1fr);row-gap:2px}.nwk-fila .txt,.nwk-fila .det{grid-column:3;text-align:left}}
+@media(max-width:620px){.nwk-enc{display:none!important}.nwk-fila{grid-template-columns:10px 34px minmax(0,1fr);row-gap:4px}.nwk-fila .txt{grid-column:3}.nwk-horas{grid-column:1/-1}.nwk-horas>span::before{content:attr(data-l);display:block;font-size:.58rem;text-transform:uppercase;color:var(--mut)}}
 </style>
 <div id="topbar"></div>
 <div id="app"></div>
@@ -1605,16 +1611,27 @@ function diaDe(e,f){
  return r(retardo?1:2,retardo||pausa?'aviso':'ok',pausa?a:lugar(reg.modo,reg.cliente),'entró '+hhmm(ent)+(retardo?' · retardo':''),hhmm(ent));
 }
 const nomCorto=e=>esc(e.nombre.split(' ').slice(0,2).join(' '));
+/* las horas del día, cada una en verde (cumplió) o rojo (se pasó); el detalle sale al pasar el cursor */
+function horasDe(e,f){
+ const reg=f===TODAY?hoy(e.id):S.recs.find(x=>x.emp===e.id&&x.f===f), vacio=['—','—','—','—','—'];
+ if(!reg||reg.ent==null){const t=f===TODAY?turnoHoy(e):turnoDia(e,f); if(t&&laborable(e,f)&&!vacEn(e,f))vacio[0]=`<small>debía ${t.ent||e.ent}</small>`; return vacio;}
+ const c=asisCeldas(reg.modo==='campo'?Object.assign({},e,{tol:S.cfg.margenCampo}):e,reg,f===TODAY?null:f);
+ let rec=reg.rec||0;
+ if(f===TODAY){const w=e.id===WID()?S.w:(S.wAll||{})[e.id], L=(w&&w.recesos)||[]; rec=Math.round(L.reduce((t,x)=>t+((x.fin||now())-x.ini)/60000,0)); if(!L.length)rec=null;}
+ const max=e.receso||RECMAX, receso=rec==null||(!rec&&f!==TODAY)?'—':hk(rec,rec<=max,'',`Receso de ${max} min máximo · tomó ${rec} min`).replace(/>[^<]*<\/span>/,'>'+rec+' min</span>');
+ return [c.ent,receso,c.ci,c.cf,c.sal||'—'];
+}
+const LP_HORAS=['Entrada','Receso','Comida','Regreso','Salida'];
 function listaDia(emps,f){
  const rh=S.role!=='jefe', filas=emps.map(e=>diaDe(e,f)).sort((x,y)=>x.o-y.o||x.e.nombre.localeCompare(y.e.nombre,'es'));
- return `<div class="card nwk-lista">${filas.map(x=>`<${rh?`button onclick="ficha('${x.e.id}','asistencias')"`:'div'} class="nwk-fila ${x.c}">
-   <i></i>${av(x.e,34)}<b>${nomCorto(x.e)}</b><span class="txt">${x.txt}</span><span class="det">${x.det}</span></${rh?'button':'div'}>`).join('')||'<div class="nwk-fila">No hay personas en tu equipo.</div>'}</div>`;
+ return `<div class="card nwk-lista"><div class="nwk-fila nwk-enc"><i></i><span></span><b></b><span class="txt"></span><span class="nwk-horas">${LP_HORAS.map(x=>`<span>${x}</span>`).join('')}</span></div>${filas.map(x=>`<${rh?`button onclick="ficha('${x.e.id}','asistencias')"`:'div'} class="nwk-fila ${x.c}">
+   <i></i>${av(x.e,34)}<b>${nomCorto(x.e)}</b><span class="txt">${x.txt}</span><span class="nwk-horas">${horasDe(x.e,f).map((h,k)=>`<span data-l="${LP_HORAS[k]}">${h}</span>`).join('')}</span></${rh?'button':'div'}>`).join('')||'<div class="nwk-fila">No hay personas en tu equipo.</div>'}</div>`;
 }
 function tablaSemana(emps){
  const[a,b]=perRango(), dias=diasRango(a,b), rh=S.role!=='jefe';
  const filas=emps.map(e=>{const d=dias.map(f=>diaDe(e,f));return{e,d,mal:d.filter(x=>x.c==='mal').length}}).sort((x,y)=>y.mal-x.mal||x.e.nombre.localeCompare(y.e.nombre,'es'));
  return `<div class="card nwk-semana"><table><tr><th></th>${dias.map(f=>`<th class="${f===TODAY?'hoy':''}">${'DLMMJVS'[pYmd(f).getDay()]} ${pYmd(f).getDate()}</th>`).join('')}</tr>
- ${filas.map(x=>`<tr ${rh?`class="click" onclick="ficha('${x.e.id}','asistencias')"`:''}><td class="n">${av(x.e,28)}<b>${nomCorto(x.e)}</b></td>${x.d.map((d,i)=>`<td class="${dias[i]===TODAY?'hoy':''}"><span class="nwk-c ${d.c}" title="${d.txt}${d.det?' · '+d.det:''}">${d.corto||'–'}</span></td>`).join('')}</tr>`).join('')}</table></div>`;
+ ${filas.map(x=>`<tr ${rh?`class="click" onclick="ficha('${x.e.id}','asistencias')"`:''}><td class="n">${av(x.e,28)}<b>${nomCorto(x.e)}</b></td>${x.d.map((d,i)=>`<td class="${dias[i]===TODAY?'hoy':''}"><span class="nwk-c ${d.det.includes('retardo')?'mal':d.c}" title="${d.txt}${d.det?' · '+d.det:''}">${d.corto||'–'}</span></td>`).join('')}</tr>`).join('')}</table></div>`;
 }
 function vDash(){
  const emps=scope(), pend=pendingForMe(), rh=S.role!=='jefe', f=perRef(), semana=perModo()==='semana';
