@@ -731,6 +731,22 @@ button,input,select,textarea{font-family:inherit}
 .nwk-nav .cnt.beat{animation:beat .7s ease-out}
 @media(max-width:900px){#topbar{padding:10px 14px 0}.nwk-quien{margin-left:0}#topbar .seg{flex-wrap:wrap;border-radius:14px}}
 @media print{#topbar,.nwk-menu{display:none!important}}
+.nwk-resumen{display:flex;flex-wrap:wrap;gap:6px 22px;margin:-8px 0 14px;color:var(--mut)}
+.nwk-resumen b{font-size:1.15rem;color:#223c36}
+.nwk-otros{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.nwk-chip{border:1px solid #EAD79A;background:#fffaf0;color:#74570A;border-radius:999px;padding:5px 12px;font:600 .76rem 'Space Grotesk';cursor:pointer}
+.nwk-lista{overflow:hidden;padding:0}
+.nwk-fila{display:grid;grid-template-columns:10px 34px minmax(0,1.2fr) minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:12px;width:100%;padding:10px 16px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:.86rem;color:var(--ink)}
+.nwk-fila:last-child{border-bottom:0}
+button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
+.nwk-fila>i{width:9px;height:9px;border-radius:50%;background:#cfd6dd}
+.nwk-fila.ok>i{background:#2f9e5b}.nwk-fila.mal>i{background:#e03e43}.nwk-fila.aviso>i{background:#f08c00}.nwk-fila.azul>i{background:#3b7bf0}
+.nwk-fila.mal .txt{color:#c22f34;font-weight:600}
+.nwk-fila .det{text-align:right;color:var(--mut);font-size:.8rem}
+.nwk-ligas{display:flex;gap:18px;margin-top:14px}
+.nwk-ligas button{border:0;background:none;padding:0;font:600 .8rem 'Space Grotesk';color:var(--mut);cursor:pointer}
+.nwk-ligas button:hover{color:#223c36;text-decoration:underline}
+@media(max-width:620px){.nwk-fila{grid-template-columns:10px 34px minmax(0,1fr);row-gap:2px}.nwk-fila .txt,.nwk-fila .det{grid-column:3;text-align:left}}
 </style>
 <div id="topbar"></div>
 <div id="app"></div>
@@ -1476,17 +1492,17 @@ function workerView(){
 
 /* ============ panel (jefe / RH / admin) ============ */
 const NAV=[
- ['dashboard','Inicio','home',['jefe','rh','admin']],['asistencia','Asistencia de hoy','clock',['jefe','rh','admin']],['campo','En campo','map',['jefe','rh','admin']],
+ ['dashboard','Quién está','home',['jefe','rh','admin']],['asistencia','Asistencia de hoy','clock',['jefe','rh','admin']],['campo','En campo','map',['jefe','rh','admin']],
  ['aprob','Incidencias','check',['jefe','rh','admin']],['firmas','Firmas','edit',['jefe','rh','admin']],['reportes','Reportes','chart',['jefe','rh','admin']],['vacaciones','Vacaciones','cal',['jefe','rh','admin']],['receso','Receso','pause',['jefe','rh','admin']],
  ['empleados','Empleados y altas','users',['rh','admin']],['turnos','Turnos y horarios','cal',['rh','admin']],['home','Home office','laptop',['rh','admin']],['celulares','Celulares','phone',['rh','admin']],
  ['geocercas','Geocercas','pin',['admin']],['bitacora','Bitácora','log',['rh','admin']],['config','Sistema','gear',['admin']]];
-const NAVG=[['Hoy',['dashboard','asistencia','campo','aprob','firmas']],['Configuración',['empleados','turnos','vacaciones','home','receso']],['Control',['reportes','bitacora']],['Ajustes',['geocercas','celulares','config']]];
+const NAVG=[['Hoy',['dashboard','aprob','firmas']],['Configuración',['empleados','turnos','vacaciones','home','receso']],['Control',['reportes','bitacora']],['Ajustes',['geocercas','celulares','config']]];
 function adminView(){
  const items=NAV.filter(n=>n[3].includes(S.role));if(!items.find(n=>n[0]===S.aView)&&!(S.aView==='ficha'&&S.role!=='jefe'))S.aView='dashboard';
  const u=curUser(),pend=pendingForMe().length,dev=S.devReqs.filter(d=>d.estado==='pendiente').length,hop=S.hoReqs.filter(d=>d.estado==='pendiente').length;
  const V={dashboard:vDash,asistencia:vAsis,campo:vCampo,aprob:vAprob,reportes:vRep,firmas:vFirmas,vacaciones:vVac,receso:vReceso,empleados:vEmps,turnos:vTurnos,home:vHome,celulares:vCel,geocercas:vGeo,bitacora:vBit,config:vCfg,ficha:vFicha};
  const cuenta=k=>k==='firmas'?Object.entries(S.cortes).filter(([id,c])=>c.estado==='rechazado'&&(S.role!=='jefe'||E(id).area===E(USERS.jefe).area)).length:k==='aprob'?pend:k==='celulares'?dev:k==='home'?hop:k==='campo'?avisosCampo().length:0;
- const actual=S.aView==='ficha'?'empleados':S.aView;
+ const actual=S.aView==='ficha'?'empleados':S.aView==='asistencia'||S.aView==='campo'?'dashboard':S.aView;
  const grupos=NAVG.map(([g,ks])=>[g,ks.filter(k=>items.find(n=>n[0]===k))]).filter(x=>x[1].length);
  const grupo=grupos.find(x=>x[1].includes(actual))||grupos[0];
  const num=c=>c?` <span class="cnt">${c}</span>`:'';
@@ -1516,48 +1532,41 @@ function pillDlg(k){const emps=scope(),T0={pres:'Presentes',retardo:'Retardos',f
  openModal(`<div class="dh">${T0} · ${L.length}<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db" style="padding:0;max-height:60vh;overflow:auto">
  ${L.length?L.map(x=>`<div class="list-item click" style="padding:11px 18px" onclick="closeModal();ficha('${x.e.id}')"><div class="row" style="flex-wrap:nowrap;gap:12px">${av(x.e,36)}<div class="grow"><b>${x.e.nombre}</b><div class="small mut">${x.e.puesto} · ${x.e.area}</div></div><div style="flex:none;width:240px;max-width:48%;display:flex;flex-direction:column;align-items:flex-end;text-align:right">${estBadge(x.s)}<div class="small mut" style="margin-top:3px">${det(x)}</div><div class="small" style="margin-top:2px">Ahora: ${ahora(x.e.id)}</div></div></div></div>`).join(''):`<div class="pad mut">Nadie en esta categoría por ahora.</div>`}</div>
  <div class="df"><span class="small mut grow">Haz clic en un trabajador para ver su ficha.</span><button class="btn" onclick="closeModal();go('asistencia')">Ver asistencia de hoy</button></div>`,{desk:true});}
+/* «Hoy»: una sola lista de quién está, con los problemas primero */
 function vDash(){
- const emps=scope(),u=curUser(),est=emps.map(e=>({e,s:estadoHoy(e.id),h:hoy(e.id)}));
- const cnt=s=>est.filter(x=>x.s===s).length,pres=cnt('puntual')+cnt('retardo'),campo=est.filter(x=>x.h.modo==='campo'&&x.h.sal==null).length;
- const pend=pendingForMe(),ns=emps.filter(e=>noSalida(e.id)),areas=[...new Set(emps.map(e=>e.area))];
- const wa=weekAlerts(emps,'2026-11-01','2026-11-30'),intHoy=S.intentos.filter(i=>ymd(i.ts)===TODAY&&emps.find(e=>e.id===i.emp));
- const d=now(),rhA=S.role!=='jefe',crz=emps.filter(e=>S.cortes[e.id]&&S.cortes[e.id].estado==='rechazado'&&(rhA||e.jefe===USERS.jefe)),dev=rhA?S.devReqs.filter(x=>x.estado==='pendiente'):[],fal=est.filter(x=>x.s==='falta');
- const jA=S.role==='jefe'?E(USERS.jefe).area:null,esRH=S.role==='rh',qF=jA?'jefe':(esRH||S.role==='admin')?'rh':null;
- const misP=w=>{if(!qF)return[];const f=semFirmas(w.lun);return semTrabReq(w.lun).filter(e=>qF==='jefe'?(e.area===jA&&e.jefe&&!f.j(e.id)):!f.r(e.id))};
- const fpW=qF?SEMANAS().filter(w=>!w.curso&&misP(w).length).reverse():[];
- const fpD=fpW.map(w=>{const P=misP(w),ok=P.filter(e=>puedeFirmar(w.lun,qF,e.id).ok).length;return 'Semana '+w.lab+' · '+(ok?ok+' lista'+(ok===1?'':'s')+' para tu firma':'')+(P.length-ok?(ok?', ':'')+(P.length-ok)+' con pendientes':'')}).join(' | ');
- const mn=msgsStaff();
- const att=[[mn.length,'Mensajes nuevos de trabajadores',mn.map(x=>x.e.nombre.split(' ')[0]+' · '+x.lab).join(' | '),"msgsDlg()",'msg','#3b6fd8','#e9f0fe'],[pend.length,'Incidencias por aprobar',pend.length?'Retardos, excesos y vacaciones esperando tu decisión':'',"go('aprob')",'alert','var(--st-late)','#fff5e1'],
-  [fpW.length,'Firmas pendientes',fpD,`S.repCat='firsem';S.repOut=null;S.semSel='${fpW.length?fpW[0].lun:''}';S.semArea='';S.semEmp='';go('firmas')`,'edit','#3b6fd8','#e9f0fe'],
-  [ns.length,'Salidas no registradas',ns.map(e=>e.nombre.split(' ')[0]).join(', '),"go('asistencia')",'door','var(--st-abs)','#fdeced'],
-  
-  [crz.length,'Cortes rechazados por el trabajador',crz.map(e=>e.nombre.split(' ')[0]).join(', ')+(crz.length?(rhA?' · RH debe responder':' · puedes escribirle en la conversación; RH responde'):''),"S.repCat='cortes';S.repOut=null;go('firmas')",'shield','var(--st-vac)','#e9f0fe'],
-  [dev.length,'Cambios de celular por autorizar','',"go('celulares')",'phone','var(--st-campo)','#f3ecfd'],
-  [rhA?avisosCampo().length:0,'Avisos de campo',avisosCampo().map(a=>E(a.emp).nombre.split(' ')[0]+' · '+a.lugar+' · checó en '+(a.real||'—')).join(' | '),"go('campo')",'car','var(--st-campo)','#f3ecfd'],
-  [rhA?ivPorRev().length:0,'Altas por revisar',ivPorRev().map(v=>ivNom(v)+(v.datos.puesto?' · '+v.datos.puesto:'')).join(', ')+' · llenaron sus datos desde el celular',"S.empVTab='altas';go('empleados')",'users','#7c3aed','#f3ecfd'],
-  [rhA?ivSinComp().length:0,'Invitaciones de alta sin completar',ivSinComp().map(v=>ivNom(v)+' · '+IVB[ivEst(v)][1].toLowerCase()).join(', '),"S.empVTab='altas';go('empleados')",'send','#8a6a36','#f7f1e3'],
-  [rhA?invPend().length:0,'Cuentas por activar · altas de RH',(()=>{const c={};invPend().forEach(e=>{const k=invEst(e.id);c[k]=(c[k]||0)+1});return Object.entries(c).map(([k,n])=>n+' '+INVB[k][1].toLowerCase().replace('whatsapp','WhatsApp')).join(' · ')})(),"S.empAcc='';S.empVTab='altas';go('empleados')",'phone','#8a6a36','#f7f1e3'],
-  [rhA?repPend().length:0,'Datos reportados como incorrectos',repPend().map(e=>e.nombre.split(' ')[0]+': “'+INV(e.id).rep.txt+'”').join(' | '),repPend().length?"go('empleados');invDlg('"+repPend()[0].id+"')":'','alert','#b25e00','#fff5e1'],
-  [rhA?S.hoReqs.filter(r=>r.estado==='pendiente').length:0,'Ubicaciones de home office por aprobar',S.hoReqs.filter(r=>r.estado==='pendiente').map(r=>E(r.emp).nombre.split(' ')[0]+' · “'+r.n+'”').join(', '),"go('home')",'pin','#7c3aed','#f3ecfd']].filter(a=>a[0]>0);
- const attHtml=`<div class="card attcard" style="margin-bottom:18px"><div class="ch rowb"><h2>${ic('bell',18)} Requiere tu atención</h2>${att.length?`<span class="badge b-amber attcnt">${att.reduce((s,a)=>s+a[0],0)} pendientes</span>`:''}</div>
- ${att.length?att.map(([n,t,dsc,fn,icn,col,bg])=>`<div class="att attgo" role="button" tabindex="0" onclick="${fn}" onkeydown="if(event.key==='Enter')this.click()"><div class="ai" style="background:${bg};color:${col}">${ic(icn,19)}</div><div class="an" style="color:${col}">${n}</div><div class="grow"><b>${t}</b>${dsc?`<div class="small mut">${esc(dsc)}</div>`:''}</div><span class="attrev">Revisar ›</span></div>`).join('')
- :`<div class="att"><div class="ai" style="background:var(--green-l);color:var(--green)">${ic('check',19)}</div><div class="grow"><b>Todo al día</b><div class="small mut">No hay pendientes por ahora.</div></div></div>`}</div>`;
- return `<div class="head"><div><h1>Inicio</h1><div class="sub">${ic('cal',14)} ${DIAS[d.getDay()][0].toUpperCase()+DIAS[d.getDay()].slice(1)} ${d.getDate()} de ${MESL[d.getMonth()]}, 2026${S.role==='jefe'?' · Vista de tu equipo (Consultoría)':''}</div></div></div>
- <div class="card pad" style="margin-bottom:18px"><div class="pills" style="margin-top:0">${[['pres','check','var(--st-ok)',pres,'Presentes'],['campo','car','var(--st-campo)',campo,'En campo'],['ho','laptop','var(--st-vac)',emps.filter(e=>isHO(e.id)).length,'Home office'],['retardo','clock','var(--st-late)',cnt('retardo'),'Retardos'],['falta','x','var(--st-abs)',cnt('falta'),'Sin entrada'],['comida','coffee','var(--amber)',est.filter(x=>['En comida','En receso'].includes(ahora(x.e.id))).length,'En comida o receso']].map(([k,i,c,n,t])=>`<button class="pill pbtn" onclick="pillDlg('${k}')" title="Ver trabajadores"><b style="color:${c}">${ic(i,16)}${n}</b><span>${t}</span></button>`).join('')}<button class="pill pbtn" onclick="S.aprobTab='mias';S.incTipo='';S.incEmp='';S.incOpen=null;go('aprob')" title="Ir a Incidencias"><b style="color:var(--blue)">${ic('alert',16)}${pend.length}</b><span>Incidencias</span></button></div></div>
- <div class="grid g2 attwrap"><div class="dcol">${attHtml}<div class="card"><div class="ch rowb"><h2>${ic('check',18)} Asistencia por área</h2><span class="badge b-green">Hoy</span></div><div class="pad">
- <div class="row small mut" style="justify-content:flex-end;gap:14px;margin-bottom:10px"><span><i class="sq" style="background:var(--st-ok)"></i>Puntual</span><span><i class="sq" style="background:var(--st-late)"></i>Retardo</span><span><i class="sq" style="background:var(--st-abs)"></i>Sin entrada</span><span><i class="sq" style="background:var(--st-vac)"></i>Vacaciones</span><span><i class="sq" style="background:var(--st-pend)"></i>Por llegar</span></div>
- ${areas.map(a=>{const g=est.filter(x=>x.e.area===a),t=g.length,p=g.filter(x=>x.s==='puntual').length,r=g.filter(x=>x.s==='retardo').length,f=g.filter(x=>x.s==='falta').length,v=g.filter(x=>x.s==='vacaciones').length,pe=t-p-r-f-v;const pct=t-v?Math.round((p+r)/(t-v)*100):0;
- const op=S.areaSel===a,ord={puntual:0,retardo:1,pendiente:2,falta:3,vacaciones:4},lab={puntual:['Puntual','b-green'],retardo:['Retardo','b-amber'],pendiente:['Por llegar','b-gray'],falta:['Sin entrada','b-red'],vacaciones:['Vacaciones','b-blue']};
- return `<div class="row click" title="Ver trabajadores" onclick="S.areaSel=S.areaSel==='${a}'?null:'${a}';render()" style="margin:6px -8px;padding:6px 8px;border-radius:8px;flex-wrap:nowrap;${op?'background:#f3f6f9':''}"><div style="width:130px;font-weight:700;font-size:13px;display:flex;align-items:center;gap:4px"><span style="display:inline-block;transition:transform .15s;transform:rotate(${op?90:0}deg);font-size:11px;color:#8a96a3">▶</span>${a}</div><div class="bar abar grow" style="height:14px"><i style="width:${p/t*100}%;background:var(--st-ok)"></i><i style="width:${r/t*100}%;background:var(--st-late)"></i><i style="width:${f/t*100}%;background:var(--st-abs)"></i><i style="width:${v/t*100}%;background:var(--st-vac)"></i><i style="width:${pe/t*100}%;background:var(--st-pend)"></i></div><div style="width:52px;text-align:right" class="b">${pct}%</div></div>${op?`<div class="alist" style="margin:2px 0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden">
- <div class="row small" style="gap:6px;padding:8px 12px;background:#fafbfc;border-bottom:1px solid var(--line)"><span class="badge b-green">Puntual ${p}</span><span class="badge b-amber">Retardo ${r}</span><span class="badge b-gray">Por llegar ${pe}</span><span class="badge b-red">Sin entrada ${f}</span>${v?`<span class="badge b-blue">Vacaciones ${v}</span>`:''}</div>
- ${g.slice().sort((x,y)=>ord[x.s]-ord[y.s]).map(x=>{const l=lab[x.s],late=x.h.ent!=null?x.h.ent-toMin(x.e.ent):0;return `<div class="list-item click" style="padding:9px 12px" onclick="event.stopPropagation();ficha('${x.e.id}')"><div class="row" style="flex-wrap:nowrap;gap:10px">${av(x.e,32)}<div class="grow"><b style="font-size:13.5px">${x.e.nombre}</b><div class="small mut">${x.e.puesto} · horario ${x.e.ent}</div></div>
- <div style="text-align:right"><span class="badge ${l[1]}">${l[0]}</span><div class="small mut" style="margin-top:3px">${x.h.ent!=null?'Entrada '+m2h(x.h.ent)+(x.s==='retardo'?' · +'+late+' min':''):x.s==='vacaciones'?(()=>{const q=vacEn(x.e,TODAY);return 'Hasta el '+fDia(q.fin||q.fecha)})():x.s==='falta'?'Sin entrada (tolerancia vencida)':'Entra a las '+x.e.ent}</div></div></div></div>`}).join('')}</div>`:''}`}).join('')}
- <div class="small mut" style="margin-top:6px">Haz clic en un área para ver a sus trabajadores.</div>
- </div></div></div>
- <div class="dcol"><div class="card"><div class="ch rowb"><div><h2>Incidencias <span class="badge b-red">${pend.length}</span></h2><div class="small mut">Solicitudes que requieren tu respuesta</div></div><button class="btn sm" onclick="go('aprob')">Ver todas</button></div>
- ${pend.slice(0,5).map(r=>`<div class="list-item"><div class="fileico">${ic('file',18)}</div><div class="grow"><div class="row" style="gap:8px"><b>${E(r.emp).nombre}</b><span class="badge b-gray">${r.tipo}</span></div><div class="small mut">${fDia(r.fecha)} · ${r.tipo==='Vacaciones'?r.min+' días':r.min+' min'} · ${esc(r.motivo)}</div></div><span class="small b" style="color:var(--amber)">${ic('clock',14)} ${r.stage==='jefe'?'Jefe directo':'RH'}</span></div>`).join('')||'<div class="pad mut">Sin pendientes 🎉</div>'}
- ${(()=>{const rj=visibleReqs().filter(r=>r.stage==='rechazada'&&emps.find(e=>e.id===r.emp)&&rechInfo(r)).sort((a,b)=>rechInfo(b).t-rechInfo(a).t);return rj.length?`<div class="rjh"><b>Rechazadas recientemente</b><span class="badge b-red">${rj.length}</span><button class="btn ghost sm" style="margin-left:auto" onclick="S.aprobTab='hist';S.incTipo='';S.incEmp='';S.incOpen=null;go('aprob')">Ver en Incidencias</button></div>${rj.slice(0,4).map(r=>`<div class="list-item rjit" onclick="S.aprobTab='hist';S.incTipo='';S.incEmp='${r.emp}';S.incOpen='${r.id}';go('aprob')"><div class="fileico" style="background:#fdecec;color:#c92a2a">${ic('x',18)}</div><div class="grow" style="min-width:0"><div class="row" style="gap:8px"><b>${esc(E(r.emp).nombre)}</b><span class="badge b-gray">${r.tipo}</span><span class="small mut">${fDia(r.fecha)}</span></div>${rechNota(r)}</div></div>`).join('')}`:''})()}</div>${S.role==='jefe'?`<div class="card" style="margin-top:18px"><div class="ch rowb"><div><h2>${ic('pin',18)} Lugares registrados de tu equipo</h2><div class="small mut">Ubicaciones de home office y centros asignados de tus colaboradores</div></div><span class="badge b-blue">${emps.reduce((s,e)=>s+(e.hoLocs||[]).length,0)} lugares</span></div>${emps.map(e=>{const locs=e.hoLocs||[],asig=(e.lugares||[]).map(pid=>PLACES.find(x=>x.id===pid)).filter(Boolean);return `<div class="list-item" style="align-items:flex-start"><div class="row" style="gap:10px;flex-wrap:nowrap;width:100%">${av(e,34)}<div class="grow" style="min-width:0"><b>${esc(e.nombre)}</b><div class="small mut">${esc(e.puesto)}${asig.length?' · Centros: '+asig.map(p=>esc(p.nombre)).join(', '):''}</div><div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${locs.length?locs.map((l,i)=>`<button type="button" class="btn sm" onclick="verLugarJefe('${e.id}',${i})" title="${esc(l.dir||'Ver ubicación en el mapa')}">${ic('pin',13)} ${esc(l.n)}${l.dir?' · '+esc(rjShort(l.dir,24)):''}</button>`).join(''):'<span class="small mut">Sin ubicaciones de home office</span>'}</div></div></div></div>`;}).join('')}</div>`:''}</div></div>
- `;
+ const emps=scope(), pend=pendingForMe(), rh=S.role!=='jefe', hhmm=m=>m==null?'—':pad(Math.floor(m/60))+':'+pad(m%60);
+ const filas=emps.map(e=>{
+  const h=hoy(e.id), t=turnoHoy(e), est=estadoHoy(e.id), a=ahora(e.id), sinSal=noSalida(e.id), ca=campoAs(e.id);
+  const debia=t&&t.ent?t.ent:e.ent, sale=t&&t.sal?t.sal:e.sal;
+  const lugar=h.modo==='campo'?'En campo'+(h.cliente?' · '+esc(h.cliente):''):h.modo==='home'?'Home office':'En oficina';
+  let o=2, c='ok', txt=lugar, det='entró '+hhmm(h.ent);
+  if(est==='vacaciones'){o=5;c='azul';txt='Vacaciones';det='';}
+  else if(h.ent==null&&!t){o=6;c='gris';txt='Descanso';det='';}
+  else if(est==='falta'){o=0;c='mal';txt='Sin entrada';det='debía '+debia;}
+  else if(h.ent==null){o=4;c='gris';txt=ca?'Sale a campo · '+esc(ca.lugar):isHO(e.id)?'Home office':'Por llegar';det='entra '+debia;}
+  else if(sinSal){o=1;c='mal';txt='Sin salida registrada';det='debía '+sale;}
+  else if(h.sal!=null){o=3;c='gris';txt='Salió';det=hhmm(h.ent)+' – '+hhmm(h.sal);}
+  else{
+   if(a==='En comida'||a==='En receso'){c='aviso';txt=a;}
+   if(est==='retardo'){o=1;c='aviso';det+=' · retardo';}
+  }
+  return {e,o,c,txt,det,h,est,a};
+ }).sort((x,y)=>x.o-y.o||x.e.nombre.localeCompare(y.e.nombre,'es'));
+ const n=f=>filas.filter(f).length, dentro=x=>x.h.ent!=null&&x.h.sal==null;
+ const resumen=[[n(x=>dentro(x)),'presentes'],[n(x=>dentro(x)&&x.h.modo==='home'),'en home office'],[n(x=>dentro(x)&&x.h.modo==='campo'),'en campo'],[n(x=>x.est==='vacaciones'),'de vacaciones'],[n(x=>x.o===0),'sin entrada']]
+  .filter((r,i)=>r[0]||i===0||i===4).map(r=>`<span><b>${r[0]}</b> ${r[1]}</span>`).join('');
+ const msgs=msgsStaff().length, firmas=Object.entries(S.cortes).filter(([id,c])=>c.estado==='rechazado'&&(rh||E(id).jefe===USERS.jefe)).length,
+  cel=rh?S.devReqs.filter(x=>x.estado==='pendiente').length:0, campo=avisosCampo().filter(a=>emps.some(e=>e.id===a.emp)).length;
+ const otros=[[msgs,'mensaje nuevo','mensajes nuevos',"msgsDlg()"],[campo,'aviso de campo','avisos de campo',"go('campo')"],[firmas,'firma rechazada','firmas rechazadas',"go('firmas')"],[cel,'cambio de celular','cambios de celular',"go('celulares')"]]
+  .filter(x=>x[0]).map(([c,uno,varios,ir])=>`<button class="nwk-chip" onclick="${ir}">${c} ${c===1?uno:varios}</button>`).join('');
+ const d=new Date(TODAY+'T12:00');
+ return `<div class="head"><div><h1>Hoy, ${['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][d.getDay()]} ${d.getDate()}</h1></div>
+  ${pend.length?`<button class="btn pri" onclick="go('aprob')">${pend.length} por aprobar →</button>`:''}</div>
+ <div class="nwk-resumen">${resumen}</div>
+ ${otros?`<div class="nwk-otros">${otros}</div>`:''}
+ <div class="card nwk-lista">${filas.map(x=>`<${rh?`button onclick="ficha('${x.e.id}','asistencias')"`:'div'} class="nwk-fila ${x.c}">
+   <i></i>${av(x.e,34)}<b>${esc(x.e.nombre.split(' ').slice(0,2).join(' '))}</b><span class="txt">${x.txt}</span><span class="det">${x.det}</span></${rh?'button':'div'}>`).join('')||'<div class="nwk-fila">No hay personas en tu equipo.</div>'}</div>
+ <div class="nwk-ligas"><button onclick="go('asistencia')">Ver días anteriores →</button><button onclick="go('campo')">Asignar campo →</button></div>`;
 }
 function statCard(i,bg,c,n,t,s,sc){return `<div class="card stat"><div class="ico" style="background:${bg};color:${c}">${ic(i,24)}</div><div><b>${n}</b><div>${t}</div><div class="small" style="color:${sc||c};margin-top:4px">${s}</div></div></div>`}
 const COMTOL=5; /* margen al regresar de comida */
