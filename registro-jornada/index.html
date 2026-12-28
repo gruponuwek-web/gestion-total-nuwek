@@ -793,7 +793,8 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-ficha .semfrow{border-top:0;padding:7px 0}
 .nwk-ficha .fsec{margin:0 0 10px}
 .nwk-ficha .fsec:last-child{margin:0}
-.nwk-porque{font-size:.75rem;color:var(--st-late);max-width:240px;text-align:right}
+.nwk-ficha .semfrow .btn{min-width:178px;justify-content:center}
+.nwk-ficha .semfrow .btn:disabled{opacity:.45;cursor:not-allowed}
 .nwk-nombres{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:10px}
 .nwk-nombre{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font:600 .85rem 'Space Grotesk';color:#223c36;cursor:pointer;text-align:left}
 .nwk-nombre:hover{background:#faf7f0}
@@ -2462,16 +2463,24 @@ function firSplit(){const Q=QUINCENAS(),W=Q.filter(x=>!semCerrada(x.lun)),lun=Q.
  const pend=id=>semPendInc(lun).filter(r=>r.emp===id),crz=id=>corteRech(lun).some(e=>e.id===id);
  const est=e=>{const st=f.trab[e.id],sj=e.jefe?f.j(e.id):null,sr=f.r(e.id),na=!e.jefe,n=(st?1:0)+(na||sj?1:0)+(sr?1:0);return{st,sj,sr,na,n}};
  const dot=(k,sig,na)=>`<i class="fdot ${na?'na':sig?'ok':''}" style="--fc:${FIRMCOL[k]}" title="${k==='trab'?'Trabajador':k==='jefe'?'Jefe directo':'RH'}: ${na?'no aplica':sig?'firmó':'pendiente'}"></i>`;
- const btn=(quien,id)=>{const e=E(id),adm=S.role==='admin',visible=quien==='rh'?(S.role==='rh'||adm):(e.jefe&&((S.role==='jefe'&&E(USERS.jefe).area===e.area)||adm));
-  if(!visible||(quien==='rh'?f.r(id):f.j(id)))return '';const p=puedeFirmar(lun,quien,id);
-  return p.ok?`<button class="btn pri sm" onclick="firmaDlg('${lun}','${quien}','${id}')">${ic('edit',13)} Firmar</button>`:`<span class="nwk-porque">${esc(p.razon)}</span>`};
- const frow=(rol,nombre,sig,k,id,na)=>`<div class="semfrow"><div class="semfic" style="background:${sig?'var(--green-l)':'#f1f3f5'};color:${sig?'var(--st-ok)':'var(--mut)'}">${na?'—':sig?'✓':'○'}</div><div class="grow"><b>${rol}</b>${nombre?' · '+esc(nombre):''}<div class="small mut">${na?'No aplica: sin jefe directo, firma RH':sig?`Firmó ${esc(sig.quien)} · ${fTs(sig.ts)} · folio ${firmaFolio(sig,lun)}`:'Pendiente'}</div></div>${sig&&!na?`<button class="btn sm" onclick="verFirma('${lun}','${k}',${esc(JSON.stringify(id||''))})">${ic('eye',13)} Ver firma</button>`:na||k==='trab'?'':btn(k,id)}</div>`;
+ const btn=(quien,id)=>{const e=E(id);
+  if(quien==='trab'){if(crz(id))return '';const rt=(S.firRec||{})[lun+'|'+id];return `<button class="btn sm" onclick="firRecordar('${lun}','${id}')">${ic(rt?'check':'bell',13)} ${rt?'Reenviar recordatorio':'Enviar recordatorio'}</button>`}
+  const p=puedeFirmar(lun,quien,id);
+  return `<button class="btn sm ${p.ok?'pri':''}" ${p.ok?`onclick="firmaDlg('${lun}','${quien}','${id}')"`:'disabled'}>${ic('edit',13)} ${quien==='rh'?'Firma de RH':'Firma del jefe'}</button>`};
+ /* qué está esperando cada firma pendiente */
+ const espera=(quien,id)=>{const e=E(id),nm=esc(e.nombre.split(' ')[0]);
+  if(quien==='trab'){const rt=(S.firRec||{})[lun+'|'+id];return rt?'Pendiente · se le recordó el '+fTs(new Date(rt)):'Pendiente · firma desde su celular'}
+  if(!f.trab[id])return 'Espera la firma de '+nm;
+  if(crz(id))return 'Espera la respuesta a su rechazo';
+  if(diasAbiertos(e).some(x=>x.f>=w.lun&&x.f<=w.dom))return 'Espera que cierre sus días abiertos';
+  if(pend(id).some(r=>quien==='rh'||r.stage==='jefe'))return 'Espera que se aprueben sus incidencias';
+  return puedeFirmar(lun,quien,id).ok?'Lista para tu firma':quien==='rh'?'Pendiente de RH':'Pendiente de su jefe directo'};
+ const frow=(rol,nombre,sig,k,id,na)=>`<div class="semfrow"><div class="semfic" style="background:${sig?'var(--green-l)':'#f1f3f5'};color:${sig?'var(--st-ok)':'var(--mut)'}">${na?'—':sig?'✓':'○'}</div><div class="grow"><b>${rol}</b>${nombre?' · '+esc(nombre):''}<div class="small mut">${na?'No aplica: sin jefe directo, firma RH':sig?`Firmó ${esc(sig.quien)} · ${fTs(sig.ts)} · folio ${firmaFolio(sig,lun)}`:espera(k,id)}</div></div>${sig&&!na?`<button class="btn sm" onclick="verFirma('${lun}','${k}',${esc(JSON.stringify(id||''))})">${ic('eye',13)} Ver firma</button>`:na?'':btn(k,id)}</div>`;
  const detalle=sel=>{const x=est(sel),P=pend(sel.id),cr=crz(sel.id),c=corteSem(sel.id),jf=sel.jefe?E(sel.jefe):null;
   if(w.curso)return `<div class="small mut">La quincena sigue en curso: se podrá firmar a partir del ${fDia(addD(w.dom,1))}.</div>`;
   const issues=[];
   if(cr)issues.push(`<div class="fiss red"><div class="rowb"><b>${ic('alert',15)} Rechazó su corte</b><span class="small mut">${c.ts?fTs(c.ts):''}</span></div><div class="expl" style="margin:8px 0">“${esc(c.coment||'')}”</div><div class="row" style="gap:8px;justify-content:flex-end">${c.msgs&&c.msgs.length?`<button class="btn sm" onclick="chatDlg('corte:${sel.id}:quin')">${ic('msg',13)} Conversación (${msgsV(c).length})${corteNuevoP(sel.id)?' <span class="badge b-red">nuevo</span>':''}</button>`:''}${S.role==='rh'||S.role==='admin'?`<button class="btn sm blue" onclick="responderCorte('${sel.id}')">Responder y devolver</button>`:'<span class="small mut">RH responde el rechazo; puedes escribir en la conversación.</span>'}</div></div>`);
   if(P.length)issues.push(`<div class="fiss amber"><b>${ic('alert',15)} ${P.length} incidencia${P.length===1?'':'s'} por aprobar en esta quincena</b>${P.map(r=>`<div class="ii op" style="margin-top:10px"><div class="iirow" style="cursor:default"><div class="iitop"><b class="iname"><i class="tdotc ${tipoCol[r.tipo]||'b-gray'}"></i>${r.tipo}</b><span class="ifecha">${fDia(r.fecha)}</span><span class="ipill" style="--pc:${ETAPA(r)[1]}">${ETAPA(r)[0]}</span></div></div><div class="iidet">${incDetalle(r)}</div></div>`).join('')}</div>`);
-  if(!x.st&&!cr)issues.push(`<div class="fiss gray"><div class="rowb" style="gap:10px"><div><b>${ic('phone',15)} Falta que ${esc(sel.nombre.split(' ')[0])} firme su quincena</b><div class="small mut">Lo hace desde su celular, en Mi corte. Sin su firma no pueden firmar el jefe ni RH.</div></div>${(()=>{const rk=lun+'|'+sel.id,rt=(S.firRec||{})[rk];return rt?`<div style="text-align:right"><button class="btn sm" disabled style="color:var(--st-ok);border-color:var(--st-ok);opacity:1">${ic('check',13)} Recordatorio enviado</button><div class="small mut" style="margin-top:3px">${fTs(new Date(rt))} · <a href="#" onclick="event.preventDefault();firRecordar('${lun}','${sel.id}')">Reenviar</a></div></div>`:`<button class="btn sm" onclick="firRecordar('${lun}','${sel.id}')">${ic('bell',13)} Enviar recordatorio</button>`})()}</div></div>`);
   const campo=S.recs.filter(r=>r.emp===sel.id&&r.modo==='campo'&&r.f>=w.lun&&r.f<=w.dom),puede=S.role==='admin'||(S.role==='jefe'&&sel.jefe===USERS.jefe);
   const dias=campo.length?`<div class="fsec"><div class="fsech">Días en campo (los valida su jefe directo)</div><div style="overflow:auto"><table><tr><th>Día</th><th>Cliente</th><th>Entrada</th><th>Salida</th><th>Horas</th><th></th></tr>${campo.map(r=>{const k=sel.id+'|'+r.f,v=S.campoVal[k];return `<tr><td>${fDia(r.f)}</td><td>${esc(r.cliente||'')}</td><td>${m2h(r.ent)}</td><td>${m2h(r.sal)}</td><td>${m2h(recHoras(r))}</td><td>${v?`<span class="badge ${v==='ajustado'?'b-purple':'b-green'}">${v==='ajustado'?'Ajustado':'Validado'}</span>`:puede?`<button class="btn sm" onclick="ajustarDlg('${sel.id}','${r.f}')">Ajustar</button> <button class="btn sm pri" onclick="S.campoVal['${k}']='ok';log('Corte','Validó un día en campo de ${esc(sel.nombre)}');render()">Validar</button>`:'<span class="small mut">Por validar</span>'}</td></tr>`}).join('')}</table></div></div>`:'';
   return `${issues.length?`<div class="fsec"><div class="fsech">Antes de firmar, resuelve esto</div>${issues.join('')}</div>`:''}${dias}
