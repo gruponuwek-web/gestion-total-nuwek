@@ -142,7 +142,7 @@ function chEnsure(){
   if(chS.started) return;
   chS.started=true; chS.me=chMe();
   let r=chById('ch-root'); if(!r){ r=document.createElement('div'); r.id='ch-root'; document.body.appendChild(r); }
-  r.innerHTML='<section class="ch-panel" id="ch-panel" hidden aria-label="Chat"><div class="ch-hd"><div><b id="ch-who"></b><small id="ch-sub"></small></div><button data-a="backup" id="ch-bk" hidden aria-label="Respaldar esta conversación" title="Respaldar">⬇</button><button data-a="gmem" id="ch-gm" hidden aria-label="Miembros del grupo">👥</button><button data-a="min" id="ch-min"></button><button data-a="close" aria-label="Cerrar">✕</button></div><div class="ch-log" id="ch-log"></div><div class="ch-pick" id="ch-pick" hidden></div><div class="ch-pick" id="ch-gov" hidden></div><div class="ch-ft" id="ch-ft"><div class="ch-cmds" id="ch-cmds" role="listbox" aria-label="Comandos de Arya" hidden></div><div class="ch-attl" id="ch-att"></div><div class="ch-row ch-compose"><div class="ch-tools"><button data-a="clip" aria-label="Adjuntar archivo" title="Adjuntar archivo">'+CH_IC.clip+'</button><button data-a="mic" id="ch-mic" aria-label="Dictar con la voz" title="Dictar con la voz">'+CH_IC.mic+'</button></div><input type="file" id="ch-file" hidden><input type="file" id="ch-gfile" accept="image/*" hidden><textarea id="ch-txt" rows="1" aria-label="Mensaje" placeholder="Escribe un mensaje o pega un link"></textarea></div><div class="ch-row ch-end"><button class="ch-mini" id="ch-next" data-a="next" hidden></button><button data-a="cancel">Cancelar</button><button class="ch-go" data-a="send">Enviar</button></div></div><div class="ch-minbar" id="ch-minbar" hidden></div></section><nav class="ch-dock" id="ch-dock" aria-label="Conversaciones"></nav>';
+  r.innerHTML='<section class="ch-panel" id="ch-panel" hidden aria-label="Chat"><div class="ch-hd"><div><b id="ch-who"></b><small id="ch-sub"></small></div><button data-a="backup" id="ch-bk" hidden aria-label="Respaldar esta conversación" title="Respaldar">⬇</button><button data-a="gmem" id="ch-gm" hidden aria-label="Miembros del grupo">👥</button><button data-a="min" id="ch-min"></button><button data-a="close" aria-label="Cerrar">✕</button></div><div class="ch-log" id="ch-log"></div><div class="ch-pick" id="ch-pick" hidden></div><div class="ch-pick" id="ch-gov" hidden></div><div class="ch-ft" id="ch-ft"><div class="ch-cmds" id="ch-cmds" role="listbox" aria-label="Comandos de Arya" hidden></div><div class="ch-attl" id="ch-att"></div><div class="ch-row ch-compose"><div class="ch-tools"><button data-a="clip" aria-label="Adjuntar archivo" title="Adjuntar archivo">'+CH_IC.clip+'</button><button data-a="mic" id="ch-mic" aria-label="Dictar con la voz" title="Dictar con la voz">'+CH_IC.mic+'</button></div><input type="file" id="ch-file" multiple hidden><input type="file" id="ch-gfile" accept="image/*" hidden><textarea id="ch-txt" rows="1" aria-label="Mensaje" placeholder="Escribe un mensaje o pega un link"></textarea></div><div class="ch-row ch-end"><button class="ch-mini" id="ch-next" data-a="next" hidden></button><button data-a="cancel">Cancelar</button><button class="ch-go" data-a="send">Enviar</button></div></div><div class="ch-minbar" id="ch-minbar" hidden></div></section><nav class="ch-dock" id="ch-dock" aria-label="Conversaciones"></nav>';
   chRenderAll();
   chLoad().then(()=>{ chRenderAll(); });
   chS.timer=setInterval(async()=>{ if(!session||document.hidden||chS.busy) return; await chLoad(); const sig=chS.msgs.length+'|'+chS.msgs.map(m=>(m.leido_ts?1:0)+Object.keys(m.leidos||{}).length+(m.eliminado?1:0)+(m.editado?1:0)).join('')+'|'+chS.groups.map(g=>g.miembros.length+(g.cierra_ts?'c':'')).join(',')+'|'+chS.items.length+'|'+chS.items.filter(x=>x.hecho).length+'|'+chEncSig()+'|'+chS.err;
@@ -562,6 +562,7 @@ function chMic(){
 async function chSend(){
   chMicStop();
   const t=chById('ch-txt'), txt=t.value.trim(); if((!txt&&!chS.att.length)||chS.busy||chS.cur==='new') return;
+  if(chS.up){ shareToast('Espera un momento, todavía se están subiendo los archivos.'); return; }
   chS.busy=true; try{
     if(chS.cur==='arya'&&txt.startsWith('/')){ chCommand(txt); t.value=''; chGrow(); chS.att=[]; chS.busy=false; chRenderAll(); return; }
     if(chS.cur==='arya'){ if(!txt) return; const row={id:uidf('ci_'),user_id:chMe(),creado_por:chMe(),tipo:'captura',origen:'arya',texto:txt,ts:new Date().toISOString(),hecho:false,editado:false}; if(!await chSaveItem(row)) return; }
@@ -571,10 +572,21 @@ async function chSend(){
   chRenderAll(); const L=chById('ch-log'); if(L) L.scrollTop=L.scrollHeight;
 }
 function chGrow(){ const t=chById('ch-txt'); if(!t) return; t.style.height='84px'; t.style.height=Math.min(Math.max(t.scrollHeight+2,84),180)+'px'; t.style.overflowY=t.scrollHeight+2>180?'auto':'hidden'; }
-async function chAttach(file){
-  if(!file) return; if(file.size>8*1024*1024){ shareToast('El archivo pesa más de 8 MB.'); return; }
-  try{ const ext=(file.name.split('.').pop()||'bin').toLowerCase().slice(0,8); const u=await dbUploadFile(file,'chat',ext,file.type); chS.att.push({n:file.name,u}); chRenderAtt(); }
-  catch(e){ shareToast('No se pudo subir el archivo.'); }
+/* Sube uno o varios archivos, en el orden en que se eligieron.
+   Si mientras suben se envía o cancela, chS.att cambia y lo que falte ya no se agrega. */
+async function chAttach(files){
+  const list=chS.att, todos=Array.from(files||[]); if(!todos.length) return;
+  const ok=todos.filter(f=>f.size<=8*1024*1024), pesados=todos.filter(f=>f.size>8*1024*1024), fallo=[];
+  if(pesados.length) shareToast('No se adjuntó (pesa más de 8 MB): '+pesados.map(f=>f.name).join(', '));
+  if(!ok.length) return;
+  if(ok.length>1) shareToast('Subiendo '+ok.length+' archivos…');
+  chS.up=(chS.up||0)+1;
+  try{ for(const file of ok){
+    if(list!==chS.att) break;
+    try{ const ext=(file.name.split('.').pop()||'bin').toLowerCase().slice(0,8); const u=await dbUploadFile(file,'chat',ext,file.type); list.push({n:file.name,u}); if(list===chS.att) chRenderAtt(); }
+    catch(e){ fallo.push(file.name); }
+  } } finally { chS.up--; }
+  if(fallo.length) shareToast('No se pudo subir: '+fallo.join(', '));
 }
 
 /* ---------------- Eventos ---------------- */
@@ -637,7 +649,7 @@ document.addEventListener('change',e=>{
     if(t.dataset.all) d.tos=t.checked?chPeople().map(u=>u.id):[]; else { const l=new Set(chRecipients(d)); t.checked?l.add(t.dataset.to):l.delete(t.dataset.to); d.tos=[...l]; }
     d.err=''; chRenderLog(); return; }
   if(e.target.id==='ch-gfile'){ const fl=e.target.files[0]; e.target.value=''; if(fl&&chS.gf){ (async()=>{ try{ const ext=(fl.name.split('.').pop()||'jpg').toLowerCase().slice(0,5); chS.gf.foto=await dbUploadFile(fl,'chat-grupos',ext,fl.type); }catch(er){ shareToast('No se pudo subir la foto.'); } chRenderG(); })(); } return; }
-  if(e.target.id==='ch-file'){ chAttach(e.target.files[0]); e.target.value=''; return; }
+  if(e.target.id==='ch-file'){ chAttach(Array.from(e.target.files)); e.target.value=''; return; }
   const k=e.target.dataset&&e.target.dataset.f; if(!k||!chS.draft||!e.target.closest('#ch-root')||k==='t') return;
   const d=chS.draft; d[k]=e.target.value; d.err='';
   if(k==='c'){ d.p=''; d.a=''; d.s=''; } if(k==='p'){ d.a=''; d.s=''; } if(k==='a') d.s='';
