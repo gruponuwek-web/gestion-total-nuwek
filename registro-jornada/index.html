@@ -768,6 +768,13 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-c{display:inline-block;min-width:48px;padding:3px 7px;border-radius:999px;color:var(--mut)}
 .nwk-c.ok{background:#e6f4ec;color:#1f7a47}.nwk-c.mal{background:#fdeced;color:#c22f34}.nwk-c.aviso{background:#fff3df;color:#9a5a00}.nwk-c.azul{background:#e9f0fe;color:#2b5fc0}
 .nwk-ligas{display:flex;gap:18px;margin-top:14px}
+.nwk-reglas{max-width:720px;padding:4px 22px}
+.nwk-regla{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:14px 0;border-bottom:1px solid var(--line)}
+.nwk-regla:last-child{border-bottom:0}
+.nwk-regla small{display:block;color:var(--mut);font-size:.78rem;margin-top:2px}
+.nwk-regla>span{white-space:nowrap;color:var(--mut);font-size:.82rem}
+.nwk-regla strong{color:#223c36;font-size:1.05rem;margin-right:2px}
+.nwk-regla input{width:72px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;font:700 .95rem Inter;text-align:center;color:#223c36}
 .nwk-semana th{position:sticky;top:0;background:#FAF8F1;z-index:1}
 /* el scroll es solo de las personas: menús, fecha y resumen se quedan quietos */
 @media(min-height:560px) and (min-width:621px){
@@ -855,7 +862,7 @@ const TURNOS=[
  {id:'t3',nombre:'Consultoría L-S',tipo:'Diurno',zona:'(GMT-06:00) Mexico City',auto:'18:30',dias:mkDias({ent:'09:00',rec:30,ci:'14:00',cf:'15:00',sal:'18:00'},{S:{ent:'09:00',rec:15,ci:null,cf:null,sal:'14:00'}})},
 ];
 const T=id=>TURNOS.find(t=>t.id===id);
-const RECMAX=30; /* el receso se toma a cualquier hora, máximo 30 min al día */
+let RECMAX=30; /* el receso se toma a cualquier hora, máximo 30 min al día */
 const durM=(a,b)=>a&&b?(toMin(b)-toMin(a)+1440)%1440:0;
 function diasTxt(t){const k=DSEM.filter(([x])=>t.dias[x]).map(([x])=>x).join('');return k==='LMXJV'?'L-V':k==='LMXJVS'?'L-S':k==='LMXJVSD'?'L-D':k.split('').join(',')}
 function turnoBase(t){return t.dias.L||Object.values(t.dias).find(Boolean)}
@@ -1529,13 +1536,13 @@ function workerView(){
 const NAV=[
  ['dashboard','Quién está','home',['jefe','rh','admin']],['asistencia','Asistencia de hoy','clock',['jefe','rh','admin']],['campo','En campo','map',['jefe','rh','admin']],
  ['aprob','Incidencias','check',['jefe','rh','admin']],['firmas','Firmas','edit',['jefe','rh','admin']],['reportes','Reportes','chart',['jefe','rh','admin']],['vacaciones','Vacaciones','cal',['jefe','rh','admin']],['receso','Receso','pause',['jefe','rh','admin']],
- ['empleados','Empleados y altas','users',['rh','admin']],['turnos','Turnos y horarios','cal',['rh','admin']],['home','Home office','laptop',['rh','admin']],['celulares','Celulares','phone',['rh','admin']],
+ ['empleados','Empleados y altas','users',['rh','admin']],['turnos','Turnos y horarios','cal',['rh','admin']],['home','Home office','laptop',['rh','admin']],['celulares','Celulares','phone',['rh','admin']],['reglas','Reglas de horario','gear',['rh','admin']],
  ['geocercas','Geocercas','pin',['admin']],['bitacora','Bitácora','log',['rh','admin']],['config','Sistema','gear',['admin']]];
-const NAVG=[['Hoy',['dashboard','aprob','firmas']],['Configuración',['empleados','turnos','vacaciones','home','receso']],['Control',['reportes','bitacora']],['Ajustes',['geocercas','celulares','config']]];
+const NAVG=[['Hoy',['dashboard','aprob','firmas']],['Configuración',['reglas','empleados','turnos','vacaciones','home','receso','celulares']],['Control',['reportes','bitacora']],['Ajustes',['geocercas','config']]];
 function adminView(){
  const items=NAV.filter(n=>n[3].includes(S.role));if(!items.find(n=>n[0]===S.aView)&&!(S.aView==='ficha'&&S.role!=='jefe'))S.aView='dashboard';
  const u=curUser(),pend=pendingForMe().length,dev=S.devReqs.filter(d=>d.estado==='pendiente').length,hop=S.hoReqs.filter(d=>d.estado==='pendiente').length;
- const V={dashboard:vDash,asistencia:vAsis,campo:vCampo,aprob:vAprob,reportes:vRep,firmas:vFirmas,vacaciones:vVac,receso:vReceso,empleados:vEmps,turnos:vTurnos,home:vHome,celulares:vCel,geocercas:vGeo,bitacora:vBit,config:vCfg,ficha:vFicha};
+ const V={dashboard:vDash,asistencia:vAsis,campo:vCampo,aprob:vAprob,reportes:vRep,firmas:vFirmas,vacaciones:vVac,receso:vReceso,empleados:vEmps,turnos:vTurnos,home:vHome,celulares:vCel,geocercas:vGeo,bitacora:vBit,config:vCfg,ficha:vFicha,reglas:vReglas};
  const cuenta=k=>k==='firmas'?Object.entries(S.cortes).filter(([id,c])=>c.estado==='rechazado'&&(S.role!=='jefe'||E(id).area===E(USERS.jefe).area)).length:k==='aprob'?pend:k==='celulares'?dev:k==='home'?hop:k==='campo'?avisosCampo().length:0;
  const cuerpo=V[S.aView]();
  const actual=S.aView==='ficha'?'empleados':S.aView==='asistencia'||S.aView==='campo'?'dashboard':S.aView;
@@ -1652,8 +1659,8 @@ function vDash(){
  <div class="nwk-ligas"><button onclick="go('campo')">Asignar campo →</button></div>`;
 }
 function statCard(i,bg,c,n,t,s,sc){return `<div class="card stat"><div class="ico" style="background:${bg};color:${c}">${ic(i,24)}</div><div><b>${n}</b><div>${t}</div><div class="small" style="color:${sc||c};margin-top:4px">${s}</div></div></div>`}
-const COMTOL=5; /* margen al regresar de comida */
-const COMVENT=30; /* la comida puede empezar hasta 30 min antes o después de la hora del turno */
+let COMTOL=5; /* margen al regresar de comida */
+let COMVENT=30; /* la comida puede empezar hasta 30 min antes o después de la hora del turno */
 function durTx(m){m=Math.round(m);return m>=60?Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':''):m+' min'}
 function hk(m,ok,det,tip){if(m==null)return '—';return `<span class="hk ${ok?'ok':'no'}" title="${esc(tip||'')}">${m2h(m)}</span>${det?`<div class="hkd ${ok?'ok':'no'}">${det}</div>`:''}`}
 function turnoDia(e,f){const t=T(e.turno);return t?t.dias[DSEM[(new Date(f+'T12:00').getDay()+6)%7][0]]:null}
@@ -2992,10 +2999,32 @@ function validarDlg(k,ok){const m=S.cfg.metodo,x=METODOS[m],face=m==='face';
  <div class="df" style="flex-direction:column;gap:8px"><button class="btn pri" style="width:100%;justify-content:center" id="vok">${face?'Capturar rostro':'Escanear código'}</button><button class="btn ghost sm" id="vbad" style="width:100%;justify-content:center">Simular ${face?'rostro que no coincide':'código no válido'}</button></div>`);
  $m('#vok').onclick=()=>{$m('#vok').disabled=true;$m('#vmsgc').innerHTML='Validando con el servidor…';setTimeout(()=>{if(!document.getElementById('mdl'))return;$m('#vmsgc').innerHTML=`<b style="color:var(--green-d)">${face?'Rostro verificado · coincidencia 97%':'Código válido · '+zoneNow().lugar}</b>`;setTimeout(()=>{closeModal();ok()},700)},1300)};
  $m('#vbad').onclick=()=>{closeModal();const t=face?'Rostro no coincide':m==='qrd'?'QR vencido':'QR no válido';S.intentos.unshift({emp:WID(),ts:now(),tipo:t,det:face?'Coincidencia 41 % (mínimo 85 %)':'Código de otro punto o ya vencido'});log('Intento rechazado',`${t} · ${STEPN[k]}`,ME().nombre);push('Registro bloqueado',face?'Tu rostro no coincide con el registrado. Intenta de nuevo con buena luz.':'El código no es válido. Escanea el código vigente del punto de asistencia.','err')}}
+/* Reglas de horario: una sola para todos; se cambian solo con Editar → Guardar */
+const REGLAS=[
+ ['tol','Tolerancia de entrada','min','Llegar dentro de este margen cuenta en verde.',()=>S.cfg.tolDefault,v=>{S.cfg.tolDefault=v;EMPS.forEach(e=>e.tol=v)}],
+ ['receso','Receso máximo al día','min','Pasarse de este tiempo sale en rojo.',()=>RECMAX,v=>{RECMAX=v;EMPS.forEach(e=>e.receso=v)}],
+ ['comvent','Salida a comer: antes o después de su hora','± min','Fuera de este rango sale en rojo.',()=>COMVENT,v=>{COMVENT=v}],
+ ['comtol','Margen al regresar de comida','min','Minutos extra permitidos sobre el tiempo de comida.',()=>COMTOL,v=>{COMTOL=v}],
+ ['campo','Margen de entrada en campo','± min','Para quien inicia el día en campo.',()=>S.cfg.margenCampo,v=>{S.cfg.margenCampo=v}],
+ ['salida','Aviso de "salida no registrada"','min','Tiempo después de su hora de salida para marcarlo.',()=>S.cfg.margenSalida,v=>{S.cfg.margenSalida=v}]];
+(function(){try{const m=JSON.parse(localStorage.getItem('rj_reglas_v1')||'null');if(m)REGLAS.forEach(r=>{if(Number.isFinite(m[r[0]]))r[5](m[r[0]])})}catch(_){}})();
+function reglasEditar(){S.regEdit=Object.fromEntries(REGLAS.map(r=>[r[0],r[4]()]));render()}
+function reglasCancelar(){S.regEdit=null;render()}
+function reglasGuardar(){
+ REGLAS.forEach(r=>{const v=Math.round(+S.regEdit[r[0]]);if(Number.isFinite(v)&&v>=0&&v<=240&&v!==r[4]()){log('Configuración',r[1]+': '+r[4]()+' → '+v);r[5](v)}});
+ try{localStorage.setItem('rj_reglas_v1',JSON.stringify(Object.fromEntries(REGLAS.map(r=>[r[0],r[4]()]))))}catch(_){}
+ S.regEdit=null;render();toast('Reglas guardadas.');
+}
+function vReglas(){
+ const d=S.regEdit;
+ return `<div class="head"><div><h1>Reglas de horario</h1><div class="sub">Valen para todos. Con ellas se pinta cada hora en verde o rojo.</div></div>
+ ${d?`<div class="row"><button class="btn" onclick="reglasCancelar()">Cancelar</button><button class="btn pri" onclick="reglasGuardar()">Guardar</button></div>`:`<button class="btn" onclick="reglasEditar()">✎ Editar</button>`}</div>
+ <div class="card nwk-reglas">${REGLAS.map(r=>`<div class="nwk-regla"><div><b>${r[1]}</b><small>${r[3]}</small></div>${d?`<span><input type="number" min="0" max="240" value="${d[r[0]]}" oninput="S.regEdit.${r[0]}=this.value"> ${r[2]}</span>`:`<span><strong>${r[4]()}</strong> ${r[2]}</span>`}</div>`).join('')}</div>`;
+}
 function cfgReglas(){
  const c=S.cfg,num=(k,l,u)=>`<div class="field"><label>${l}</label><div class="row" style="flex-wrap:nowrap"><input class="inp" type="number" value="${c[k]}" onchange="log('Configuración','${l}: '+S.cfg['${k}']+' → '+this.value);S.cfg['${k}']=+this.value;toast('Guardado')"><span class="mut">${u}</span></div></div>`;
  const perm=[['Checar entrada, comida, receso y salida','Sí','Sí','Sí','Sí'],['Ver sus propios registros','Sí','Sí','Sí','Sí'],['Justificar retardos y excesos','Sí','Sí','Sí','Sí'],['Pedir vacaciones','Sí','Sí','Sí','Sí'],['Ver registros de su equipo','No','Sí','Todos','Todos'],['Aprobar en primera etapa','No','Su equipo','No','Sí'],['Aprobar en etapa final','No','No','Sí','Sí'],['Retirar o devolver receso semanal','No','Su equipo','Sí','Sí'],['Asignar el receso','No','No','Sí','Sí'],['Autorizar cambio de celular','No','No','Sí','Sí'],['Reportes y exportación','No','Su equipo','Sí','Sí'],['Configurar geocercas','No','No','No','Sí'],['Alta de empleados y horarios','No','No','Sí','Sí'],['Ver bitácora de auditoría','No','No','Sí','Sí']];
- return ` <div class="grid g2"><div class="card pad"><h2 style="margin-bottom:14px">Reglas</h2><div class="grid g2" style="gap:0 16px">${num('tolDefault','Tolerancia por defecto','min')}${num('margenSalida','Margen para "salida no registrada"','min')}${num('margenCampo','Margen de inicio en campo','± min')}${num('antVac','Anticipación mínima de vacaciones','días')}${num('maxSemanal','Máximo legal semanal','horas')}${num('radioHO','Radio de home office','m')}</div></div>
+ return ` <div class="grid g2"><div class="card pad"><h2 style="margin-bottom:14px">Reglas</h2><div class="grid g2" style="gap:0 16px">${num('antVac','Anticipación mínima de vacaciones','días')}${num('maxSemanal','Máximo legal semanal','horas')}${num('radioHO','Radio de home office','m')}</div></div>
  <div class="card" style="overflow:auto"><div class="ch"><h2>Usuarios y permisos</h2><div class="small mut">Si un trabajador no tiene jefe directo, sus solicitudes van directo a RH.</div></div><table style="font-size:12.5px"><tr><th>Permiso</th><th>Trabajador</th><th>Jefe</th><th>RH</th><th>Admin</th></tr>${perm.map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(v=>`<td>${v==='No'?'<span class="mut">No</span>':`<b style="color:#2b8a3e">${v}</b>`}</td>`).join('')}</tr>`).join('')}</table></div></div>`;
 }
 function cfgMotivos(){const tp=S.motTipo||'entrada',L=CATALOGO.filter(m=>m.tipo===tp);
