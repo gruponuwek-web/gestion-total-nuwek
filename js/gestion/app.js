@@ -175,8 +175,33 @@ class Store{
   task(id){return this.d.tasks.find(t=>t.id===id);}
   commentsOf(tid){return this.d.comments.filter(c=>c.taskId===tid).sort((a,b)=>new Date(a.ts)-new Date(b.ts));}
   paymentsOf(pid){return this.d.payments.filter(p=>p.projectId===pid);}
-  _genPayments(p){ const out=[]; if(!p.startDate)return out; const [y,mo]=p.startDate.split('-').map(Number); for(let m=0;m<(p.months||0);m++){ const dt=new Date(y,(mo-1)+m,p.paymentDay||1); const ds=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0'); out.push({id:'pay_'+p.id+'_'+m,projectId:p.id,dueDate:ds,amount:p.monthlyPay||0,paid:false,paidDate:null}); } return out; }
-  generatePayments(p){ this.d.payments=this.d.payments.filter(x=>x.projectId!==p.id).concat(this._genPayments(p)); this.save(); if(typeof dbReplacePayments==='function') dbReplacePayments(p.id, this.paymentsOf(p.id)); }
+  _genPayments(p){
+    const out=[]; if(!p.startDate) return out;
+    const [y,mo]=p.startDate.split('-').map(Number);
+    const startDay = p.paymentDay||1;
+    for(let m=0;m<(p.months||0);m++){
+      const monthIndex = (mo-1)+m;                  // índice de mes 0-based
+      const year = y + Math.floor(monthIndex/12);
+      const month = ((monthIndex%12)+12)%12;        // 0-based
+      const lastDay = new Date(year, month+1, 0).getDate();
+      const day = Math.min(startDay, lastDay);      // ajuste fin de mes (feb, 30/31)
+      const dt = new Date(year, month, day);
+      const ds = dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+      out.push({id:'pay_'+p.id+'_'+m,projectId:p.id,dueDate:ds,amount:p.monthlyPay||0,paid:false,paidDate:null});
+    }
+    return out;
+  }
+  generatePayments(p){
+    /* [COBRANZA 2026-12-13] Al regenerar el calendario no se deben borrar obligaciones que ya
+       tienen factura, abonos, complemento de pago o cancelación: se conservan tal cual y solo
+       se generan las que faltan. */
+    const prev=this.paymentsOf(p.id);
+    const lock=x=>!!(x&&((x.factura&&(x.factura.uuid||x.factura.folio))||(x.abonos&&x.abonos.length)||(x.rep&&x.rep.length)||(x.cancelacion&&x.cancelacion.fecha)||['cobrado','conciliado','parcial'].indexOf(x.estado)>=0||x.paid));
+    const keep=prev.filter(lock), ids=new Set(keep.map(x=>x.id));
+    const gen=this._genPayments(p).filter(x=>!ids.has(x.id));
+    this.d.payments=this.d.payments.filter(x=>x.projectId!==p.id).concat(keep,gen);
+    this.save(); if(typeof dbReplacePayments==='function') dbReplacePayments(p.id, this.paymentsOf(p.id));
+  }
   togglePayment(payId){ const x=this.d.payments.find(p=>p.id===payId); if(x){ x.paid=!x.paid; x.paidDate=x.paid?todayISO():null; x.estado=x.paid?'cobrado':'programado'; x.cobro=x.paid?{monto:+x.amount||0,fecha:todayISO()}:null; if(!x.paid) x.conciliadoFecha=null; this.save(); if(typeof dbSavePayment==='function') dbSavePayment(x); } }
   addPayment(pid,dueDate,amount){ const x={id:'pay_'+pid+'_'+Date.now(),projectId:pid,dueDate,amount:+amount||0,paid:false,paidDate:null}; this.d.payments.push(x); this.save(); if(typeof dbSavePayment==='function') dbSavePayment(x); }
   updatePayment(payId,patch){ const x=this.d.payments.find(p=>p.id===payId); if(x){ if(patch.amount!==undefined)patch.amount=+patch.amount||0; Object.assign(x,patch); this.save(); if(typeof dbSavePayment==='function') dbSavePayment(x); } }
@@ -350,6 +375,9 @@ let agPerson='u_car', agStart=mondayOf(todayISO()), agSel=null, agListDrag=null;
 /* [AGENDA · CALENDARIO POR CLIENTE 2026-11-27] agClient: empresa elegida en «Cliente» ('' = se ve por persona, como siempre).
    Con un cliente elegido, la lista y el calendario muestran solo las subtareas de los proyectos de esa empresa, de cualquier integrante. */
 let agClient='';
+/* [COBRANZA 2026-12-13] Fecha de inicio por defecto del contrato (diciembre 2026). */
+let contractStartDate='2026-12-01';
+
 /* [AGENDA · VOLVER AL CALENDARIO 2026-11-27] al saltar desde la Agenda a la página de un cliente o a un proyecto (ruta del detalle
    de la tarea) se recuerda qué calendario veías (cliente o persona y semana) para ofrecer «↩ Volver al calendario de …». */
 let agReturn=null;
@@ -567,6 +595,8 @@ function taskEtapaIds(t){
 
 /* ================== RENDER DISPATCH ================== */
 let _rSig='';
+let _rLastView='';
+let _rLastAnimView='';
 function renderSig(){ return [view,selClient,selProject,selTab,(typeof cpView!=='undefined'&&clientSess&&!session)?cpView:'',session?'s':(clientSess?'c':'p'),(typeof gestSub!=='undefined')?gestSub:''].join('|'); }
 function domPath(e){ const a=[]; while(e&&e.id!=='app'&&e.id!=='modal-root'&&e.parentElement){ a.push(Array.prototype.indexOf.call(e.parentElement.children,e)); e=e.parentElement; } a.push(e&&e.id==='app'?'a':'m'); return a.reverse().join('.'); }
 function scrollSnap(){ const out=[]; document.querySelectorAll('#app *, #modal-root *').forEach(e=>{ if(e.scrollTop>0||e.scrollLeft>0) out.push({p:domPath(e),c:e.tagName+'|'+e.className,t:e.scrollTop,l:e.scrollLeft}); }); return out; }
@@ -577,14 +607,32 @@ function fixBadDates(){ if(window.__dfix||typeof store==='undefined'||!store.d||
 function render(){
   if(session&&typeof profileBase==='function'){ const b=profileBase(currentUser); if(b&&b!==role) role=b; }
   fixBadDates(); joinSyncAll(); parentSyncAll();
+  /* al VOLVER a Cobranza desde otro apartado se vuelve a animar su entrada */
+  if(typeof view!=='undefined'&&view!==_rLastView){ _rLastView=view; if(view==='cobranza'&&typeof cobAnimKey!=='undefined') cobAnimKey=''; }
   const sig=renderSig(); const cambio=sig!==_rSig; const keep=(sig===_rSig)&&!!document.getElementById('app').firstChild; const y=window.scrollY, snap=keep?scrollSnap():null; _rSig=sig;
   renderBase();
-  if(cambio) programarAnimVista();   // solo al cambiar de apartado: las actualizaciones en vivo no animan (sin parpadeo)
+  /* Sin animación de entrada en el contenido: al tocar cualquier pestaña o interactuar,
+     la pantalla NO parpadea. El único movimiento es el indicador deslizante de la barra. */
   if(keep){ scrollRestore(snap); if(window.scrollY!==y) window.scrollTo(0,y); requestAnimationFrame(()=>{ if(Math.abs(window.scrollY-y)>2) window.scrollTo(0,y); }); }
 }
-/* entrada suave de cada apartado (solo opacidad: no rompe posiciones ni elementos fijos).
-   Se aplica en el siguiente tick, cuando ya terminó la ráfaga de renders de la navegación. */
-let __vistaAnimT=null;
+/* Indicador que se desliza suavemente a la pesta?a activa de la barra de Mi espacio */
+let __subnavIndPrev=null;
+function syncSubnavInd(){
+  try{
+    const nav=document.getElementById('subnav'); if(!nav) return;
+    const ind=nav.querySelector('.subnav-ind'), act=nav.querySelector('button.active');
+    if(!ind||!act) return;
+    const x=act.offsetLeft, w=act.offsetWidth;
+    ind.style.transition='none';
+    if(__subnavIndPrev){ ind.style.transform='translateX('+__subnavIndPrev.x+'px)'; ind.style.width=__subnavIndPrev.w+'px'; }
+    void ind.offsetWidth;
+    ind.style.transition='';
+    ind.style.transform='translateX('+x+'px)';
+    ind.style.width=w+'px';
+    __subnavIndPrev={x,w};
+    nav.classList.toggle('overflowing', nav.scrollWidth>nav.clientWidth+2);
+  }catch(_){}
+}
 function programarAnimVista(){ clearTimeout(__vistaAnimT); __vistaAnimT=setTimeout(animarVista,0); }
 function animarVista(){
   try{
@@ -592,10 +640,18 @@ function animarVista(){
     if(!session&&!clientSess) return;                        // pantallas de acceso: sin animación
     if(typeof view!=='undefined'&&view==='cobranza') return; // Cobranza ya tiene su propia animación de entrada
     const host=document.querySelector('#app .wrap')||document.querySelector('#app');
-    if(!host||host.classList.contains('view-enter')) return;
+    if(!host) return;
+    host.classList.remove('view-enter');
+    void host.offsetWidth;
     host.classList.add('view-enter');
+    setTimeout(()=>{ try{ if(host.isConnected) host.classList.remove('view-enter'); }catch(_){} },420);
   }catch(_){}
 }
+/* animación de entrada UNA sola vez por ventana/acción: al repintar por interacción no se repite
+   (evita el efecto de "palpitar"). animReset k vuelve a permitirla al abrir de nuevo. */
+const __animOnce={};
+function animOnce(k){ if(__animOnce[k]) return ''; __animOnce[k]=1; return ' anim-once'; }
+function animReset(k){ delete __animOnce[k]; }
 function renderBase(){
   const app=document.getElementById('app');
   if(session){ saveSession(); saveNav(); setTimeout(syncUrl,0); }
@@ -614,11 +670,13 @@ function renderBase(){
   if(typeof mvCovers==='function'&&mvCovers()){ app.innerHTML=''; document.getElementById('modal-root').innerHTML=''; return; }   // versión de celular: el portal no se dibuja detrás
   let body='';
   if(isColab()){
-    if(view==='proyecto') body=viewProyecto();
+    if(view==='cobranza') body=(typeof cobranzaBody==='function'?cobranzaBody():viewMisPendientes());
+    else if(view==='proyecto') body=viewProyecto();
     else if(view==='op_desempeno') body=viewMiDesempeno();
+    else if(view==='limpieza') body=(typeof limpiezaView==='function'?limpiezaView():viewMisPendientes());
     else if(view==='op_kanban') body=viewOpKanban();
     else if(view==='op_agenda') body=viewAgenda();
-    else if(view==='limpieza') body=(typeof limpiezaView==='function'?limpiezaView():viewMisPendientes());
+    else if(view==='registro_jornada') body=viewRegistroJornada();
     else body=viewMisPendientes();
     app.innerHTML = shellOp(body);
   } else {
@@ -631,13 +689,15 @@ function renderBase(){
     else if(view==='catalogos') body=viewCatalogos();
     else if(view==='importar') body=canImport()?viewImportar():viewClientes();
     else if(view==='gestion') body=viewGestion();
+    else if(view==='registro_jornada') body=viewRegistroJornada();
     else if(view==='limpieza') body=(typeof limpiezaView==='function'?limpiezaView():viewClientes());
+    else if(view==='cobranza') body=(typeof cobranzaBody==='function'?cobranzaBody():viewClientes());
     else body=viewClientes();
     app.innerHTML = shell(body);
   }
   // modal
   document.getElementById('modal-root').innerHTML = (puntosOpen ? puntosModal() : '') + (delAsk ? delAskModal() : '') + (trashOpen ? trashModal() : '') + (cliPeople ? cliPeopleModal() : '') + (modalTask ? taskModal() : (qm ? quickModal() : '')) + (libModal ? libraryModal() : '') + (wiz ? wizModal() : '') + (subEd ? subEditModal() : '') + (clientPop ? clientPopModal() : '') + (verbInfo ? verbInfoModal() : '') + (expS ? expModal() : '') + (pdfS ? pdfModal() : '') + (mnSum ? mnSumModal() : '') + (mnPreM ? mnPreModal() : '') + (mnAuth ? mnAuthModal() : '') + (joinAsk ? joinAskModal() : '') + (mnNew ? mnNewModal() : '') + (movT ? movTModal() : '') + (movS ? movModal() : '') + (dupS ? dupModal() : '') + (accEd ? accModal() : '') + (copyS ? copyModal() : '') + (depPrev ? depPrevModal() : '') + (lightbox ? lightboxModal() : '');
-  setTimeout(ganttAfter,0);
+  setTimeout(ganttAfter,0); setTimeout(rjSync,0); syncSubnavInd(); requestAnimationFrame(syncSubnavInd);
 }
 function isMiEspacio(){ return view==='op_pendientes'||view==='op_kanban'||view==='op_agenda'||view==='op_desempeno'; }
 function openMiEspacio(){ view='op_pendientes'; opSelTask=null; modalTask=null; render(); }
@@ -648,7 +708,7 @@ function miEspacioBody(){
   else if(view==='op_desempeno') inner=viewMiDesempeno();
   else inner=viewMisPendientes();
   const tab=(v,label,fn)=>`<button class="${view===v?'active':''}" onclick="${fn}">${label}</button>`;
-  return `<div class="subnav">
+  return `<div class="subnav" id="subnav"><span class="subnav-ind" aria-hidden="true"></span>
     ${tab('op_pendientes','Mis pendientes',"go('op_pendientes')")}
     ${tab('op_agenda','Agenda',"openAgenda()")}
     ${tab('op_kanban','Kanban',"openKanban()")}
@@ -780,6 +840,32 @@ function restoreSession(){
     applyRoute(location.hash);   // [URL POR SECCIÓN] si la dirección trae una sección (#/clientes/…), manda sobre lo guardado
     return true; }catch(_){ return false; } }
 function logout(){ if(typeof chStop==='function') chStop(); if(typeof gcalForget==='function') gcalForget(false); if(typeof notionForget==='function') notionForget(); session=null; loginUser=null; loginPin=''; loginErr=''; clearSession(); render(); }
+/* [JORNADAS] Sección dentro de Gestión. La maqueta es un archivo aparte con datos de prueba
+   (no lee ni escribe en Supabase). Se muestra en un marco fijo debajo de la barra, fuera de #app, para que
+   no se recargue (y pierda lo que llevas) cada vez que el portal se vuelve a dibujar. */
+function viewRegistroJornada(){ return '<div class="rj-hueco"></div>'; }
+function rjSync(){
+  const active=(typeof view!=='undefined'&&view==='registro_jornada');
+  try{ document.body.classList.toggle('rj-on', active); }catch(_){}
+  let f=document.getElementById('rj-frame');
+  if(!active){ if(f) f.style.display='none'; return; }
+  if(!f){ f=document.createElement('iframe'); f.id='rj-frame'; f.title='Jornadas'; document.body.appendChild(f); }
+  const ver=((document.querySelector('meta[name="app-version"]')||{}).content||'1');
+  const src='registro-jornada/index.html?embed=1&v='+encodeURIComponent(ver);
+  if(f.getAttribute('src')!==src) f.src=src;
+  const tb=document.querySelector('.topbar'), strip=document.getElementById('jn-strip');
+  /* el marco empieza exactamente donde termina la tira (o la barra si aún no existe) */
+  const top=tb?Math.round(tb.getBoundingClientRect().bottom):0;
+  f.style.top=top+'px'; f.style.height=Math.max(200,innerHeight-top)+'px'; f.style.display='block';
+  /* si la tira cambia de alto (carga del checador, mapa…), el marco se recoloca solo: sin traslapes */
+  if(strip&&window.ResizeObserver){
+    try{
+      if(!window.__rjRO) window.__rjRO=new ResizeObserver(()=>{ try{ rjSync(); }catch(_){} });
+      if(window.__rjObsEl!==strip){ if(window.__rjObsEl) window.__rjRO.unobserve(window.__rjObsEl); window.__rjRO.observe(strip); window.__rjObsEl=strip; }
+    }catch(_){}
+  }
+}
+window.addEventListener('resize',()=>{ if(typeof view!=='undefined'&&view==='registro_jornada') rjSync(); syncSubnavInd(); });
 function shellOp(body){
   return `
     <div class="topbar"><div class="topbar-in">
@@ -788,8 +874,10 @@ function shellOp(body){
         <button class="${view==='op_pendientes'?'active':''}" onclick="go('op_pendientes')">Mis pendientes</button>
         <button class="${view==='op_agenda'?'active':''}" onclick="openAgenda()">Agenda</button>
         <button class="${view==='op_kanban'?'active':''}" onclick="openKanban()">Kanban</button>
+        ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='op_desempeno'?'active':''}" onclick="go('op_desempeno')">Mi desempeño</button>
-        <button class="${view==='limpieza'?'active':''}" onclick="go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">🧹 Orden y limpieza</button>
+        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Jornadas del equipo">Jornadas</button>
+        <button class="${view==='limpieza'?'active':''}" onclick="typeof lzMenuGo==='function'?lzMenuGo():go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">Orden y limpieza${typeof lzMenuBadge==='function'?lzMenuBadge():''}</button>
       </div>
       ${sessionBar()}
     </div></div>
@@ -803,9 +891,11 @@ function shell(body){
       <div class="nav">
         <button class="${isMiEspacio()?'active':''}" onclick="openMiEspacio()">Mi espacio</button>
         <button class="${view==='clientes'||view==='cliente'||view==='proyecto'||view==='wizard'?'active':''}" onclick="go('clientes')">Clientes</button>
+        ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='gestion'?'active':''}" onclick="openGestion()">Gestión</button>
         ${can('catalogos')?`<button class="${view==='catalogos'?'active':''}" onclick="go('catalogos')">Catálogos</button>`:''}
-        <button class="${view==='limpieza'?'active':''}" onclick="go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">🧹 Orden y limpieza</button>
+        <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Jornadas del equipo">Jornadas</button>
+        <button class="${view==='limpieza'?'active':''}" onclick="typeof lzMenuGo==='function'?lzMenuGo():go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">Orden y limpieza${typeof lzMenuBadge==='function'?lzMenuBadge():''}</button>
       </div>
       ${sessionBar()}
     </div></div>
@@ -1225,14 +1315,19 @@ function viewOpKanban(){
   const board=cols.map(col=>`<div class="kb-col"><div class="kb-col-h ${col.cls||''}" ${col.color?`style="border-top:3px solid ${col.color}"`:''}>${col.label} <span class="kb-cnt">${col.tasks.length}</span></div><div class="kb-col-body">${col.tasks.map(kbCard).join('')||'<div class="kb-empty">—</div>'}</div></div>`).join('');
   return `<div class="op-hello"><h2>Kanban del equipo</h2><div class="muted">Tareas por ${kbGroup==='estado'?'estado':'frente'} · ${kbClient?store.client(kbClient).name:'todos los clientes'} · ${kbPerson?store.person(kbPerson).name:'todo el equipo'} · ${tasks.length} en ${kbScopeWord()}</div></div>
     <div class="kb-ctl">
-      <div class="subtoggle"><button class="${kbGroup==='frente'?'on':''}" onclick="setKbGroup('frente')">Por frente</button><button class="${kbGroup==='estado'?'on':''}" onclick="setKbGroup('estado')">Por estado</button></div>
-      <div class="subtoggle"><button class="${kbScope==='dia'?'on':''}" onclick="setKbScope('dia')">Día</button><button class="${kbScope==='semana'?'on':''}" onclick="setKbScope('semana')">Semana</button><button class="${kbScope==='mes'?'on':''}" onclick="setKbScope('mes')">Mes</button></div>
-      <div class="kb-month"><button onclick="kbShift(-1)" title="Anterior">‹</button><span class="kb-month-lbl">${R.label}</span><button onclick="kbShift(1)" title="Siguiente">›</button></div>
-      <button class="btn ghost sm" onclick="kbToday()">Hoy</button>
-      <label class="filt"><span class="glabel">Cliente</span><select class="filter-val" onchange="setKbClient(this.value)">${cliOpts}</select></label>
-      <label class="filt"><span class="glabel">Proyecto</span><select class="filter-val" onchange="setKbProject(this.value)">${projOpts}</select></label>
-      <label class="filt"><span class="glabel">Persona</span><select class="filter-val" onchange="setKbPerson(this.value)">${persOpts}</select></label>
-      ${kbGroup==='frente'&&(kbNDone||!kbHideDone)?`<button class="btn ghost sm" style="margin-left:auto" onclick="toggleKbDone()">${kbHideDone?'👁 Mostrar hechas ('+kbNDone+')':'🙈 Ocultar hechas'}</button>`:''}<button class="btn sm" ${kbGroup==='frente'&&(kbNDone||!kbHideDone)?'':'style="margin-left:auto"'} onclick="openKbTask()">+ Nueva tarea</button>
+      <div class="kb-ctl-row">
+        <div class="subtoggle"><button class="${kbGroup==='frente'?'on':''}" onclick="setKbGroup('frente')">Por frente</button><button class="${kbGroup==='estado'?'on':''}" onclick="setKbGroup('estado')">Por estado</button></div>
+        <div class="subtoggle"><button class="${kbScope==='dia'?'on':''}" onclick="setKbScope('dia')">Día</button><button class="${kbScope==='semana'?'on':''}" onclick="setKbScope('semana')">Semana</button><button class="${kbScope==='mes'?'on':''}" onclick="setKbScope('mes')">Mes</button></div>
+        <div class="kb-month"><button onclick="kbShift(-1)" title="Anterior">‹</button><span class="kb-month-lbl">${R.label}</span><button onclick="kbShift(1)" title="Siguiente">›</button></div>
+        <button class="btn ghost sm" onclick="kbToday()">Hoy</button>
+        <div class="kb-actions"><button class="btn sm" onclick="openKbTask()">+ Nueva tarea</button></div>
+      </div>
+      <div class="kb-ctl-row">
+        <label class="filt"><span class="glabel">Cliente</span><select class="filter-val" onchange="setKbClient(this.value)">${cliOpts}</select></label>
+        <label class="filt"><span class="glabel">Proyecto</span><select class="filter-val" onchange="setKbProject(this.value)">${projOpts}</select></label>
+        <label class="filt"><span class="glabel">Persona</span><select class="filter-val" onchange="setKbPerson(this.value)">${persOpts}</select></label>
+        ${kbGroup==='frente'&&(kbNDone||!kbHideDone)?`<div class="kb-actions"><button class="btn ghost sm" onclick="toggleKbDone()">${kbHideDone?'👁 Mostrar hechas ('+kbNDone+')':'🙈 Ocultar hechas'}</button></div>`:''}
+      </div>
     </div>
     <div class="kb-board">${board||`<div class="muted" style="padding:20px">Sin tareas en ${kbScopeWord()}.</div>`}</div>`;
 }
@@ -1442,11 +1537,13 @@ function viewGestion(){
       <button class="gf-chip gf-new" onclick="openGestFilterForm()">+ Nueva vista</button>
     </div>
     <div class="kb-ctl">
-      <label class="filt"><span class="glabel">Proyecto</span><select class="filter-val" onchange="setGestProject(this.value)">${projOpts}</select></label>
-      <label class="filt"><span class="glabel">Persona</span><select class="filter-val" onchange="setGestPerson(this.value)">${persOpts}</select></label>
-      <label class="filt"><span class="glabel">Estado</span><select class="filter-val" onchange="setGestEstado(this.value)"><option value="">Todos</option><option value="hecha" ${gestEstado==='hecha'?'selected':''}>✓ Realizadas</option><option value="vencida" ${gestEstado==='vencida'?'selected':''}>⚠️ Vencidas y pendientes</option><option value="plan" ${gestEstado==='plan'?'selected':''}>Planeadas / en curso</option></select></label>
-      <div class="kb-month"><button onclick="gestShift(-1)" title="Anterior">‹</button><span class="kb-month-lbl">${gestRangeLabel(R)}</span><button onclick="gestShift(1)" title="Siguiente">›</button></div>
-      <button class="btn sm" style="margin-left:auto" onclick="openKbTask()">+ Tarea</button>
+      <div class="kb-ctl-row">
+        <div class="kb-month"><button onclick="gestShift(-1)" title="Anterior">‹</button><span class="kb-month-lbl">${gestRangeLabel(R)}</span><button onclick="gestShift(1)" title="Siguiente">›</button></div>
+        <label class="filt"><span class="glabel">Proyecto</span><select class="filter-val" onchange="setGestProject(this.value)">${projOpts}</select></label>
+        <label class="filt"><span class="glabel">Persona</span><select class="filter-val" onchange="setGestPerson(this.value)">${persOpts}</select></label>
+        <label class="filt"><span class="glabel">Estado</span><select class="filter-val" onchange="setGestEstado(this.value)"><option value="">Todos</option><option value="hecha" ${gestEstado==='hecha'?'selected':''}>✓ Realizadas</option><option value="vencida" ${gestEstado==='vencida'?'selected':''}>⚠️ Vencidas y pendientes</option><option value="plan" ${gestEstado==='plan'?'selected':''}>Planeadas / en curso</option></select></label>
+        <div class="kb-actions"><button class="btn sm" onclick="openKbTask()">+ Tarea</button></div>
+      </div>
     </div>
     ${(gestSub==='cal'||gestSub==='citas')?tipoLegend():''}
     ${body}`;
@@ -2225,7 +2322,7 @@ function quickModal(){
       <div class="field row"><div><label>Inicio</label><input id="qm-start" type="date" value="${p2.startDate||''}"></div>
         <div><label>Cierre</label><input id="qm-end" type="date" value="${p2.endDate||''}"></div></div>
       <div class="field"><label>¿Qué PM verán este proyecto?</label>${pmPickHtml(p2.pmIds,'qm-pm')}</div>
-      <div class="hint">Editar el precio no toca el calendario de pagos (ese lo manejas aparte). Tip: puedes usar el total programado como precio.</div>
+      <div class="hint">Si cambias <b>Inicio</b> o <b>Día de pago</b>, los vencimientos pendientes se recalculan en meses consecutivos. Las facturas ya cargadas o con abonos no se tocan.</div>
       <div class="wiz-actions"><button class="btn ghost" style="margin-right:auto;color:#c0392b" onclick="openProjectDel('${qm.pid}')">🗑️ Eliminar proyecto</button>${p2.status==='cancelled'?(isDireccion()?`<button class="btn ghost" style="color:#1f6b45;border-color:#b9e0c9" onclick="projectReactivate('${qm.pid}')">↩ Reactivar servicio</button>`:''):`<button class="btn ghost" style="color:#1f6b45;border-color:#b9e0c9" onclick="setProjectStatus('${qm.pid}','${p2.status==='concluded'?'active':'concluded'}')">${p2.status==='concluded'?'↩ Reabrir proyecto':'✅ Concluir proyecto'}</button>${isDireccion()&&p2.status!=='concluded'?`<button class="btn ghost" style="color:#c0392b;border-color:#e3b1ab" onclick="openProjectCancel('${qm.pid}')">⛔ Cancelar servicio</button>`:''}`}<button class="btn ghost" onclick="closeQM()">Cancelar</button><button class="btn" onclick="saveProjectEdit()">Guardar</button></div>`;
   } else if(qm.kind==='proyectoDel'){
     const p2=store.project(qm.pid), st=store.projectStats(qm.pid);
@@ -2518,7 +2615,7 @@ function deleteClient(cid){ if(!can('clientes')) return; const c=store.client(ci
   if(!confirm('¿Eliminar definitivamente a «'+c.name+'»? Se borran también sus contactos y accesos. No se puede deshacer.')) return;
   qm=null; store.removeClient(cid); shareToast('🗑 Cliente eliminado'); go('clientes'); }
 function openClientEdit(cid){qm={kind:'clienteEdit',cid};render();}
-function saveClientEdit(){const n=val('qm-name');if(!n){alert('El cliente necesita un nombre.');return;}store.updateClient(qm.cid,{name:n,razon:val('qm-razon'),rfc:val('qm-rfc'),location:val('qm-loc'),ubicaciones:ubCollect(),web:val('qm-web'),ig:val('qm-ig'),fb:val('qm-fb'),youtube:val('qm-yt'),tiktok:val('qm-tt'),linkedin:val('qm-in'),otro:val('qm-otro'),generalResponsibleId:val('qm-resp2')||null,logo:val('qm-logo')||'',tipo:val('qm-tipo')==='interno'?'interno':'externo'});qm=null;render();}
+function saveClientEdit(){const n=val('qm-name');if(!n){alert('El cliente necesita un nombre.');return;}const c0=store.client(qm.cid)||{};const fiscalCambia=(c0.rfc||'')!==(val('qm-rfc')||'')||(c0.razon||'')!==(val('qm-razon')||'')||(c0.location||'')!==(val('qm-loc')||'');if(fiscalCambia&&typeof cobCanAjustes==='function'&&!cobCanAjustes()){alert('Tu perfil no puede editar los datos fiscales: solo Estrella puede ajustar el contrato y el esquema fiscal.');return;}store.updateClient(qm.cid,{name:n,razon:val('qm-razon'),rfc:val('qm-rfc'),location:val('qm-loc'),ubicaciones:ubCollect(),web:val('qm-web'),ig:val('qm-ig'),fb:val('qm-fb'),youtube:val('qm-yt'),tiktok:val('qm-tt'),linkedin:val('qm-in'),otro:val('qm-otro'),generalResponsibleId:val('qm-resp2')||null,logo:val('qm-logo')||'',tipo:val('qm-tipo')==='interno'?'interno':'externo'});qm=null;render();}
 function openContactForm(cid){qm={kind:'contacto',cid};render();}
 function readPortalFields(exceptPid,name){ const user=(val('qm-pu')||'').trim(), code=(val('qm-pc')||'').trim(); if(!user&&!code) return {ok:true,portal:null}; if(!cpValidateUser(name,user,code,exceptPid)) return {ok:false}; return {ok:true,portal:{user,code,rol:val('qm-pr')==='admin'?'admin':'colab',activo:!!(document.getElementById('qm-pa')||{}).checked}}; }
 function saveContact(){const n=val('qm-name');if(!n){alert('El contacto necesita un nombre.');return;}const pf=readPortalFields(null,n);if(!pf.ok)return;store.addClientPerson(qm.cid,{name:n,phone:val('qm-phone'),email:val('qm-email'),role:val('qm-crole'),birthday:val('qm-bday'),photo:val('qm-cphoto')||'',portal:pf.portal});qm=null;render();}
@@ -2581,7 +2678,7 @@ function openScoreEdit(pid,sid){qm={kind:'scoreEdit',pid,sid};render();}
 function saveScore(){const u=val('qm-scurl');if(!u){alert('Pon el link del scorecard.');return;}store.addScorecard(qm.pid,val('qm-sctitle'),u,val('qm-scdate'));qm=null;render();}
 function saveScoreEdit(){const u=val('qm-scurl');if(!u){alert('Pon el link del scorecard.');return;}store.updateScorecard(qm.pid,qm.sid,{title:val('qm-sctitle'),url:u,date:val('qm-scdate')});qm=null;render();}
 function delScore(pid,sid){if(confirm('¿Eliminar este scorecard?')){store.removeScorecard(pid,sid);render();}}
-function saveProjectEdit(){const nm=(val('qm-pname')||'').trim(); if(!nm){alert('El proyecto necesita un nombre.');return;} store.updateProject(qm.pid,{name:nm,price:+val('qm-price')||0,monthlyPay:+val('qm-monthly')||0,months:+val('qm-months')||0,paymentDay:+val('qm-payday')||1,startDate:val('qm-start'),endDate:val('qm-end'),pmIds:pmPickRead('qm-pm')});qm=null;render();}
+function saveProjectEdit(){const nm=(val('qm-pname')||'').trim(); if(!nm){alert('El proyecto necesita un nombre.');return;} const pid=qm.pid; const pOld=store.project(pid)||{}; const newStart=val('qm-start'), newDay=+val('qm-payday')||1; const fechasCambian=(pOld.startDate||'')!==newStart||(+pOld.paymentDay||1)!==newDay; const nPrice=+val('qm-price')||0, nMonthly=+val('qm-monthly')||0, nMonths=+val('qm-months')||0; const contratoCambia=(+pOld.price||0)!==nPrice||(+pOld.monthlyPay||0)!==nMonthly||(+pOld.months||0)!==nMonths||fechasCambian; if(contratoCambia&&typeof cobCanAjustes==='function'&&!cobCanAjustes()){alert('Tu perfil no puede editar el contrato: solo Estrella puede ajustar el contrato y el esquema fiscal.');return;} store.updateProject(pid,{name:nm,price:nPrice,monthlyPay:nMonthly,months:nMonths,paymentDay:newDay,startDate:newStart,endDate:val('qm-end'),pmIds:pmPickRead('qm-pm')}); qm=null; const moved=(fechasCambian&&typeof cobRegenPending==='function')?cobRegenPending(pid):0; if(moved&&typeof cobAudit==='function'){ const p2=store.project(pid)||{}; cobAudit('Actualizó fechas del contrato',(p2.name||'')+' · '+moved+' vencimiento(s) recalculado(s)',{projectId:pid,clientId:p2.clientId}); } if(moved) shareToast('Contrato actualizado · '+moved+' fecha(s) recalculada(s).'); render();}
 function toggleSvc(id){ svcOpen[id]=!svcOpen[id]; render(); }
 function toggleTeam(key){ teamOpen[key]=(teamOpen[key]!==true); render(); }
 function openSvcForm(){qm={kind:'servicio'};render();}
@@ -3142,7 +3239,7 @@ function viewCatalogos(){
     ['🛠️','Taller de catálogos abierto','Escoge una pestaña para crear o ajustar lo que usa todo el portal. Lo que hagas aquí lo heredan los proyectos nuevos.']];
   const em=EMPTY[catEmptyN%EMPTY.length];
   panes.serv_etq=()=>`<div class="subtoggle"><button class="${svcSec==='servicios'?'on':''}" onclick="setSvcSec('servicios')">Servicios</button><button class="${svcSec==='etiquetas'?'on':''}" onclick="setSvcSec('etiquetas')">Etiquetas</button></div>`+panes[svcSec]();
-  const body=catTab&&panes[catTab]?panes[catTab]():`<div class="cat-empty"><div class="cat-empty-i">${em[0]}</div><b>${em[1]}</b><p>${em[2]}</p></div>`;
+  const body=catTab&&panes[catTab]?panes[catTab]():(typeof window.lgCatalogCard==='function'?window.lgCatalogCard():`<div class="cat-empty"><div class="cat-empty-i">${em[0]}</div><b>${em[1]}</b><p>${em[2]}</p></div>`);
   return `<div class="subnav">${bars}</div><div class="op-hello"><h2>Catálogos</h2><div class="muted">La base reutilizable. Los <b>Servicios</b> son plantillas: al crear un proyecto precargan sus frentes y tareas.</div></div>
     ${body}`;
 }
@@ -3203,6 +3300,7 @@ function setLoginBgFile(input){ const f=input.files&&input.files[0]; if(!f) retu
   });
 }
 function resetLoginBg(){ if(confirm('¿Restaurar el fondo por defecto?')){ store.setSetting('loginBg',null); render(); } }
+
 function selectOpTask(id){ const off=(opSelTask===id); opSelTask=off?null:id; draftAtt=[];draftMentions=[];subView='list'; hiClear();
   if(!off){ const t=store.task(id); const mine=t?(t.subtasks||[]).filter(x=>!x.done&&subInvolves(x,currentUser)).map(x=>x.id):[];   // lo que me toca se resalta en azul a la derecha
     if(mine.length){ hiSub={tid:id,ids:mine}; const c=subCollapsedMap(); let ch=false; mine.forEach(sid=>{ const sb=t.subtasks.find(x=>x.id===sid); if(sb&&sb.parentId){ const par=t.subtasks.find(x=>x.id===sb.parentId); if(c[sb.parentId]===undefined?!!(par&&par.isSeries):c[sb.parentId]){ c[sb.parentId]=0; ch=true; } } }); if(ch){ try{ localStorage.setItem('subCollapsed',JSON.stringify(c)); }catch(_){} } } }
@@ -3319,10 +3417,13 @@ function syncIsBusy(){
 }
 function renderKeepScroll(){
   if(selActive()){ syncDirty=true; return; }   // no borrar el texto que el usuario está seleccionando/copiando
-  const sel='.op-left,.op-right,.ag-left,.ag-right,.lib-det,.lib-side,.modal,.modal-card,.m-body,.gantt-wrap,.ga-scroll,.task-panel,.kb-board,.ag-cal,.gc-grid,.g-scroll';
-  const y=window.scrollY; const saved=[...document.querySelectorAll(sel)].map(e=>({cls:e.className,top:e.scrollTop,left:e.scrollLeft}));
+  const sel='.op-left,.op-right,.ag-left,.ag-right,.lib-det,.lib-side,.modal,.modal-card,.m-body,.gantt-wrap,.ga-scroll,.task-panel,.kb-board,.ag-cal,.gc-grid,.g-scroll,.cob-plan-wrap,.cob-cli-scroll,.cob-tbl-wrap,.cob-audit,.cob-dia-list,.cob-bank-sec-b,.cob-modal-body,.cob-dd-menu';
+  const y=window.scrollY; const saved=[]; const seen={};
+  [...document.querySelectorAll(sel)].forEach(e=>{ const k=e.className+'#'+(seen[e.className]=(seen[e.className]||0)+1); saved.push({k,top:e.scrollTop,left:e.scrollLeft}); });
   render();
-  [...document.querySelectorAll(sel)].forEach((e,i)=>{ const o=saved[i]; if(o&&o.cls===e.className){ e.scrollTop=o.top; e.scrollLeft=o.left; } });
+  const byKey={}; saved.forEach(o=>{ byKey[o.k]=o; });
+  const seen2={};
+  [...document.querySelectorAll(sel)].forEach(e=>{ const k=e.className+'#'+(seen2[e.className]=(seen2[e.className]||0)+1); const o=byKey[k]; if(o){ e.scrollTop=o.top; e.scrollLeft=o.left; } });
   window.scrollTo(0,y);
 }
 async function syncTables(set){
@@ -3336,19 +3437,28 @@ async function syncTables(set){
     if(want('clientes')&&typeof dbLoadClientes==='function') jobs.clients=dbLoadClientes();
     if(want('personal')&&typeof dbLoadPersonal==='function') jobs.staff=dbLoadPersonal();
     if(want('etiquetas')&&typeof dbLoadTags==='function') jobs.tags=dbLoadTags();
+    if(want('gastos')&&typeof dbLoadGastos==='function'&&typeof cobGastosOpen!=='undefined'&&cobGastosOpen) jobs.gastos=dbLoadGastos();
     if(set.has('all')){ jobs.perfiles=dbLoadPerfiles(); perfRetry(); if(typeof dbLoadMcpAccesos==='function') jobs.mcpAccesos=dbLoadMcpAccesos(); }
     const keys=Object.keys(jobs); const vals=await Promise.all(keys.map(k=>jobs[k])); const got={}; keys.forEach((k,i)=>got[k]=vals[i]);
     if(lastLocalWrite>t0-1500) return;          // acabas de guardar algo: no lo pises, el siguiente ciclo lo trae
-    let changed=false; const put=(k,v)=>{ if(JSON.stringify(store.d[k])!==JSON.stringify(v)){ store.d[k]=v; changed=true; } };
+    let changed=false; const changedKeys=new Set();
+    const put=(k,v)=>{ if(JSON.stringify(store.d[k])!==JSON.stringify(v)){ store.d[k]=v; changed=true; changedKeys.add(k); } };
     if(got.comments){ const prev={}; (store.d.comments||[]).forEach(c=>{ if(c.attachments!==undefined) prev[c.id]=c.attachments; }); got.comments.forEach(c=>{ if(c.attachments===undefined&&prev[c.id]!==undefined) c.attachments=prev[c.id]; }); }
     if(got.tasks) put('tasks',got.tasks); if(got.comments) put('comments',got.comments); if(got.payments) put('payments',got.payments);
     if(got.pr){ put('projects',got.pr.projects); put('frentes',got.pr.frentes); put('etapas',got.pr.etapas); }
-    if(got.clients) put('clients',got.clients); if(got.staff) put('staff',got.staff); if(got.tags) put('tags',got.tags); if(got.perfiles&&!perfDirty){ const b=JSON.stringify(store.d.perfiles||[]); put('perfiles',got.perfiles); if(b!==JSON.stringify(got.perfiles)) perfVer++; } if(got.mcpAccesos) put('mcpAccesos',got.mcpAccesos);
+    if(got.clients) put('clients',got.clients); if(got.staff) put('staff',got.staff); if(got.tags) put('tags',got.tags); if(got.gastos) put('gastos',got.gastos); if(got.perfiles&&!perfDirty){ const b=JSON.stringify(store.d.perfiles||[]); put('perfiles',got.perfiles); if(b!==JSON.stringify(got.perfiles)) perfVer++; } if(got.mcpAccesos) put('mcpAccesos',got.mcpAccesos);
     if(!changed) return;
     if((got.tasks||got.pr)&&typeof gcalPushSoon==='function') gcalPushSoon();   // [GOOGLE · SYNC 2026-11-26] sesiones que te registró otra persona (u otro navegador) salen a tu Google Calendar
     if(modalTask&&!store.task(modalTask)){ modalTask=null; editingTask=null; }
     if(opSelTask&&!store.task(opSelTask)) opSelTask=null;
     if(selProject&&!store.project(selProject)){ selProject=null; if(view==='proyecto') view=isColab()?'op_pendientes':'clientes'; }
+    /* Cobranza en vivo sin parpadeo: si lo que cambió no se muestra en Cobranza
+       (tareas, comentarios, etiquetas…), no se repinta la pantalla completa. */
+    if(view==='cobranza'&&session){
+      const cobKeys=['payments','clients','projects','frentes','etapas','staff','perfiles','gastos'];
+      const relevant=[...changedKeys].some(k=>cobKeys.indexOf(k)>=0);
+      if(!relevant){ setTimeout(()=>{ try{ notifUpdate(); }catch(_){} },0); return; }
+    }
     syncDirty=true; syncFlush();
   }catch(e){ console.warn('Sync:',e&&e.message||e); }
   finally{ syncBusy=false; }
@@ -3357,10 +3467,13 @@ function syncFlush(){ if(!syncDirty||(!session&&!clientSess)) return; if(syncIsB
 function startSync(){
   if(syncTimer) return;
   syncTimer=setInterval(()=>{ if((!session&&!clientSess)||document.hidden) return; syncTick++; const slow=(syncTick%5===0);
-    syncTables(new Set(slow?['all']:['tareas','comentarios'])); if(session){ if(runAllCycles()) syncDirty=true; if(runAllSeries()) syncDirty=true; } syncFlush(); },SYNC_FAST_MS);
+    const set=slow?['all']:(view==='cobranza'?['tareas','comentarios','pagos']:['tareas','comentarios']);
+    syncTables(new Set(set));
+    if(session){ if(runAllCycles()&&view!=='cobranza') syncDirty=true; if(runAllSeries()&&view!=='cobranza') syncDirty=true; }
+    syncFlush(); },SYNC_FAST_MS);
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) syncTables(new Set(['all'])); });
   // Realtime (acelera la entrega si la publicación está activada en Supabase; el sondeo de arriba garantiza el máximo de 3 s)
-  try{ if(sb.channel){ rtChannel=sb.channel('nuwek-live'); ['tareas','comentarios','proyectos','frentes','etapas','pagos','clientes','personal','etiquetas'].forEach(tb=>{
+  try{ if(sb.channel){ rtChannel=sb.channel('nuwek-live'); ['tareas','comentarios','proyectos','frentes','etapas','pagos','clientes','personal','etiquetas','gastos'].forEach(tb=>{
       rtChannel.on('postgres_changes',{event:'*',schema:'public',table:tb},()=>{ clearTimeout(rtDebounce); rtDebounce=setTimeout(()=>syncTables(new Set([tb==='frentes'||tb==='etapas'?'proyectos':tb])),350); }); });
     rtChannel.subscribe(st=>{ if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){ try{ sb.removeChannel(rtChannel); }catch(_){} } }); } }catch(e){ console.warn('Realtime no disponible:',e&&e.message||e); }
 }
@@ -3495,7 +3608,8 @@ function notifItems(){
   const tu=pendingTurno().map(x=>({id:'r:'+x.s.id+':'+x.tu.ts,type:'r',ts:x.tu.ts,s:x.s,t:x.t,tu:x.tu,tid:x.t.id}));
   const rc=pendingRecovery().map(x=>({id:'q:'+x.p.id+':'+x.ts,type:'q',ts:x.ts,c:x.c,p:x.p,tid:''}));
   const cr=pendingClientResp().map(x=>({id:'c:'+x.s.id+':'+x.last.id,type:'c',ts:x.last.ts,s:x.s,t:x.t,last:x.last,tid:x.t.id}));
-  return m.concat(tm,cr,tu,rc).sort((a,b)=>a.ts<b.ts?1:-1); }
+  const cb=(typeof cobReminderItems==='function')?cobReminderItems():[];  // recordatorios de cobranza (vencidos / hoy / mañana)
+  return m.concat(tm,cr,tu,rc,cb).sort((a,b)=>a.ts<b.ts?1:-1); }
 function notifUpdate(){
   const r=notifRoot(); if(!session){ r.innerHTML=''; notifSeen=null; return; }
   const list=notifItems(); const ids=list.map(x=>x.id); const me=store.person(currentUser);
@@ -3509,11 +3623,13 @@ function notifUpdate(){
     if(it.type==='q'){ return `<div class="nf-it"><span class="nf-av" style="background:#6b4fc9">🔑</span><div class="nf-tx"><div class="nf-h"><b>${mdEsc(it.p.name)}</b> pidió recuperar su código <span class="muted">· ${ago(it.ts)}</span></div><div class="nf-t">${mdEsc(it.c.name)} · usuario ${mdEsc(it.p.portal.user)}</div><div class="nf-s"><a style="cursor:pointer;color:#1f7a44;font-weight:700" onclick="event.stopPropagation();resetClientCode('${it.c.id}','${it.p.id}')">↺ Restablecer a ${RESET_CODE}</a></div></div><button class="nf-ok" title="Descartar" onclick="event.stopPropagation();dismissRecovery('${it.c.id}','${it.p.id}')">✓</button></div>`; }
     if(it.type==='r'){ const when=[it.s.date?dLabel(it.s.date):'',it.s.time||''].filter(Boolean).join(' · ');
       return `<div class="nf-it" onclick="goNotif('${it.t.id}','${it.s.id}')"><span class="nf-av" style="background:#e7b800">🔔</span><div class="nf-tx"><div class="nf-h"><b>Ya te toca</b> <span class="muted">· ${ago(it.ts)}</span></div><div class="nf-t">${mdEsc(it.s.name)}</div><div class="nf-s">Terminó «${mdEsc(it.tu.predName||'la actividad anterior')}» · ${mdEsc(it.t.name)}${when?' · '+mdEsc(when):''}</div></div><button class="nf-ok" title="Enterado" onclick="event.stopPropagation();ackTurno('${it.t.id}','${it.s.id}')">✓</button></div>`; }
+    if(it.type==='cob'){ const x=it.x, bg=x.tipo==='vencida'?'#B84A33':(x.tipo==='hoy'?'#A9760F':'#3D6FA8');
+      return `<div class="nf-it" onclick="goCobInv('${x.payId}')"><span class="nf-av" style="background:${bg}">${x.tipo==='vencida'?'💰':(x.tipo==='hoy'?'📌':'🌅')}</span><div class="nf-tx"><div class="nf-h"><b>${mdEsc(x.cliente)}</b> · ${mdEsc(it.label)}</div><div class="nf-t">${mdEsc(x.proyecto)} · ${money(x.monto)}</div><div class="nf-s">Vencimiento ${mdEsc(x.due)} · clic para abrir la factura</div></div></div>`; }
     const a=store.person(it.by); const when=[it.s.date?dLabel(it.s.date):'',it.s.time||''].filter(Boolean).join(' · ');
     return `<div class="nf-it" onclick="goNotif('${it.t.id}','${it.s.id}')">${notifAvatar(a)}<div class="nf-tx"><div class="nf-h"><b>${mdEsc(a.name||'')}</b> te agregó como participante <span class="muted">· ${ago(it.ts)}</span></div><div class="nf-t">🫱🏽‍🫲🏾 ${mdEsc(it.s.name)}</div><div class="nf-s">${mdEsc(it.t.name)}${when?' · '+mdEsc(when):''}</div></div><button class="nf-ok" title="Ya la vi y la atendí" onclick="event.stopPropagation();ackTeam('${it.t.id}','${it.s.id}')">✓</button></div>`; }).join('');
   r.innerHTML=`${notifOpen?`<div class="nf-pop"><div class="nf-pop-h">Pendientes por atender <span class="nf-cnt">${list.length}</span></div><div class="nf-list">${items||'<div class="nf-empty">🎉 Nada pendiente</div>'}</div></div>`:''}
     <button class="nf-fab${fresh.length?' pulse':''}" onclick="event.stopPropagation();toggleNotif()" title="${list.length?list.length+' pendiente(s) por atender':'Nada pendiente'} (F9)">${notifAvatar(me)}${list.length?`<span class="nf-badge">${list.length>99?'99+':list.length}</span>`:''}</button>`;
-  if(fresh.length){ const f=fresh[0]; if(f.type==='q'){ notifToast('🔑 '+f.p.name+' ('+f.c.name+') pidió recuperar su código',f.tid); } else if(f.type==='r'){ notifToast('🔔 Ya te toca «'+f.s.name+'» (terminó «'+(f.tu.predName||'la anterior')+'»)',f.tid,f.s.id); } else if(f.type==='c'){ notifToast('El cliente '+(f.last.estado==='confirmado'?'confirmó':f.last.estado==='cancelado'?'canceló':'pidió reprogramar')+' «'+f.s.name+'»',f.tid,f.s.id); } else { const who=store.person(f.type==='m'?f.cm.userId:f.by).name||'Alguien'; notifToast(f.type==='m'?(who+' te mencionó en «'+store.task(f.tid).name+'»'):(who+' te agregó como participante en «'+f.s.name+'»'), f.tid, f.type==='m'?undefined:f.s.id); } }
+  if(fresh.length){ const f=fresh[0]; if(f.type==='q'){ notifToast('🔑 '+f.p.name+' ('+f.c.name+') pidió recuperar su código',f.tid); } else if(f.type==='r'){ notifToast('🔔 Ya te toca «'+f.s.name+'» (terminó «'+(f.tu.predName||'la anterior')+'»)',f.tid,f.s.id); } else if(f.type==='c'){ notifToast('El cliente '+(f.last.estado==='confirmado'?'confirmó':f.last.estado==='cancelado'?'canceló':'pidió reprogramar')+' «'+f.s.name+'»',f.tid,f.s.id); } else if(f.type==='cob'&&typeof cobNotifToast==='function'){ cobNotifToast('🔔 '+f.x.cliente+': '+f.label+' · '+money(f.x.monto),f.x.payId); } else { const who=store.person(f.type==='m'?f.cm.userId:f.by).name||'Alguien'; notifToast(f.type==='m'?(who+' te mencionó en «'+store.task(f.tid).name+'»'):(who+' te agregó como participante en «'+f.s.name+'»'), f.tid, f.type==='m'?undefined:f.s.id); } }
 }
 function notifToast(msg,tid,sid){ const t=document.createElement('div'); t.className='nf-toast'; t.textContent='👋 '+msg; t.onclick=()=>{ t.remove(); goNotif(tid,sid); }; notifRoot().appendChild(t); setTimeout(()=>t.remove(),6000); }
 function toggleNotif(){ notifOpen=!notifOpen; if(notifOpen) fabFront('nf'); notifUpdate(); }
@@ -4748,6 +4864,7 @@ const PERM_KEYS=[
   ['log','Ver el Log','Ver el historial de cambios de cada tarea.'],
   ['finanzas','Finanzas y KPIs','Ver KPIs de los proyectos y las finanzas por cliente.'],
   ['catalogos','Catálogos','Entrar a Catálogos (servicios, personal, etiquetas, accesos…).'],
+  ['ui.theme.manage','Administrar apariencia','Implementar o revertir Liquid Glass Pro en todo el sistema.'],
   ['minuta','Tomar minutas','Iniciar una minuta con su código y tomar notas.'],
   ['minutaEditar','Editar minutas cerradas','Editar una minuta ya cerrada o tomar una que otra persona dejó abierta.'],
   ['minutaEliminar','Eliminar minutas','Borrar minutas.'],
@@ -5282,12 +5399,12 @@ function citasHistorialHtml(c,cp){
   return `<div class="sec-title"><h2>📅 Citas${typeof notionChip==='function'?notionChip():''}</h2></div>${(anyCli||citaF.emp)?`${fil}<div class="lib-split"><div class="lib-side">${fichas}</div><div class="lib-det">${det}</div></div>`:'<div class="muted">Este cliente aún no tiene citas. Se crean al agregar participantes del cliente (🫱🏽‍🫲🏾) a una subtarea.</div>'}`; }
 
 /* ================== FINANZAS POR CLIENTE (solo Dirección): programado · facturado · cobrado parcialmente · cobrado · conciliado ================== */
-const PAY_ST={programado:{t:'Programado',c:'#6b7a73',bg:'#eef0ec'},facturado:{t:'Facturado',c:'#2f5fa8',bg:'#eaf1fb'},parcial:{t:'Cobrado parcialmente',c:'#9a7a00',bg:'#fff7e0'},cobrado:{t:'Cobrado',c:'#1f7a44',bg:'#e8f6ee'},conciliado:{t:'Conciliado',c:'#5b4fc9',bg:'#efecfb'}};
+const PAY_ST={programado:{t:'Programado',c:'#6b7a73',bg:'#eef0ec'},facturado:{t:'Facturado',c:'#2f5fa8',bg:'#eaf1fb'},parcial:{t:'Cobrado parcialmente',c:'#9a7a00',bg:'#fff7e0'},cobrado:{t:'Cobrado',c:'#1f7a44',bg:'#e8f6ee'},conciliado:{t:'Conciliado',c:'#5b4fc9',bg:'#efecfb'},cancelada:{t:'Cancelada',c:'#8a9a93',bg:'#eef0ec'}};
 function canSeeFinance(){ return can('finanzas'); }
 function payEstado(x){ return x.estado||(x.paid?'cobrado':'programado'); }
 function payCobrado(x){ const e=payEstado(x); if(e==='cobrado'||e==='conciliado') return x.cobro&&x.cobro.monto!=null?+x.cobro.monto:(+x.amount||0); if(e==='parcial') return +(x.cobro&&x.cobro.monto)||0; return 0; }
-function paySaldo(x){ return Math.max(0,(+x.amount||0)-payCobrado(x)); }
-function payVencido(x){ const e=payEstado(x); return (e!=='cobrado'&&e!=='conciliado')&&x.dueDate&&x.dueDate<todayISO()&&paySaldo(x)>0; }
+function paySaldo(x){ if(x.cancelacion&&x.cancelacion.fecha) return 0; return Math.max(0,(+x.amount||0)-payCobrado(x)-(+x.arrastre||0)); }
+function payVencido(x){ const e=payEstado(x); return (e!=='cobrado'&&e!=='conciliado'&&e!=='cancelada')&&x.dueDate&&x.dueDate<todayISO()&&paySaldo(x)>0; }
 let finSel=null;
 function selectFinGrp(k){ finSel=(finSel===k?null:k); render(); }
 function payRowHtml(x,p,cp){ const e=payEstado(x), st=PAY_ST[e]; const det=[];
@@ -5682,8 +5799,8 @@ window.addEventListener('hashchange',()=>{ const ss=takeSesionHash(); if(ss){ pu
    - Al moverte, la URL cambia sola (sirven Atrás / Adelante del navegador).
    - Al recargar o abrir el link (con sesión), abre esa misma sección.
    - No toca los links compartidos #/tarea/… ni #/sesion/…, ni el portal de clientes. */
-const ROUTE_SLUG={op_pendientes:'mis-pendientes',op_agenda:'agenda',op_kanban:'kanban',op_desempeno:'mi-desempeno',clientes:'clientes',catalogos:'catalogos',importar:'importar',gestion:'gestion',limpieza:'orden-y-limpieza'};
-const ROUTE_COLAB=['op_pendientes','op_agenda','op_kanban','op_desempeno','proyecto','limpieza'];
+const ROUTE_SLUG={op_pendientes:'mis-pendientes',op_agenda:'agenda',op_kanban:'kanban',op_desempeno:'mi-desempeno',clientes:'clientes',catalogos:'catalogos',importar:'importar',gestion:'gestion',limpieza:'orden-y-limpieza',registro_jornada:'registro-jornada'};
+const ROUTE_COLAB=['op_pendientes','op_agenda','op_kanban','op_desempeno','proyecto','limpieza','registro_jornada'];
 const ROUTE_GEST=['cal','asig','citas','min','daily','dir'];
 let _routeFirst=true, _routeReplace=false;
 function routeEnc(x){ return encodeURIComponent(String(x)); }

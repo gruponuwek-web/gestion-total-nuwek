@@ -152,6 +152,7 @@ function gcalConnectServer(then,uid,first){
 /* pide el permiso a Google; then() corre cuando ya hay token válido */
 function gcalConnect(then){
   gcalSync(); if(!gcalWho()) return;
+  if(location.protocol==='file:'){ gcal.err='Este portal está abierto como archivo (file://) y Google no autoriza ese origen. Ábrelo en http://localhost:8080 o en el sitio publicado; presiona «Ayuda» para ver los pasos.'; gcalRefreshUI(); return; }
   if(!(window.google&&google.accounts&&google.accounts.oauth2)){ gcal.err='Google aún no termina de cargar. Intenta de nuevo en unos segundos.'; gcalRefreshUI(); return; }
   const uid=gcalWho(), first=!gcal.linked;
   /* con pase: si el servidor ya tiene el vínculo, basta pedirle un permiso nuevo (sin ventana); si no, se vincula ahí */
@@ -198,6 +199,44 @@ async function gcalDisconnect(){ if(!confirm('¿Desconectar tu Google Calendar?\
   gcalForget(true); gauth.srv=false; gcalRefreshUI(); }
 /* el permiso de Google venció: se pide uno nuevo al servidor; si no hay vínculo ahí, se ofrece reconectar */
 function gcalExpired(){ gcal.token=null; gcal.exp=0; gcalStore(); gcal.err=''; if(gauthPass()) setTimeout(()=>gcalServerRefresh(true),0); }
+
+/* ---------- diagnóstico de la vinculación (solo ayuda, no toca permisos) ---------- */
+function gcalDiag(){
+  return {
+    origen:location.origin||'(archivo local)',
+    protocolo:location.protocol,
+    cliente:CLIENT_ID,
+    alcance:GCAL_SCOPE,
+    libreria:!!(window.google&&google.accounts&&google.accounts.oauth2),
+    pase:!!gauthPass(),
+    vinculadoServidor:gauth.srv,
+    vinculadoAqui:!!gcal.linked,
+    permiso:!!gcalConnected(),
+    error:gcal.err||''
+  };
+}
+function gcalHelp(){
+  var d=gcalDiag(), local=d.protocolo==='file:';
+  var pasos=[
+    'Google Calendar · por qué no se pudo vincular',
+    '',
+    'Origen detectado: '+d.origen,
+    'Cliente OAuth: '+d.cliente,
+    'Permiso solicitado: '+d.alcance,
+    'Librería de Google cargada: '+(d.libreria?'sí':'no'),
+    'Pase del servidor: '+(d.pase?'sí':'no')+' · vínculo en el servidor: '+(d.vinculadoServidor===true?'sí':d.vinculadoServidor===false?'no':'desconocido'),
+    d.error?('Último error: '+d.error):'',
+    '',
+    local?'1) Abriste el portal como archivo (file://). Google NO autoriza ese origen: inicia un servidor local (python -m http.server 8080) y entra en http://localhost:8080.'
+         :'1) En Google Cloud → Credenciales → este Client ID, agrega '+d.origen+' en “Orígenes de JavaScript autorizados”.',
+    '2) Si la app de OAuth está en “Prueba”, agrega TU correo de Gmail como usuario de prueba (o publica la app). Si está como “Interna”, un Gmail personal no podrá entrar: cambia a “Externa”.',
+    '3) Activa Google Calendar API en APIs y servicios → Biblioteca.',
+    '4) Permite ventanas emergentes para este sitio y elige tu Gmail en la ventana de Google.',
+    '',
+    'Con el pase del servidor la conexión se renueva sola; sin él, vuelve a entrar con tu usuario y código.'
+  ].filter(function(x,i,arr){ return x!==''||i===arr.length-1; }).join('\n');
+  try{ alert(pasos); }catch(e){ console.info(pasos); }
+}
 
 /* ---------- Llamadas a Google con reintento y mensajes claros ----------
    Reintenta solo cuando Google pide esperar (429 / límite de uso / 500-503), con pausas de 0.8, 1.6 y 3.2 s.
@@ -404,8 +443,9 @@ function gcalBlock(mode){
   const err=gcal.err?`<div class="gc-err">${gcalEsc(gcal.err)}</div>`:'';
   const re=gcalNeedsReconnect();
   const btn=`<button class="gc-btn" onclick="event.stopPropagation();gcalConnect()">${re?'Reconectar Google Calendar':'Conectar Google Calendar'}</button>`;
+  const help=`<button class="gc-btn" style="margin-left:6px;background:rgba(255,255,255,.12)" onclick="event.stopPropagation();gcalHelp()">Ayuda</button>`;
   if(!gcalConnected()){
-    return `<div class="gc-sec ${mode}"><div class="gc-h">${g} Google Calendar</div>${err}<div class="gc-empty">${re?'Tu calendario sigue vinculado. Google pide confirmar cada hora: un clic y listo.':'Ve tus eventos de Google junto a tus actividades. Solo tú los ves.'}</div>${btn}</div>`;
+    return `<div class="gc-sec ${mode}"><div class="gc-h">${g} Google Calendar</div>${err}<div class="gc-empty">${re?'Tu calendario sigue vinculado. Google pide confirmar cada hora: un clic y listo.':'Ve tus eventos de Google junto a tus actividades. Solo tú los ves.'}</div>${btn}${help}</div>`;
   }
   gcalLoad(false);
   const t0=new Date(); t0.setHours(0,0,0,0); const lim=t0.getTime()+GCAL_DAYS*86400000;
