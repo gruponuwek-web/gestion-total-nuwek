@@ -799,6 +799,10 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-regla strong{color:#223c36;font-size:1.05rem;margin-right:2px}
 .nwk-regla select{padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;font:700 .9rem Inter;color:#223c36}
 .nwk-regla input{width:72px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;font:700 .95rem Inter;text-align:center;color:#223c36}
+/* valores y unidades en dos columnas fijas, para que queden alineados al ver y al editar */
+.nwk-regla>span{display:grid;grid-template-columns:84px 40px;column-gap:10px;align-items:center;flex:none;text-align:left}
+.nwk-regla>span>strong{text-align:center;margin:0}
+.nwk-regla>span>input,.nwk-regla>span>select{box-sizing:border-box;width:84px;height:36px;margin:0;text-align:center;text-align-last:center}
 .nwk-semana th{position:sticky;top:0;background:#FAF8F1;z-index:1}
 /* el scroll es solo de las personas: menús, fecha y resumen se quedan quietos */
 @media(min-height:560px) and (min-width:621px){
