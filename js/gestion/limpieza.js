@@ -89,7 +89,7 @@ function lzTouch(){ lzSave(); render(); }
    No interrumpe: se salta si hay un guardado en curso, una ventana abierta o alguien escribiendo. */
 let lzSyncEn=0, lzGuardando=false;
 async function lzSync(){
-  if(lzLocal||lzCargando||lzGuardando||lzFaltOpen||lzCompra||lzCambio||typeof dbLoadLimpieza!=='function'||document.hidden) return;
+  if(lzLocal||lzCargando||lzGuardando||lzArrastrando||lzFaltOpen||lzCompra||lzCambio||typeof dbLoadLimpieza!=='function'||document.hidden) return;
   if(Date.now()-lzSyncEn<25000) return; lzSyncEn=Date.now();
   const ae=document.activeElement; if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
   const est=await dbLoadLimpieza(); if(!est||est.v!==2||lzGuardando) return;
@@ -503,7 +503,7 @@ function lzViewEquipo(){
   <div class="limpieza-card${lzA(2)}">
     <h3>2 · Tareas a revisar cada día</h3>
     <div class="limpieza-sub" style="margin-bottom:10px">Los cambios aplican a los días que aún no empiezan.</div>
-    ${(LZ.tareas||[]).map((tx,i)=>`<div class="limpieza-row"><span class="limpieza-tag">${i+1}</span><input type="text" value="${lzE(tx)}" onchange="lzTareaSet(${i},this.value)"><button class="limpieza-x" onclick="lzTareaDel(${i})" aria-label="Borrar tarea">✕</button></div>`).join('')}
+    <div id="lp-tareas">${(LZ.tareas||[]).map((tx,i)=>`<div class="limpieza-row" data-i="${i}"><button type="button" class="limpieza-drag" title="Arrastra para cambiar el orden" aria-label="Mover la tarea ${i+1} (arrastra o usa las flechas)" onpointerdown="lzDragStart(event,this)" onkeydown="lzDragKey(event,${i})">⋮</button><span class="limpieza-tag">${i+1}</span><input type="text" value="${lzE(tx)}" onchange="lzTareaSet(${i},this.value)"><button class="limpieza-x" onclick="lzTareaDel(${i})" aria-label="Borrar tarea">✕</button></div>`).join('')}</div>
     <div class="limpieza-row"><span class="limpieza-tag">＋</span><input id="lp-nueva" type="text" placeholder="Nueva tarea" onkeydown="if(event.key==='Enter'){event.preventDefault();lzTareaAdd()}"><button class="btn sm" onclick="lzTareaAdd()">Agregar</button></div>
   </div>
   </div>
@@ -530,6 +530,36 @@ function lzPartTog(uid){ const u=lzU(uid); if(!u||!lzEsAdm(lzYo())) return; LZ.p
 function lzTareaSet(i,v){ v=String(v||'').trim(); if(!v){ render(); return; } LZ.tareas[i]=v; lzSyncTareas(); lzTouch(); }
 function lzTareaDel(i){ if(LZ.tareas.length===1){ alert('Debe quedar al menos una tarea.'); return; } LZ.tareas.splice(i,1); lzSyncTareas(); lzTouch(); }
 function lzTareaAdd(){ const v=String(val('lp-nueva')||'').trim(); if(!v) return; if(LZ.tareas.some(x=>x.toLowerCase()===v.toLowerCase())){ alert('Esa tarea ya existe.'); return; } LZ.tareas.push(v); lzSyncTareas(); lzTouch(); setTimeout(()=>{ const el=document.getElementById('lp-nueva'); if(el) el.focus(); },30); }
+/* ---------- orden de las tareas: arrastrar desde ⋮ (ratón o dedo) o flechas del teclado ---------- */
+let lzArrastrando=false;
+function lzOrdenTareas(idx){
+  if(!lzEsAdm(lzYo())||idx.every((v,i)=>v===i)) return;
+  LZ.tareas=idx.map(i=>LZ.tareas[i]); lzSyncTareas(); lzTouch();
+}
+function lzDragStart(e,btn){
+  if(e.button>0||lzArrastrando) return;
+  const fila=btn.closest('.limpieza-row'), lista=fila&&fila.parentNode; if(!lista) return;
+  e.preventDefault(); lzArrastrando=true; fila.classList.add('limpieza-moviendo');
+  const mover=ev=>{
+    const otras=[...lista.children].filter(x=>x!==fila);
+    const antes=otras.find(x=>{ const r=x.getBoundingClientRect(); return ev.clientY<r.top+r.height/2; })||null;
+    if(fila.nextElementSibling!==antes) lista.insertBefore(fila,antes);
+  };
+  const soltar=ev=>{
+    window.removeEventListener('pointermove',mover); window.removeEventListener('pointerup',soltar); window.removeEventListener('pointercancel',soltar);
+    lzArrastrando=false; fila.classList.remove('limpieza-moviendo');
+    if(!lista.isConnected) return;
+    if(ev.type==='pointercancel'){ render(); return; }
+    lzOrdenTareas([...lista.children].map(x=>+x.dataset.i));
+  };
+  window.addEventListener('pointermove',mover); window.addEventListener('pointerup',soltar); window.addEventListener('pointercancel',soltar);
+}
+function lzDragKey(e,i){
+  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown') return;
+  e.preventDefault(); const k=i+(e.key==='ArrowUp'?-1:1); if(k<0||k>=LZ.tareas.length) return;
+  const idx=LZ.tareas.map((_,n)=>n); idx[i]=k; idx[k]=i; lzOrdenTareas(idx);
+  setTimeout(()=>{ const b=document.querySelector('#lp-tareas [data-i="'+k+'"] .limpieza-drag'); if(b) b.focus(); },30);
+}
 function lzReset(){ if(!lzEsAdm(lzYo())) return; if(!confirm('Se borrará todo: participantes, tareas, calendario, cambios y faltantes. ¿Seguro?')) return; LZ=lzBlank(); lzTouch(); }
 
 /* ---------- en todo el portal: % en el menú y aviso 30 min antes de la salida ---------- */
