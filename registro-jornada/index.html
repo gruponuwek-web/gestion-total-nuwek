@@ -983,6 +983,33 @@ function antig(id){if(!E(id).ingreso)return 0;const i=pYmd(E(id).ingreso),t=pYmd
 function diasLey(a){if(a<1)return 0;if(a<=5)return 12+(a-1)*2;return 22+Math.floor((a-6)/5)*2}
 function vacSaldo(id){const a=antig(id),l=diasLey(a),u=E(id).vacUsados,pend=S.reqs.filter(r=>r.emp===id&&r.tipo==='Vacaciones'&&(r.stage==='jefe'||r.stage==='rh')).reduce((s,r)=>s+r.min,0);return{a,l,u,pend,disp:l-u-pend}}
 function habiles(a,b){let n=0;for(let d=pYmd(a);d<=pYmd(b);d.setDate(d.getDate()+1))if(d.getDay()%6)n++;return n}
+/* Día sin cerrar: 1) "Sin regreso" el mismo día · 2) "Sin cerrar" pasada su salida · 3) al día siguiente no puede checar hasta cerrarlo
+   4) esas horas no cuentan hasta aprobarse · 5) 3 veces en la quincena avisa a RH · 6) no se firma con días abiertos */
+const VECES_AVISO=3;
+const regDe=(e,f)=>f===TODAY?hoy(e.id):S.recs.find(x=>x.emp===e.id&&x.f===f);
+function comidaMin(e,f){const b=f===TODAY?turnoHoy(e):turnoDia(e,f);return b&&b.ci&&b.cf?durM(b.ci,b.cf):e.comida}
+function diaAbierto(e,f){
+ const r=regDe(e,f); if(!r||r.ent==null||f>TODAY)return null;
+ const sinReg=r.ci!=null&&r.cf==null, sinSal=r.sal==null;
+ if(f<TODAY)return sinReg?{tipo:'comida',estado:'sincerrar',r,f}:sinSal?{tipo:'salida',estado:'sincerrar',r,f}:null;
+ if(sinSal&&nowMin()>salidaCalc(e.id)+S.cfg.margenSalida)return{tipo:sinReg?'comida':'salida',estado:'sincerrar',r,f};
+ if(sinReg&&sinSal&&nowMin()>r.ci+comidaMin(e,f)+COMTOL)return{tipo:'comida',estado:'sinregreso',r,f,debia:r.ci+comidaMin(e,f)};
+ return null;
+}
+const diasAbiertos=e=>S.recs.filter(r=>r.emp===e.id&&r.f<TODAY).map(r=>diaAbierto(e,r.f)).filter(Boolean).sort((a,b)=>a.f<b.f?-1:1);
+function quincena(f){const d=+f.slice(8),m=f.slice(0,8);return d<=15?[m+'01',m+'15']:[m+'16',m+'31']}
+function vecesSinCerrar(e){
+ const[a,b]=quincena(TODAY), dias=new Set(S.reqs.filter(q=>q.emp===e.id&&q.tipo==='Cierre tardío'&&q.fecha>=a&&q.fecha<=b).map(q=>q.fecha));
+ diasAbiertos(e).forEach(x=>{if(x.f>=a)dias.add(x.f)});
+ const h=diaAbierto(e,TODAY); if(h&&h.estado==='sincerrar')dias.add(TODAY);
+ return dias.size;
+}
+/* mientras el cierre no esté aprobado (o si se rechazó), esas horas no cuentan */
+const cierrePendiente=r=>S.reqs.some(q=>q.tipo==='Cierre tardío'&&q.emp===r.emp&&q.fecha===r.f&&q.stage!=='aprobada');
+function sinCerrarDlg(){
+ const filas=scope().map(e=>({e,d:diasAbiertos(e),n:vecesSinCerrar(e)})).filter(x=>x.d.length||x.n>=VECES_AVISO);
+ openModal(`<div class="dh">Días sin cerrar<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db">${filas.map(x=>`<div class="list-item">${av(x.e,30)}<div><b>${esc(x.e.nombre)}</b><div class="small mut">${x.d.map(d=>fDia(d.f)+(d.tipo==='comida'?' · sin regreso de comida':' · sin salida')).join('<br>')||'Ya los cerró'}</div><div class="small ${x.n>=VECES_AVISO?'b':'mut'}">${x.n} en la quincena${x.n>=VECES_AVISO?' · puede perder el home office':''}</div></div></div>`).join('')}</div>`,{desk:true});
+}
 function crearReq(tipo,emp,o){const e=E(emp),c=mot(o.motivo)||{};const r=Object.assign({id:'r'+(S.reqs.length+100),tipo,emp,fecha:TODAY,ts:now(),cat:c.cat||'',stage:e.jefe?'jefe':'rh',msgs:[],hist:[{t:now(),quien:e.nombre,acc:tipo==='Vacaciones'?'Solicitó vacaciones':'Envió justificación'}]},o);if(!e.jefe)r.hist.push({t:now(),quien:'Sistema',acc:'Sin jefe directo: pasa directo a RH'});S.reqs.push(r);log('Solicitud',`${tipo}${r.min&&tipo!=='Vacaciones'?' ('+r.min+' min)':''} · ${r.motivo}`,e.nombre);return r}
 
 /* ============ notificaciones ============ */
@@ -1071,7 +1098,7 @@ const STEPN={ent:'Entrada',ci:'Salida a comida',cf:'Regreso de comida',sal:'Sali
 function registrar(k,z){const t=now();S.w[k]=t;S.w.ubic=z;if(k==='ent')S.w.ubicEnt=z;if(S.role==='trabajador'){S._okShow={k,t,until:Date.now()+(RMOT()?1100:2500),drawn:false};setTimeout(wOkEnd,RMOT()?1100:2500)}log('Checada',`${STEPN[k]} · ${z.lugar}${z.real?' · checó en '+z.real+' (GPS '+z.gps+')':''}${z.dist!=null?' · '+z.dist+' m':''} · hora servidor ${hms(t)} · celular A7F2-91C4${S.cfg.metodo!=='geo'&&!(S.cfg.metodo==='face'&&k!=='ent')?' · '+METODOS[S.cfg.metodo].log:''}`,ME().nombre);render();return t}
 function doStep(k){
  const me=ME();
- if(k==='ent'&&S.ayerAbierta)return cierreTardio();
+ if(k==='ent'&&diasAbiertos(me).length)return cierreTardio();
  const z=guard();if(!z)return;
  if(S.cfg.metodo!=='geo'&&!(S.cfg.metodo==='face'&&k!=='ent')&&!S._val)return validarDlg(k,()=>{S._val=true;try{doStep(k)}finally{S._val=false}});
  if(k==='ent'){
@@ -1096,7 +1123,7 @@ function doStep(k){
 function workedMin(){const w=S.w;if(!w.ent)return 0;let end=w.sal||now();if(w.salTope!=null){const c=new Date(w.ent);c.setHours(0,w.salTope,0,0);if(end>c)end=c}let m=(end-w.ent)/60000;if(w.ci)m-=((w.cf||end)-w.ci)/60000;return Math.max(0,m)}
 function campoDlg(){
  const me=ME(),n=nowMin(),d=n-toMin(me.ent);
- if(S.ayerAbierta)return cierreTardio();
+ if(diasAbiertos(me).length)return cierreTardio();
  if(d<-S.cfg.margenCampo){push('Todavía es temprano',`Puedes indicar que estás en campo desde las ${m2h(toMin(me.ent)-S.cfg.margenCampo)} (${S.cfg.margenCampo} min antes de tu entrada).`,'err');return}
  const prev=[...new Set(S.campoAsig.map(x=>x.lugar).concat(PLACES.filter(p=>p.tipo.toLowerCase()!=='oficina').map(p=>p.nombre)))];
  openModal(`<div class="dh">Hoy estoy en campo<button class="btn ghost sm" onclick="closeModal()">${ic('x',16)}</button></div><p class="mut small">Para cuando hoy trabajas fuera de la oficina: con un cliente, en una obra o en otra sucursal. Registras tu entrada desde donde estés; se guarda la ubicación donde checas.</p>
@@ -1119,15 +1146,20 @@ function campoDlg(){
   const sig=()=>tarde?justifForm({titulo:`Llegas ${d} min tarde`,texto:`Tu margen en campo es de ${S.cfg.margenCampo} min (hasta las ${m2h(toMin(me.ent)+S.cfg.margenCampo)}). Para registrar tu entrada necesitas justificar el retardo.`,okTxt:'Justificar y registrar entrada',onOk:reg}):reg(null);
   if(S.cfg.metodo!=='geo')validarDlg('ent',sig);else sig();};
 }
-function simAyer(on){const r=S.recs.find(x=>x.emp===WID()&&x.f==='2026-11-30');S.ayerAbierta=on;if(r){if(on&&!r.cierre){r._sal=r.sal;r.sal=null}else if(!on&&r.sal==null){r.sal=r._sal}}render()}
-function cierreTardio(){const r=S.recs.find(x=>x.emp===WID()&&x.f==='2026-11-30'),ent=r?m2h(r.ent):'09:02';
- justifForm({cat:'cierre',titulo:'Tu jornada de ayer sigue abierta',texto:`Lunes 30 nov: entrada ${ent}, sin salida registrada. Antes de registrar tu entrada de hoy indica tu hora real de salida y el motivo.`,forced:true,okTxt:'Cerrar jornada de ayer',extraHtml:`<div class="field"><label>Hora real de salida (30 nov)</label><input type="time" class="inp" id="xtra" value="18:00"></div><p class="small mut" style="margin:-6px 0 10px">La salida debe ser el mismo día y después de tu entrada (${ent}). Nunca se suman horas después de tu hora de salida.</p>`,validar:x=>!x?'Indica tu hora real de salida.':toMin(x)<=toMin(ent)?`La salida debe ser después de tu entrada (${ent}).`:'',onOk:j=>{
-  const h=j.xtra;S.ayerAbierta=false;if(r){r.sal=toMin(h);r.salOrig=null;r.cierre=true}
-  crearReq('Cierre tardío',WID(),{fecha:'2026-11-30',min:0,motivo:j.motivo,expl:j.expl,comp:j.comp,img:j.img,imgName:j.imgName,salInd:h,extra:`Hora original: sin salida · Hora indicada: ${h}`});
-  log('Cierre tardío',`Jornada del 30 nov cerrada: sin salida → ${h} (indicada por la trabajadora). Pendiente de validar en corte semanal.`,ME().nombre);
-  render();push('Jornada de ayer cerrada',`Quedó marcada como "cierre tardío" (${h}). Ahora sí puedes registrar tu entrada.`,'warn');
+function simAyer(on){const r=S.recs.filter(x=>x.emp===WID()&&x.f<TODAY).sort((a,b)=>a.f<b.f?1:-1)[0];S.ayerAbierta=on;if(r){if(on&&!r.cierre){r._sal=r.sal;r.sal=null}else if(!on&&r.sal==null){r.sal=r._sal}}render()}
+function cierreTardio(){
+ const me=ME(), x=diasAbiertos(me)[0]; if(!x)return;
+ const r=x.r, comida=x.tipo==='comida', ent=m2h(r.ent), desde=comida?r.ci:r.ent, dia=fDia(x.f);
+ const sug=m2h(comida?r.ci+comidaMin(me,x.f):salidaCalc0(me,x.f)), que=comida?'regreso de comida':'salida';
+ justifForm({cat:'cierre',titulo:'Tienes un día sin cerrar',texto:`${dia}: entrada ${ent}${comida?', saliste a comer '+m2h(r.ci):''}, sin ${que}. Antes de registrar tu entrada de hoy indica la hora real y el motivo.`,forced:true,okTxt:'Cerrar ese día',extraHtml:`<div class="field"><label>Hora real de ${que}</label><input type="time" class="inp" id="xtra" value="${sug}"></div><p class="small mut" style="margin:-6px 0 10px">Esas horas quedan pendientes hasta que las aprueben.</p>`,validar:v=>!v?'Indica la hora real.':toMin(v)<=desde?`Debe ser después de las ${m2h(desde)}.`:r.sal!=null&&comida&&toMin(v)>r.sal?`Debe ser antes de tu salida (${m2h(r.sal)}).`:'',onOk:j=>{
+  const h=j.xtra; if(comida)r.cf=toMin(h);else r.sal=toMin(h); r.cierre=true;
+  crearReq('Cierre tardío',me.id,{fecha:x.f,min:0,motivo:j.motivo,expl:j.expl,comp:j.comp,img:j.img,imgName:j.imgName,salInd:h,extra:`Sin ${que} registrada · Hora indicada: ${h}`});
+  log('Cierre tardío',`${dia}: sin ${que} → ${h} (indicada por la persona). Pendiente de aprobar.`,me.nombre);
+  S.ayerAbierta=false; const otro=diasAbiertos(me).length; render();
+  push('Día cerrado',otro?'Todavía tienes otro día abierto: ciérralo para checar.':'Queda pendiente de aprobación. Ya puedes registrar tu entrada.','warn');
  }});
 }
+const salidaCalc0=(e,f)=>{const b=turnoDia(e,f);return toMin(b&&b.sal?b.sal:e.sal)};
 /* Receso */
 const recBudget=()=>ME().receso*60000;
 const recUsed=()=>S.w.recesos.reduce((a,r)=>a+((r.fin||now())-r.ini),0);
@@ -1201,7 +1233,7 @@ function recCard(){
 }
 function myRecs(){const arr=S.recs.filter(r=>r.emp===WID()).slice().reverse();return arr}
 function salTope(r){const e=E(r.emp);if(!e)return null;if(r.modo==='campo')return r.ent+e.jornada*60+e.comida;const b=turnoDia(e,r.f);return b&&b.sal?toMin(b.sal):toMin(e.sal)}
-function recHoras(r){if(r.sal==null)return null;let s=r.sal;const tp=salTope(r);if(tp!=null&&s>tp+S.cfg.margenSalida)s=tp;return s-r.ent-(r.cf-r.ci)}
+function recHoras(r){if(r.sal==null||(r.ci!=null&&r.cf==null)||cierrePendiente(r))return null;let s=r.sal;const tp=salTope(r);if(tp!=null&&s>tp+S.cfg.margenSalida)s=tp;return s-r.ent-(r.cf-r.ci)}
 function wHist(){
  const w=S.w,tab=S.hTab||'reg',recs=myRecs(),reqs=S.reqs.filter(r=>r.emp===WID()),MESL=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
  let html=`<h2 style="margin:6px 0 4px">Historial</h2><p class="small mut" style="margin:0 0 8px">${tab==='reg'?'Tus entradas, comidas y salidas. Los registros no se pueden editar.':'Tus vacaciones y justificaciones, con su estado y quién las aprobó o rechazó.'}</p>
@@ -1604,6 +1636,8 @@ function diaDe(e,f){
  const r=(o,c,txt,det,corto)=>({e,o,c,txt,det,corto});
  if(vacEn(e,f))return r(5,'azul','Vacaciones','','Vac');
  const reg=f===TODAY?hoy(e.id):S.recs.find(x=>x.emp===e.id&&x.f===f), ent=reg?reg.ent:null;
+ const ab=diaAbierto(e,f);
+ if(ab)return ab.estado==='sinregreso'?r(1,'mal','Sin regreso','debía volver '+hhmm(ab.debia),hhmm(ent)):r(1,'mal','Sin cerrar',ab.tipo==='comida'?'sin regreso de comida':'sin salida',hhmm(ent));
  if(ent==null){
   if(!laborable(e,f))return r(6,'gris','Descanso','','·');
   const ca=campoAs(e.id,f), ho=f.slice(0,7)==='2026-12'&&isHO(e.id,+f.slice(8));
@@ -1626,7 +1660,8 @@ function horasDe(e,f){
  let rec=reg.rec||0;
  if(f===TODAY){const w=e.id===WID()?S.w:(S.wAll||{})[e.id], L=(w&&w.recesos)||[]; rec=Math.round(L.reduce((t,x)=>t+((x.fin||now())-x.ini)/60000,0)); if(!L.length)rec=null;}
  const max=e.receso||RECMAX, receso=rec==null||(!rec&&f!==TODAY)?'—':hk(rec,rec<=max,'',`Receso de ${max} min máximo · tomó ${rec} min`).replace(/>[^<]*<\/span>/,'>'+rec+' min</span>');
- return [c.ent,receso,c.ci,c.cf,c.sal||'—'];
+ const ab=diaAbierto(e,f), no=t=>`<span class="hk no">${t}</span>`;
+ return [c.ent,receso,c.ci,ab&&ab.tipo==='comida'?no('no volvió'):c.cf,ab&&ab.estado==='sincerrar'&&reg.sal==null?no('sin salida'):c.sal||'—'];
 }
 const LP_HORAS=['Entrada','Receso','Comida','Regreso','Salida'];
 function listaDia(emps,f){
@@ -1647,7 +1682,8 @@ function vDash(){
   .filter((r,i)=>f>TODAY?r[0]:r[0]||i===0||i===4).map(r=>`<span><b>${r[0]}</b> ${r[1]}</span>`).join('');
  const msgs=msgsStaff().length, firmas=Object.entries(S.cortes).filter(([id,c])=>c.estado==='rechazado'&&(rh||E(id).jefe===USERS.jefe)).length,
   cel=rh?S.devReqs.filter(x=>x.estado==='pendiente').length:0, campo=avisosCampo().filter(a=>emps.some(e=>e.id===a.emp)).length;
- const otros=[[msgs,'mensaje nuevo','mensajes nuevos',"msgsDlg()"],[campo,'aviso de campo','avisos de campo',"go('campo')"],[firmas,'firma rechazada','firmas rechazadas',"go('firmas')"],[cel,'cambio de celular','cambios de celular',"go('celulares')"]]
+ const abiertos=emps.filter(e=>diasAbiertos(e).length||vecesSinCerrar(e)>=VECES_AVISO).length;
+ const otros=[[abiertos,'persona con días sin cerrar','personas con días sin cerrar',"sinCerrarDlg()"],[msgs,'mensaje nuevo','mensajes nuevos',"msgsDlg()"],[campo,'aviso de campo','avisos de campo',"go('campo')"],[firmas,'firma rechazada','firmas rechazadas',"go('firmas')"],[cel,'cambio de celular','cambios de celular',"go('celulares')"]]
   .filter(x=>x[0]).map(([c,uno,varios,ir])=>`<button class="nwk-chip" onclick="${ir}">${c} ${c===1?uno:varios}</button>`).join('');
  const d=new Date(f+'T12:00'), dia=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][d.getDay()];
  const titulo=semana?'Semana '+perTitulo():f===TODAY?'Hoy, '+dia+' '+d.getDate():dia[0].toUpperCase()+dia.slice(1)+' '+d.getDate()+' '+MCORTO[d.getMonth()];
@@ -2156,7 +2192,7 @@ const corteRech=(lun,area)=>lun!==PER.sem[0]?[]:EMPS.filter(e=>e.activo!==false&
 function puedeFirmar(lun,quien,area){const w=semDe(lun),f=semFirmas(lun);
  if(!w)return{ok:false,razon:'Semana no encontrada'};if(w.curso)return{ok:false,razon:'La semana sigue en curso'};
  if(quien==='trab'){if(!(S.role==='trabajador'&&area===USERS.trabajador))return{ok:false,razon:'Cada trabajador firma su propia semana desde su celular'};
-  if(f.trab[area])return{ok:false,razon:'Ya firmaste esta semana'};if(lun===PER.sem[0]&&corteSem(area)&&corteSem(area).estado==='rechazado')return{ok:false,razon:'Rechazaste tu corte: espera la respuesta de RH antes de firmar'};return{ok:true,razon:''}}
+  if(f.trab[area])return{ok:false,razon:'Ya firmaste esta semana'};if(diasAbiertos(E(area)).some(x=>x.f>=w.lun&&x.f<=w.dom))return{ok:false,razon:'Cierra primero tus días abiertos de esta semana'};if(lun===PER.sem[0]&&corteSem(area)&&corteSem(area).estado==='rechazado')return{ok:false,razon:'Rechazaste tu corte: espera la respuesta de RH antes de firmar'};return{ok:true,razon:''}}
  const e=E(area);if(!e)return{ok:false,razon:'Elige a la persona que vas a firmar'};const nm=e.nombre.split(' ')[0];
  if(quien==='jefe'){if(!e.jefe)return{ok:false,razon:'No tiene jefe directo: firma RH'};
   if(!((S.role==='jefe'&&E(USERS.jefe).area===e.area)||S.role==='admin'))return{ok:false,razon:'Solo su jefe directo o el administrador pueden firmar'};
@@ -2164,6 +2200,7 @@ function puedeFirmar(lun,quien,area){const w=semDe(lun),f=semFirmas(lun);
  else{if(S.role!=='rh'&&S.role!=='admin')return{ok:false,razon:'Solo RH o el administrador pueden firmar como RH'};if(f.r(e.id))return{ok:false,razon:'RH ya firmó a '+nm}}
  if(!f.trab[e.id])return{ok:false,razon:'Falta que '+nm+' firme su semana'};
  if(corteRech(lun).some(x=>x.id===e.id))return{ok:false,razon:nm+' rechazó su corte: respóndelo antes de firmar'};
+ if(diasAbiertos(e).some(x=>x.f>=w.lun&&x.f<=w.dom))return{ok:false,razon:nm+' tiene días sin cerrar en esta semana'};
  const b=semPendInc(lun).filter(r=>r.emp===e.id&&(quien==='rh'||r.stage==='jefe'));if(b.length)return{ok:false,razon:`Tiene ${b.length} incidencia${b.length===1?'':'s'} pendiente${b.length===1?'':'s'} de aprobar`};
  return{ok:true,razon:''}}
 /* Firma dibujada a mano (dedo en celular o mouse en computadora) */
@@ -3078,7 +3115,7 @@ setInterval(()=>{
  const N=w.notif,once=(k,f)=>{if(!N[k]){N[k]=1;f()}};
  if(!w.ent&&nowMin()>=toMin(me.ent)-10&&nowMin()<toMin(me.ent))once('ent',()=>push('Recordatorio de entrada',`Tu horario inicia a las ${me.ent}. No olvides checar.`,'warn'));
  if(w.recActivo&&recLeft()<=0&&!N.recEnd){N.recEnd=1;push('Se terminó tu receso','Regresa a tu lugar y presiona "Terminar".','warn')}
- if(w.ci&&!w.cf){const u=(d-w.ci)/60000;if(u>=me.comida-5)once('com5',()=>push('Regreso de comida','Te quedan 5 minutos de comida.','warn'));if(u>=me.comida)once('com0',()=>push('Tu tiempo de comida terminó','Registra tu regreso de comida.','warn'))}
+ if(w.ci&&!w.cf){const u=(d-w.ci)/60000;if(u>=me.comida-5)once('com5',()=>push('Regreso de comida','Te quedan 5 minutos de comida.','warn'));if(u>=me.comida+COMTOL)once('sinreg',()=>push('No has registrado tu regreso','Regístralo o el día quedará sin cerrar.','err'));if(u>=me.comida)once('com0',()=>push('Tu tiempo de comida terminó','Registra tu regreso de comida.','warn'))}
  if(w.ent&&!w.sal){const sc=w.modo==='campo'?mins(w.ent)+me.jornada*60+me.comida:toMin(me.sal);if(w.modo==='campo'&&nowMin()>=sc)once('sal',()=>push('Ya es tu hora de salida','Registra tu salida.','warn'));if(nowMin()>=sc+S.cfg.margenSalida)once('nosal',()=>push('No has registrado tu salida','Por favor regístrala.','err'))}
  const m=nowMin();if(m!==lastMin){lastMin=m;if(S.role!=='trabajador'&&!document.getElementById('mdl')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))render();else if(S.role!=='trabajador')renderTop()}
 },1000);
