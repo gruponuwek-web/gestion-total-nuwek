@@ -772,6 +772,7 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-modo.home{background:#e9f0fe;color:#2b5fc0}.nwk-modo.campo{background:#f1eafc;color:#6b3fb5}.nwk-modo.azul{background:#fff6d6;color:#8a6a00}
 .nwk-modo.gris{background:none;color:var(--mut)}.nwk-modo.plan{opacity:.5}
 .nwk-falta{color:#c22f34}
+.nwk-horas small.nwk-falta{display:block;font-weight:700}
 .nwk-lugar{display:block;font-size:.82rem;padding:2px 0}
 .nwk-reglas{max-width:720px;padding:4px 22px}
 .nwk-regla{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:14px 0;border-bottom:1px solid var(--line)}
@@ -779,6 +780,7 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-regla small{display:block;color:var(--mut);font-size:.78rem;margin-top:2px}
 .nwk-regla>span{white-space:nowrap;color:var(--mut);font-size:.82rem}
 .nwk-regla strong{color:#223c36;font-size:1.05rem;margin-right:2px}
+.nwk-regla select{padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;font:700 .9rem Inter;color:#223c36}
 .nwk-regla input{width:72px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;font:700 .95rem Inter;text-align:center;color:#223c36}
 .nwk-semana th{position:sticky;top:0;background:#FAF8F1;z-index:1}
 /* el scroll es solo de las personas: menús, fecha y resumen se quedan quietos */
@@ -969,7 +971,7 @@ const av=(e,s=38)=>`<div class="av" style="background:${e.col};width:${s}px;heig
 
 /* Estado global */
 const S={role:'jefe',wView:'checar',aView:'dashboard',loc:'oficina',device:'vinculado',ayerAbierta:false,simOpen:false,cortePer:'sem',
- cfg:{tolDefault:10,faltaMin:60,margenSalida:30,margenCampo:60,antVac:7,maxSemanal:48,radioHO:50,metodo:'geo',af:{vida:true,gps:true,foto:false},notif:{trab:{push:true,email:false,wa:false},jefes:{push:true,email:true,wa:false},waNum:'',waOk:false,canal:'email',ev:{recEnt:true,comida:true,receso:true,salida:true,resp:true,msg:true,nuevaJust:true,celular:true,corte:true}}},cfgTab:'check',
+ cfg:{tolDefault:10,faltaMin:60,faltaTarde:1,margenSalida:30,margenCampo:60,antVac:7,maxSemanal:48,radioHO:50,metodo:'geo',af:{vida:true,gps:true,foto:false},notif:{trab:{push:true,email:false,wa:false},jefes:{push:true,email:true,wa:false},waNum:'',waOk:false,canal:'email',ev:{recEnt:true,comida:true,receso:true,salida:true,resp:true,msg:true,nuevaJust:true,celular:true,corte:true}}},cfgTab:'check',
  w:{ent:null,ci:null,cf:null,sal:null,modo:null,cliente:'',ubic:null,recesos:[],recActivo:false,notif:{}},
  reqs:[],log:[],recs:[],intentos:[],devReqs:[],hoReqs:[],hoCand:null,cortes:{},retiros:{},ajustes:[],campoVal:{},semSel:null,semArea:'',semEmp:'',firmasSem:{},
  hoDays:{},
@@ -1700,6 +1702,11 @@ function perBar(){
  return `<div class="nwk-per noprint"><div class="nwk-per-modo">${ops.map(([k,l])=>`<button class="${m===k?'on':''}" onclick="perPoner('${k}')">${l}</button>`).join('')}</div>${m==='todas'?'':`<div class="nwk-per-nav"><button onclick="perIr(-1)" aria-label="Anterior">‹</button><b>${perTitulo()}</b><button onclick="perIr(1)" aria-label="Siguiente">›</button></div>${TODAY<perRango()[0]||TODAY>perRango()[1]?'<button class="nwk-per-hoy" onclick="perIr(0)">Ir a hoy</button>':''}`}</div>`;
 }
 /* cómo le fue (o qué tiene programado) a una persona en una fecha */
+function faltaPorTarde(e,f,reg){
+ if(!S.cfg.faltaTarde||!reg||reg.ent==null)return false;
+ const t=f===TODAY?turnoHoy(e):turnoDia(e,f), debia=toMin(t&&t.ent?t.ent:e.ent), margen=reg.modo==='campo'||e.checa==='campo'?S.cfg.margenCampo:e.tol;
+ return reg.ent>debia+Math.max(margen,S.cfg.faltaMin)&&!incAprob(e.id,f,'Retardo')&&!incAprob(e.id,f,'Justificación de falta');
+}
 function diaDe(e,f){
  const hhmm=m=>m==null?'—':pad(Math.floor(m/60))+':'+pad(m%60), lugar=(modo,cli)=>modo==='campo'?'En campo'+(cli?' · '+esc(cli):''):modo==='home'?'Home office':'En oficina';
  const t=f===TODAY?turnoHoy(e):turnoDia(e,f), debia=t&&t.ent?t.ent:e.ent, sale=t&&t.sal?t.sal:e.sal;
@@ -1715,6 +1722,7 @@ function diaDe(e,f){
   return r(0,'mal','Sin entrada','debía '+debia,'✕');
  }
  const retardo=ent>toMin(debia)+(reg.modo==='campo'||e.checa==='campo'?S.cfg.margenCampo:e.tol)&&!incAprob(e.id,f,'Retardo');
+ if(faltaPorTarde(e,f,reg))return Object.assign(r(1,'mal',lugar(reg.modo,reg.cliente),hhmm(ent)+' · falta',hhmm(ent)),{falta:true});
  if(reg.sal==null&&(f<TODAY||(f===TODAY&&noSalida(e.id))))return r(1,'mal','Sin salida registrada','entró '+hhmm(ent),hhmm(ent));
  if(reg.sal!=null)return r(retardo?1:3,retardo?'aviso':'ok',lugar(reg.modo,reg.cliente),hhmm(ent)+' – '+hhmm(reg.sal)+(retardo?' · retardo':''),hhmm(ent));
  const a=f===TODAY?ahora(e.id):'';
@@ -1741,6 +1749,7 @@ function horasDe(e,f){
  if(f===TODAY){const w=e.id===WID()?S.w:(S.wAll||{})[e.id], L=(w&&w.recesos)||[]; rec=Math.round(L.reduce((t,x)=>t+((x.fin||now())-x.ini)/60000,0)); if(!L.length)rec=null;}
  const max=e.receso||RECMAX, receso=rec==null||(!rec&&f!==TODAY)?'—':hk(rec,rec<=max,'',`Receso de ${max} min máximo · tomó ${rec} min`).replace(/>[^<]*<\/span>/,'>'+rec+' min</span>');
  const ab=diaAbierto(e,f), no=t=>`<span class="hk no">${t}</span>`;
+ if(faltaPorTarde(e,f,reg))c.ent=`<span class="hk no" title="Llegó después del límite">${m2h(reg.ent)}</span><small class="nwk-falta">Falta</small>`;
  return [c.ent,receso,c.ci,ab&&ab.tipo==='comida'?no('no volvió'):c.cf,ab&&ab.estado==='sincerrar'&&reg.sal==null?no('sin salida'):c.sal||'—'];
 }
 const LP_HORAS=['Entrada','Receso','Comida','Regreso','Salida'];
@@ -1759,7 +1768,7 @@ function tablaSemana(emps){
 function vDash(){
  const emps=scope().filter(e=>e.checa!=='no'), pend=pendingForMe(), rh=S.role!=='jefe', f=perRef(), semana=perModo()==='semana';
  const filas=emps.map(e=>diaDe(e,f)), n=c=>filas.filter(c).length, dentro=x=>x.o!==0&&x.o!==4&&x.o!==5&&x.o!==6;
- const resumen=semana?'':[[n(dentro),f===TODAY?'presentes':'asistieron'],[n(x=>x.txt==='Home office'),'en home office'],[n(x=>x.txt.startsWith('En campo')),'en campo'],[n(x=>x.o===5),'de vacaciones'],[n(x=>x.o===0),n(x=>x.o===0)===1?'falta':'faltas']]
+ const resumen=semana?'':[[n(dentro),f===TODAY?'presentes':'asistieron'],[n(x=>x.txt==='Home office'),'en home office'],[n(x=>x.txt.startsWith('En campo')),'en campo'],[n(x=>x.o===5),'de vacaciones'],[n(x=>x.o===0||x.falta),n(x=>x.o===0||x.falta)===1?'falta':'faltas']]
   .filter((r,i)=>f>TODAY?r[0]:r[0]||i===0||i===4).map(r=>`<span><b>${r[0]}</b> ${r[1]}</span>`).join('');
  const msgs=msgsStaff().length, firmas=Object.entries(S.cortes).filter(([id,c])=>c.estado==='rechazado'&&(rh||E(id).jefe===USERS.jefe)).length,
   cel=rh?S.devReqs.filter(x=>x.estado==='pendiente').length:0, campo=avisosCampo().filter(a=>emps.some(e=>e.id===a.emp)).length;
@@ -2546,7 +2555,7 @@ function diasRango(a,b){const out=[];for(let d=pYmd(a);ymd(d)<=b;d.setDate(d.get
 function laborable(e,f){const t=T(e.turno);if(!t)return pYmd(f).getDay()%6!==0;return !!t.dias[DSEM[(pYmd(f).getDay()+6)%7][0]]}
 function vacEn(e,f){return S.reqs.find(q=>q.emp===e.id&&q.tipo==='Vacaciones'&&q.stage==='aprobada'&&f>=q.fecha&&f<=(q.fin||q.fecha))}
 function codDia(e,f){if(f>TODAY)return['','',''];if(!laborable(e,f))return['D','cD','Descanso'];if(vacEn(e,f))return['V','cV','Vacaciones'];
- const r=S.recs.find(x=>x.emp===e.id&&x.f===f);if(f===TODAY){const s=estadoHoy(e.id);return s==='retardo'?['R','cR','Retardo']:s==='justificado'?['A','cA','Retardo justificado']:s==='puntual'?['A','cA','Asistencia']:['—','cD','Por llegar']}
+ const r=S.recs.find(x=>x.emp===e.id&&x.f===f);if(faltaPorTarde(e,f,f===TODAY?hoy(e.id):r))return['F','cF','Falta (llegó tarde)'];if(f===TODAY){const s=estadoHoy(e.id);return s==='retardo'?['R','cR','Retardo']:s==='justificado'?['A','cA','Retardo justificado']:s==='puntual'?['A','cA','Asistencia']:['—','cD','Por llegar']}
  if(!r)return incAprob(e.id,f,'Justificación de falta')?['J','cV','Falta justificada']:['F','cF','Falta'];if(r.modo==='campo')return['C','cC','Campo'];const b=turnoDia(e,f),en=toMin(b&&b.ent?b.ent:e.ent);if(r.ent>en+e.tol)return incAprob(e.id,f,'Retardo')?['A','cA','Retardo justificado']:['R','cR','Retardo'];return['A','cA','Asistencia']}
 function firmasHtml(o,emps){const f=S.firmas,out=[];
  if(f.trab)out.push(o.emp?['Trabajador',E(o.emp).nombre,E(o.emp).puesto]:['Trabajador','','Cada trabajador firma la hoja de su semana']);
@@ -3103,6 +3112,7 @@ function validarDlg(k,ok){const m=S.cfg.metodo,x=METODOS[m],face=m==='face';
 const REGLAS=[
  ['tol','Tolerancia de entrada','min','Llegar dentro de este margen cuenta en verde.',()=>S.cfg.tolDefault,v=>{S.cfg.tolDefault=v;EMPS.forEach(e=>e.tol=v)}],
  ['falta','Se considera falta','min','Si pasan estos minutos de su hora de entrada y no ha checado.',()=>S.cfg.faltaMin,v=>{S.cfg.faltaMin=v}],
+ ['tarde','Llegar después de ese tiempo cuenta como falta','sn','Las horas que sí trabajó se le siguen contando.',()=>S.cfg.faltaTarde,v=>{S.cfg.faltaTarde=v?1:0}],
  ['receso','Receso máximo al día','min','Pasarse de este tiempo sale en rojo.',()=>RECMAX,v=>{RECMAX=v;EMPS.forEach(e=>e.receso=v)}],
  ['comtol','Margen al regresar de comida','min','Minutos extra permitidos sobre el tiempo de comida.',()=>COMTOL,v=>{COMTOL=v}],
  ['campo','Margen de entrada en campo','± min','Para quien inicia el día en campo.',()=>S.cfg.margenCampo,v=>{S.cfg.margenCampo=v}],
@@ -3111,7 +3121,7 @@ const REGLAS=[
 function reglasEditar(){S.regEdit=Object.fromEntries(REGLAS.map(r=>[r[0],r[4]()]));render()}
 function reglasCancelar(){S.regEdit=null;render()}
 function reglasGuardar(){
- REGLAS.forEach(r=>{const v=Math.round(+S.regEdit[r[0]]);if(Number.isFinite(v)&&v>=0&&v<=240&&v!==r[4]()){log('Configuración',r[1]+': '+r[4]()+' → '+v);r[5](v)}});
+ REGLAS.forEach(r=>{const v=Math.round(+S.regEdit[r[0]]);if(Number.isFinite(v)&&v>=0&&v<=240&&v!==r[4]()){log('Configuración',r[1]+': '+(r[2]==='sn'?(r[4]()?'Sí':'No')+' → '+(v?'Sí':'No'):r[4]()+' → '+v));r[5](v)}});
  try{localStorage.setItem('rj_reglas_v1',JSON.stringify(Object.fromEntries(REGLAS.map(r=>[r[0],r[4]()]))))}catch(_){}
  S.regEdit=null;render();toast('Reglas guardadas.');
 }
@@ -3119,7 +3129,7 @@ function vReglas(){
  const d=S.regEdit;
  return `<div class="head"><div><h1>Reglas de horario</h1><div class="sub">Valen para todos. Con ellas se pinta cada hora en verde o rojo.</div></div>
  ${d?`<div class="row"><button class="btn" onclick="reglasCancelar()">Cancelar</button><button class="btn pri" onclick="reglasGuardar()">Guardar</button></div>`:`<button class="btn" onclick="reglasEditar()">✎ Editar</button>`}</div>
- <div class="card nwk-reglas">${REGLAS.map(r=>`<div class="nwk-regla"><div><b>${r[1]}</b><small>${r[3]}</small></div>${d?`<span><input type="number" min="0" max="240" value="${d[r[0]]}" oninput="S.regEdit.${r[0]}=this.value"> ${r[2]}</span>`:`<span><strong>${r[4]()}</strong> ${r[2]}</span>`}</div>`).join('')}</div>`;
+ <div class="card nwk-reglas">${REGLAS.map(r=>`<div class="nwk-regla"><div><b>${r[1]}</b><small>${r[3]}</small></div>${r[2]==='sn'?(d?`<span><select onchange="S.regEdit.${r[0]}=this.value"><option value="1" ${+d[r[0]]?'selected':''}>Sí</option><option value="0" ${+d[r[0]]?'':'selected'}>No</option></select></span>`:`<span><strong>${r[4]()?'Sí':'No'}</strong></span>`):d?`<span><input type="number" min="0" max="240" value="${d[r[0]]}" oninput="S.regEdit.${r[0]}=this.value"> ${r[2]}</span>`:`<span><strong>${r[4]()}</strong> ${r[2]}</span>`}</div>`).join('')}</div>`;
 }
 function cfgReglas(){
  const c=S.cfg,num=(k,l,u)=>`<div class="field"><label>${l}</label><div class="row" style="flex-wrap:nowrap"><input class="inp" type="number" value="${c[k]}" onchange="log('Configuración','${l}: '+S.cfg['${k}']+' → '+this.value);S.cfg['${k}']=+this.value;toast('Guardado')"><span class="mut">${u}</span></div></div>`;
