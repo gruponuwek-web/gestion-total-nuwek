@@ -567,6 +567,7 @@ function taskEtapaIds(t){
 
 /* ================== RENDER DISPATCH ================== */
 let _rSig='';
+let _rLastAnimView='';
 function renderSig(){ return [view,selClient,selProject,selTab,(typeof cpView!=='undefined'&&clientSess&&!session)?cpView:'',session?'s':(clientSess?'c':'p'),(typeof gestSub!=='undefined')?gestSub:''].join('|'); }
 function domPath(e){ const a=[]; while(e&&e.id!=='app'&&e.id!=='modal-root'&&e.parentElement){ a.push(Array.prototype.indexOf.call(e.parentElement.children,e)); e=e.parentElement; } a.push(e&&e.id==='app'?'a':'m'); return a.reverse().join('.'); }
 function scrollSnap(){ const out=[]; document.querySelectorAll('#app *, #modal-root *').forEach(e=>{ if(e.scrollTop>0||e.scrollLeft>0) out.push({p:domPath(e),c:e.tagName+'|'+e.className,t:e.scrollTop,l:e.scrollLeft}); }); return out; }
@@ -579,7 +580,7 @@ function render(){
   fixBadDates(); joinSyncAll(); parentSyncAll();
   const sig=renderSig(); const cambio=sig!==_rSig; const keep=(sig===_rSig)&&!!document.getElementById('app').firstChild; const y=window.scrollY, snap=keep?scrollSnap():null; _rSig=sig;
   renderBase();
-  if(cambio) programarAnimVista();   // solo al cambiar de apartado: las actualizaciones en vivo no animan (sin parpadeo)
+  if(typeof view!=='undefined'&&view!==_rLastAnimView){ _rLastAnimView=view; if(cambio) programarAnimVista(); }
   if(keep){ scrollRestore(snap); if(window.scrollY!==y) window.scrollTo(0,y); requestAnimationFrame(()=>{ if(Math.abs(window.scrollY-y)>2) window.scrollTo(0,y); }); }
 }
 /* entrada suave de cada apartado (solo opacidad: no rompe posiciones ni elementos fijos).
@@ -592,8 +593,9 @@ function animarVista(){
     if(!session&&!clientSess) return;                        // pantallas de acceso: sin animación
     if(typeof view!=='undefined'&&view==='cobranza') return; // Cobranza ya tiene su propia animación de entrada
     const host=document.querySelector('#app .wrap')||document.querySelector('#app');
-    if(!host||host.classList.contains('view-enter')) return;
-    host.classList.add('view-enter');
+    if(!host) return;
+    host.classList.remove('view-enter'); void host.offsetWidth; host.classList.add('view-enter');
+    setTimeout(()=>{ try{ if(host.isConnected) host.classList.remove('view-enter'); }catch(_){} },420);
   }catch(_){}
 }
 function renderBase(){
@@ -618,6 +620,7 @@ function renderBase(){
     else if(view==='op_desempeno') body=viewMiDesempeno();
     else if(view==='op_kanban') body=viewOpKanban();
     else if(view==='op_agenda') body=viewAgenda();
+    else if(view==='limpieza') body=(typeof limpiezaView==='function'?limpiezaView():viewMisPendientes());
     else body=viewMisPendientes();
     app.innerHTML = shellOp(body);
   } else {
@@ -630,6 +633,7 @@ function renderBase(){
     else if(view==='catalogos') body=viewCatalogos();
     else if(view==='importar') body=canImport()?viewImportar():viewClientes();
     else if(view==='gestion') body=viewGestion();
+    else if(view==='limpieza') body=(typeof limpiezaView==='function'?limpiezaView():viewClientes());
     else body=viewClientes();
     app.innerHTML = shell(body);
   }
@@ -787,6 +791,7 @@ function shellOp(body){
         <button class="${view==='op_agenda'?'active':''}" onclick="openAgenda()">Agenda</button>
         <button class="${view==='op_kanban'?'active':''}" onclick="openKanban()">Kanban</button>
         <button class="${view==='op_desempeno'?'active':''}" onclick="go('op_desempeno')">Mi desempeño</button>
+        <button class="${view==='limpieza'?'active':''}" onclick="typeof lzMenuGo==='function'?lzMenuGo():go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">Orden y limpieza${typeof lzMenuBadge==='function'?lzMenuBadge():''}</button>
       </div>
       ${sessionBar()}
     </div></div>
@@ -802,6 +807,7 @@ function shell(body){
         <button class="${view==='clientes'||view==='cliente'||view==='proyecto'||view==='wizard'?'active':''}" onclick="go('clientes')">Clientes</button>
         <button class="${view==='gestion'?'active':''}" onclick="openGestion()">Gestión</button>
         ${can('catalogos')?`<button class="${view==='catalogos'?'active':''}" onclick="go('catalogos')">Catálogos</button>`:''}
+        <button class="${view==='limpieza'?'active':''}" onclick="typeof lzMenuGo==='function'?lzMenuGo():go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">Orden y limpieza${typeof lzMenuBadge==='function'?lzMenuBadge():''}</button>
       </div>
       ${sessionBar()}
     </div></div>
@@ -5678,8 +5684,8 @@ window.addEventListener('hashchange',()=>{ const ss=takeSesionHash(); if(ss){ pu
    - Al moverte, la URL cambia sola (sirven Atrás / Adelante del navegador).
    - Al recargar o abrir el link (con sesión), abre esa misma sección.
    - No toca los links compartidos #/tarea/… ni #/sesion/…, ni el portal de clientes. */
-const ROUTE_SLUG={op_pendientes:'mis-pendientes',op_agenda:'agenda',op_kanban:'kanban',op_desempeno:'mi-desempeno',clientes:'clientes',catalogos:'catalogos',importar:'importar',gestion:'gestion'};
-const ROUTE_COLAB=['op_pendientes','op_agenda','op_kanban','op_desempeno','proyecto'];
+const ROUTE_SLUG={op_pendientes:'mis-pendientes',op_agenda:'agenda',op_kanban:'kanban',op_desempeno:'mi-desempeno',clientes:'clientes',catalogos:'catalogos',importar:'importar',gestion:'gestion',limpieza:'orden-y-limpieza'};
+const ROUTE_COLAB=['op_pendientes','op_agenda','op_kanban','op_desempeno','proyecto','limpieza'];
 const ROUTE_GEST=['cal','asig','citas','min','daily','dir'];
 let _routeFirst=true, _routeReplace=false;
 function routeEnc(x){ return encodeURIComponent(String(x)); }
