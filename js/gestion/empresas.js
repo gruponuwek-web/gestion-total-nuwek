@@ -15,7 +15,7 @@ function empName(id){ const e=empOf(id); return e?e.nombre:'Sin empresa'; }
 function empId(){ return 'emp_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 /* desde una empresa: ver y administrar sus cuentas bancarias */
 function empVerCuentas(id){
-  cobEmpresasOpen=false; cobBanksOpen=true; cobBankEmpFiltro=id||''; cobBankForm=null;
+  cobEmpresasOpen=false; cobGastosOpen=false; if(typeof cobPresupuestosOpen!=='undefined') cobPresupuestosOpen=false; cobBanksOpen=true; cobBankEmpFiltro=id||''; cobBankForm=null;
   if(typeof cobBankLiveStart==='function') cobBankLiveStart();
   render();
   if(typeof cobScrollTop==='function') cobScrollTop();
@@ -37,7 +37,7 @@ function cobToggleEmpresas(){
   if(!cobEmpresasOpen&&!cobEsFinanzas()){ alert('Solo Carlos, Estrella y Karen tienen acceso a Finanzas.'); return; }
   cobEmpresasOpen=!cobEmpresasOpen;
   if(cobEmpresasOpen){
-    cobBanksOpen=false; cobGastosOpen=false; if(typeof cobBankLiveStop==='function') cobBankLiveStop();
+    cobBanksOpen=false; cobGastosOpen=false; if(typeof cobPresupuestosOpen!=='undefined') cobPresupuestosOpen=false; if(typeof cobBankLiveStop==='function') cobBankLiveStop();
     empForm=null; empErr=''; empresasLoad();
   }
   render();

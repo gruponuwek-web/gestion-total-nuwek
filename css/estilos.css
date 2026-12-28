@@ -224,6 +224,7 @@
   .subnav button{position:relative;z-index:1;background:transparent;border:none;font-family:'Space Grotesk';font-weight:600;font-size:.84rem;color:var(--muted);padding:9px 16px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;transition:color .2s ease}
   .subnav button:hover{color:var(--green)}
   .subnav button.active{color:#fff}
+  .subnav:not(:has(.subnav-ind)) button.active{background:var(--green);border-radius:8px}
   .subnav-ind{position:absolute;top:0;left:0;height:100%;width:0;border-radius:8px;background:var(--green);pointer-events:none;z-index:0;transition:transform .28s cubic-bezier(.22,1,.36,1),width .28s cubic-bezier(.22,1,.36,1)}
   /* Calendario */
   .gc-grid{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}

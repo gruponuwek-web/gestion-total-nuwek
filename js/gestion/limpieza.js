@@ -234,7 +234,7 @@ function limpiezaView(){
   const tabs=[['cal','📅 Calendario',lzPedidosAMi().length],['falt','🧺 Faltantes',lzFaltPend()]];
   if(adm) tabs.push(['equipo','⚙️ Configuración']);
   return `<div class="limpieza-wrap">
-    <div class="subnav">${tabs.map(([k,l,n])=>`<button class="${lzTab===k?'active':''}" onclick="lzSetTab('${k}')">${l}${n?` <span class="limpieza-n">${n}</span>`:''}</button>`).join('')}</div>
+    <div class="subnav" id="subnav"><span class="subnav-ind" aria-hidden="true"></span>${tabs.map(([k,l,n])=>`<button class="${lzTab===k?'active':''}" onclick="lzSetTab('${k}')">${l}${n?` <span class="limpieza-n">${n}</span>`:''}</button>`).join('')}</div>
     <div class="limpieza-head"><div class="op-hello">
       <h2>Orden y limpieza</h2>
       <div class="muted">Turnos del equipo, tareas del día y faltantes · <b>${lzE(lzNom(lzYo()))}</b>${adm?' · administración':''} · ${lzLocal?'● Solo este navegador':'✓ Sincronizado con el equipo'}</div>

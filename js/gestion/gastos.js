@@ -85,9 +85,16 @@ async function gastosLoad(){
 function cobToggleGastos(){
   if(!cobGastosOpen&&!cobEsFinanzas()){ alert('Solo Carlos, Estrella y Karen tienen acceso a Finanzas.'); return; }
   cobGastosOpen=!cobGastosOpen;
-  if(cobGastosOpen){ cobBanksOpen=false; cobEmpresasOpen=false; if(typeof cobBankLiveStop==='function') cobBankLiveStop(); gasForm=null; gasPresForm=false; gastosLoad(); }
+  if(cobGastosOpen){ cobBanksOpen=false; cobEmpresasOpen=false; if(typeof cobPresupuestosOpen!=='undefined') cobPresupuestosOpen=false; if(typeof cobBankLiveStop==='function') cobBankLiveStop(); gasForm=null; gasPresForm=false; gastosLoad(); }
   render();
   if(cobGastosOpen) cobScrollTop();
+}
+function cobTogglePresupuestos(){
+  if(!cobPresupuestosOpen&&!cobEsFinanzas()){ alert('Solo Carlos, Estrella y Karen tienen acceso a Finanzas.'); return; }
+  cobPresupuestosOpen=!cobPresupuestosOpen;
+  if(cobPresupuestosOpen){ cobBanksOpen=false; cobEmpresasOpen=false; cobGastosOpen=false; if(typeof cobBankLiveStop==='function') cobBankLiveStop(); gasForm=null; gasPresForm=false; gastosLoad(); }
+  render();
+  if(cobPresupuestosOpen) cobScrollTop();
 }
 
 /* ---------- acciones ---------- */
@@ -364,6 +371,72 @@ function gasPresHtml(){  if(!gasPresForm) return '';
     <div class="cob-hint" style="margin:0 0 10px">Define cuánto piensa gastar por categoría. El total suma las categorías y alimenta la tarjeta «Presupuesto disponible».</div>
     <div class="gas-pres-grid">${Object.keys(GAS_CATS).map(k=>`<div class="cob-field"><label>${GAS_CATS[k]}</label><input id="gas-p-${k}" type="number" min="0" step="0.01" value="${gasCatPres(k)||''}" placeholder="0"></div>`).join('')}</div>
     <div class="gas-form-foot"><button class="cob-btn ghost" onclick="gasPresClose()">Cancelar</button><button class="cob-btn" onclick="gasPresSave()">Guardar presupuesto</button></div>
+  </div>`;
+}
+function presupuestosView(){
+  const mes=gasMes, esGasto=g=>(g.tipo||'gasto')==='gasto';
+  const gastosMes=gasMesRows(mes).filter(esGasto);
+  const total=gastosMes.reduce((n,g)=>n+(+g.monto||0),0);
+  const pres=gasPresOf(mes), disp=pres-total;
+  const pct=pres>0?Math.min(100,Math.round(total/pres*100)):0;
+  const pctReal=pres>0?Math.round(total/pres*100):0;
+  const canEdit=gasCanAutorizar();
+  const sync=`<span class="cob-bank-sync${gasLocal?' local':''}">${gasLocal?'● Solo este navegador':'✓ Sincronizado con el equipo'}</span>`;
+  return `<div class="gas-wrap">
+    <div class="gas-head">
+      <div>
+        <span class="cob-eyebrow">Finanzas · Presupuestos</span>
+        <h3 class="gas-title">Presupuestos
+          <select class="gas-mes" onchange="gasMesSet(this.value)">${gasMesList().map(m=>`<option value="${m}" ${m===mes?'selected':''}>${cE(gasMesLbl(m))}</option>`).join('')}</select>
+          ${sync}
+        </h3>
+      </div>
+      <div class="gas-bar">
+        <button class="cob-btn ghost sm" onclick="cobToggleGastos()">💸 Ver movimientos</button>
+        <button class="cob-btn ghost sm" onclick="cobGoCobranza()">← Volver a Cobranza</button>
+      </div>
+    </div>
+    <div class="gas-kpis">
+      <div class="cob-kpi"><div class="lab">🎯 Presupuesto del mes</div><div class="big">${pres>0?cMoney(pres):'Sin definir'}</div>
+        <div class="sub">${Object.keys(GAS_CATS).length} categorías · ${cE(gasMesLbl(mes))}</div></div>
+      <div class="cob-kpi"><div class="lab">💸 Gastado este mes</div><div class="big">${cMoney(total)}</div>
+        <div class="sub">${gastosMes.length} egreso(s) registrado(s)</div></div>
+      <div class="cob-kpi"><div class="lab">${disp<0?'⚠ Excedido':'💰 Disponible'}</div><div class="big" style="color:${disp<0?'var(--cob-red)':'var(--cob-green)'}">${pres>0?cMoney(Math.abs(disp)):'—'}</div>
+        <div class="sub">${pres>0?(disp<0?'Por encima del presupuesto':'Margen restante del mes'):'Define un presupuesto abajo'}</div></div>
+      <div class="cob-kpi"><div class="lab">📊 Consumo</div><div class="big" style="color:${pctReal>=100?'var(--cob-red)':pctReal>=80?'#E8A33D':'var(--cob-green)'}">${pres>0?pctReal+'%':'—'}</div>
+        <div class="sub">${pres>0?`${cMoney(total)} de ${cMoney(pres)}`:'Sin meta asignada'}</div>
+        ${pres>0?`<div class="cob-track"><i style="width:${pct}%;background:${pctReal>=100?'var(--cob-red)':pctReal>=80?'#E8A33D':'var(--cob-green)'}"></i></div>`:''}</div>
+    </div>
+    <div class="gas-panel">
+      <div class="gas-panel-h">
+        <h3>Presupuesto por categoría · ${cE(gasMesLbl(mes))}</h3>
+        <span class="cob-mut">${canEdit?'Edita los montos y guarda para actualizar el control mensual':'Vista de solo lectura (solo Carlos y Estrella editan presupuestos)'}</span>
+      </div>
+      <div style="padding:14px">
+        <div class="gas-pres-grid">
+          ${Object.keys(GAS_CATS).map(k=>{
+            const catPres=gasCatPres(k,mes);
+            const catGast=gastosMes.filter(g=>g.categoria===k).reduce((n,g)=>n+(+g.monto||0),0);
+            const catDisp=catPres-catGast;
+            const catPct=catPres>0?Math.min(100,Math.round(catGast/catPres*100)):0;
+            const over=catPres>0&&catGast>catPres;
+            return `<div class="cob-field" style="background:#FBFAF6;border:1px solid var(--cob-line);border-radius:11px;padding:10px 12px">
+              <label style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                <span>${GAS_ICONS[k]||'📦'} ${GAS_CATS[k]}</span>
+                <small style="color:${over?'var(--cob-red)':'var(--cob-mut)'};font-weight:700">${catPres>0?Math.round(catGast/catPres*100)+'%':'—'}</small>
+              </label>
+              ${canEdit?`<input id="gas-p-${k}" type="number" min="0" step="0.01" value="${catPres||''}" placeholder="0">`:`<div style="font-family:'Syne';font-size:1.05rem;font-weight:700;padding:4px 0">${catPres>0?cMoney(catPres):'Sin definir'}</div>`}
+              <div class="gas-hint" style="display:flex;justify-content:space-between;gap:8px;margin-top:6px">
+                <span>Gastado: <b>${cMoney(catGast)}</b></span>
+                <span style="color:${over?'var(--cob-red)':'var(--cob-green)'}">${catPres>0?(over?'Excedido '+cMoney(Math.abs(catDisp)):'Disp. '+cMoney(catDisp)):'Sin límite'}</span>
+              </div>
+              ${catPres>0?`<div class="cob-track" style="margin-top:5px"><i style="width:${catPct}%;background:${over?'var(--cob-red)':catPct>=80?'#E8A33D':'var(--cob-green)'}"></i></div>`:''}
+            </div>`;
+          }).join('')}
+        </div>
+        ${canEdit?`<div class="gas-form-foot" style="margin-top:8px"><button class="cob-btn" onclick="gasPresSave()">Guardar presupuestos</button></div>`:''}
+      </div>
+    </div>
   </div>`;
 }
 function gastosView(){

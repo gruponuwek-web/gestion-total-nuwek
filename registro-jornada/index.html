@@ -228,10 +228,11 @@ tr.grp td{background:#f4f6f8;font-weight:800;font-size:12.5px;letter-spacing:.05
 .dayc div{background:#f5f7f9;border-radius:10px;padding:6px 2px}
 .dayc b{display:block;font-size:14px}.dayc span{font-size:10.5px;color:var(--mut);font-weight:700}
 /* simulator */
-#sim{position:fixed;left:16px;bottom:16px;z-index:90;width:300px}
-#sim .box{background:#14202b;color:#d6dee6;border-radius:14px;padding:14px;box-shadow:0 12px 30px rgba(0,0,0,.3);font-size:12.5px}
-#sim .box label{display:flex;align-items:center;gap:8px;margin:6px 0}
-#sim select,#sim input[type=time]{background:#22303c;border:1px solid #33424f;color:#fff;border-radius:7px;padding:4px 6px}
+#sim{position:fixed;left:16px;bottom:16px;z-index:90;width:300px;max-width:calc(100vw - 32px)}
+#sim .box{background:#14202b;color:#d6dee6;border-radius:14px;padding:14px;box-shadow:0 12px 30px rgba(0,0,0,.3);font-size:12.5px;overflow-x:hidden;overflow-y:auto;max-height:calc(100vh - 32px)}
+#sim .box label{display:flex;align-items:center;gap:8px;margin:6px 0;min-width:0;max-width:100%}
+#sim select,#sim input[type=time]{background:#22303c;border:1px solid #33424f;color:#fff;border-radius:7px;padding:4px 6px;min-width:0;max-width:100%}
+#sim select{flex:1;width:0;text-overflow:ellipsis}
 #sim .sb{background:#22303c;border:1px solid #33424f;color:#fff;border-radius:7px;padding:4px 8px;font-size:12px;font-weight:700}
 #sim .tog{background:var(--green);border:0;color:#fff;border-radius:10px;padding:8px 12px;font-weight:800;box-shadow:0 8px 20px rgba(0,0,0,.25)}
 /* map */
@@ -243,6 +244,12 @@ tr.grp td{background:#f4f6f8;font-weight:800;font-size:12.5px;letter-spacing:.05
 .rj-satctl button.on{background:#2f6fed;color:#fff}
 .rj-satctl button:hover:not(.on){background:#eef2f7}
 .leaflet-control-attribution{font-size:10px;background:rgba(255,255,255,.78)}
+.rj-plabel{background:rgba(255,255,255,.94);color:#1e293b;border:1px solid rgba(15,23,42,.14);border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700;box-shadow:0 1px 5px rgba(0,0,0,.16);white-space:nowrap}
+.rj-plabel::before{border-top-color:rgba(255,255,255,.94)!important}
+.rj-near{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+.rj-near-t{font-size:11px;font-weight:800;color:#8a5a00;margin-bottom:6px}
+.rj-near button{width:100%;display:flex;align-items:center;gap:6px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 8px;font-size:12px;cursor:pointer;margin-bottom:4px;color:var(--ink)}
+.rj-near button:hover{background:#fff8ec;border-color:#f2cf96}
 .hocal{border-collapse:separate;border-spacing:3px}
 .hocal td,.hocal th{padding:0;border:0;background:none;text-align:center;font-size:11px}
 .hocal td.n{text-align:left;padding-right:8px;font-size:13px;white-space:nowrap}
@@ -699,6 +706,8 @@ tr.hnew td{background:#eefaf2}
 <div id="app"></div>
 <div id="sim"></div>
 <div id="toasts"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<script src="../js/core/supabase-config.js"></script>
 <script>
 /* ============ utilidades ============ */
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -717,10 +726,14 @@ const m2h=m=>m==null?'—':pad(Math.floor(m/60))+':'+pad(Math.round(m%60));
 const durTxt=m=>`${Math.floor(m/60)} h ${pad(Math.round(m%60))} min`;
 const mins=d=>d?d.getHours()*60+d.getMinutes():null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let offset=new Date(2026,11,1,8,52,0)-Date.now();
-const now=()=>new Date(Date.now()+offset);
+/* Usa la fecha real del sistema (sin offset simulado). */
+const now=()=>new Date();
 const nowMin=()=>mins(now());
-const TODAY='2026-12-01';
+const TODAY=ymd(now());
+/* GPS real del navegador (fallback a POSCEL simulado si no hay permisos). */
+window.__rjGps=window.__rjGps||null;
+/* Verifica si el usuario tiene acceso al apartado de Jornadas. */
+function __rjCheckAccess(){try{const k=String((window.parent&&window.parent.__rjUsers||window.__rjUsers||'')).trim();const allowed=['karen','carlos','estrella'];return allowed.some(u=>k.toLowerCase().includes(u));}catch(_){return false;}}
 const P={link:'M10 14a4 4 0 005.66 0l3-3a4 4 0 00-5.66-5.66l-1 1M14 10a4 4 0 00-5.66 0l-3 3a4 4 0 005.66 5.66l1-1',copy:'M9 9h10v10H9zM5 15V5h10',face:'M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M9 10h.01M15 10h.01M9 15c1.5 1.3 4.5 1.3 6 0',qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2',mail:'M3 6h18v12H3zM3 7l9 6 9-6',wa:'M3 21l1.6-4.7A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.3-1.2L3 21zM9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.6-2-1-1 .9a5 5 0 01-2.8-2.8l.9-1-1-2z',info:'M12 21a9 9 0 110-18 9 9 0 010 18zM12 11v5M12 8h.01',home:'M3 11l9-8 9 8M5 10v10h14V10',users:'M16 19v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 10a3 3 0 100-6 3 3 0 000 6zM22 19v-1a4 4 0 00-3-3.9M16 4.1a3 3 0 010 5.8',check:'M20 6L9 17l-5-5',clock:'M12 7v5l3 2M12 21a9 9 0 110-18 9 9 0 010 18z',pin:'M12 21s-7-6.2-7-11a7 7 0 1114 0c0 4.8-7 11-7 11zM12 12a2 2 0 100-4 2 2 0 000 4z',map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',file:'M14 3H6v18h12V7l-4-4zM14 3v4h4M9 13h6M9 17h6',phone:'M8 2h8a1 1 0 011 1v18a1 1 0 01-1 1H8a1 1 0 01-1-1V3a1 1 0 011-1zM11 18h2',coffee:'M4 8h13v6a5 5 0 01-5 5H9a5 5 0 01-5-5V8zM17 9h2a2 2 0 010 4h-2M8 2v3M12 2v3',pause:'M12 21a9 9 0 110-18 9 9 0 010 18zM10 9v6M14 9v6',chart:'M4 20V10M10 20V4M16 20v-7M22 20H2',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z',gear:'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z',cal:'M4 5h16v16H4zM4 9h16M8 3v4M16 3v4',bell:'M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0',x:'M6 6l12 12M18 6L6 18',alert:'M12 3l10 18H2L12 3zM12 10v4M12 17v.5',list:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',laptop:'M4 5h16v11H4zM2 19h20',briefcase:'M3 7h18v13H3zM8 7V4h8v3',send:'M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z',download:'M12 3v12M7 10l5 5 5-5M4 21h16',log:'M5 3h14v18H5zM9 7h6M9 11h6M9 15h4',door:'M14 3H5v18h9M10 12h11M18 9l3 3-3 3',in:'M10 3h9v18h-9M3 12h11M11 9l3 3-3 3',lock:'M5 11h14v10H5zM8 11V7a4 4 0 018 0v4',edit:'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',plus:'M12 5v14M5 12h14',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z',back:'M15 18l-6-6 6-6',msg:'M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z',car:'M5 17h14v-5l-2-5H7l-2 5v5zM7 17v2M17 17v2M5 12h14'};
 const ic=(n,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></svg>`;
 function evidImg(t,c='#7f95a8'){const s=`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="${c}"/><circle cx="250" cy="55" r="22" fill="#fff" opacity=".7"/><path d="M0 200L90 100l60 60 50-40 120 80z" fill="#fff" opacity=".35"/><rect y="160" width="320" height="40" fill="rgba(0,0,0,.45)"/><text x="12" y="186" font-family="sans-serif" font-size="14" fill="#fff">${esc(t)}</text></svg>`;return'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)}
@@ -748,7 +761,7 @@ const MOTT={entrada:['Llegada tarde','Al registrar la entrada después de la tol
 const mot=(t,tp)=>CATALOGO.find(c=>c.motivo===t&&(!tp||c.tipo===tp))||CATALOGO.find(c=>c.motivo===t);
 
 const PLACES=[
-{id:'p1',nombre:'Oficina Nuwek',tipo:'Oficina',dir:'Blvd. Colosio 1450, Pachuca',x:300,y:205,radio:50},
+{id:'p1',nombre:'Oficina Nuwek',tipo:'Oficina',dir:'Blvd. Colosio 1450, Pachuca',lat:20.1175747,lng:-98.7818125,x:300,y:205,radio:50},
 {id:'p2',nombre:'Grupo Ferretero del Valle',tipo:'Cliente',dir:'Av. Industrial 220',x:470,y:92,radio:80},
 {id:'p3',nombre:'Sucursal Norte',tipo:'Sucursal',dir:'Calle Minería 38',x:118,y:318,radio:60}];
 
@@ -788,6 +801,8 @@ const BASEP=[
  {id: "e29", nombre: "Anahí Rodriguez Hernández", col: "#5c940d", puesto: "Project Manager Nuwek", area: "APOYO", rol: "Trabajador", jefe: null, ingreso: "2026-11-03", num: "", tel: "", correo: "", nac: "", genero: "", real: true}
 ].map(e=>Object.assign({ent:'09:00',sal:'18:00',dias:'L-V',jornada:8,comida:60,tol:10,receso:30,recesoOn:true,campo:false,lugares:['p1'],hoLocs:[],activo:true,contrato:'Indeterminado',turno:'t1',vacUsados:0,orig:'base',cel:{modelo:'Pendiente',id:'—',desde:'—',uso:'Se vincula al activar su cuenta'}},e));
 EMPS.forEach(applyTurno);
+function saveHoLocs(){try{const m={};EMPS.forEach(e=>{m[e.id]=e.hoLocs||[]});localStorage.setItem('rj_hoLocs_v1',JSON.stringify(m));}catch(_){}}
+(function loadHoLocs(){try{const m=JSON.parse(localStorage.getItem('rj_hoLocs_v1')||'null');if(m&&typeof m==='object')EMPS.forEach(e=>{if(Array.isArray(m[e.id]))e.hoLocs=m[e.id];});}catch(_){}})();
 const E=id=>EMPS.find(e=>e.id===id)||BASEP.find(e=>e.id===id);
 const ALLP=()=>[...EMPS,...BASEP];
 const ORIG={base:'Alta por RH',inv:'Alta por invitación',manual:'Alta por RH'};
@@ -795,144 +810,78 @@ const ini=n=>n.split(' ').slice(0,2).map(x=>x[0]).join('');
 const av=(e,s=38)=>`<div class="av" style="background:${e.col};width:${s}px;height:${s}px;font-size:${s/3}px">${ini(e.nombre)}</div>`;
 
 /* Estado global */
-const S={role:'trabajador',wView:'checar',aView:'dashboard',loc:'oficina',device:'vinculado',ayerAbierta:false,simOpen:true,
+const S={role:'jefe',wView:'checar',aView:'dashboard',loc:'oficina',device:'vinculado',ayerAbierta:false,simOpen:false,cortePer:'sem',
  cfg:{tolDefault:10,margenSalida:30,margenCampo:60,antVac:7,maxSemanal:48,radioHO:50,metodo:'geo',af:{vida:true,gps:true,foto:false},notif:{trab:{push:true,email:false,wa:false},jefes:{push:true,email:true,wa:false},waNum:'',waOk:false,canal:'email',ev:{recEnt:true,comida:true,receso:true,salida:true,resp:true,msg:true,nuevaJust:true,celular:true,corte:true}}},cfgTab:'check',
  w:{ent:null,ci:null,cf:null,sal:null,modo:null,cliente:'',ubic:null,recesos:[],recActivo:false,notif:{}},
  reqs:[],log:[],recs:[],intentos:[],devReqs:[],hoReqs:[],hoCand:null,cortes:{},retiros:{},ajustes:[],campoVal:{},semSel:null,semArea:'',semEmp:'',firmasSem:{},
- hoDays:{e1:[4,11,18],e2:[10,24],e3:[3,17,31],e4:[9]},
+ hoDays:{},
  aprobTab:'mias',incOpen:null,incTipo:'',incEmp:'',repTab:'reporte',periodo:'sem',repEmp:'all',repCat:'sem',repF:{},firmas:{trab:true,jefe:true,rh:true},repOut:null,repHist:[],selPlace:'p1',selHO:'e1',empSel:null,empTab:'personal',bitFiltro:'todos'};
 
-/* Registros históricos de noviembre (deterministas) */
-(function seed(){
- const r=rng(11);const days=[];for(let d=2;d<=30;d++){const x=new Date(2026,10,d);if(x.getDay()%6)days.push(d)}
- EMPS.forEach(e=>days.forEach(d=>{if(e.ingreso>'2026-11-'+pad(d))return;
-  const f='2026-11-'+pad(d);if(['e3|12','e2|6','e5|19','e5|20','e7|13','e6|4','e1|17'].includes(e.id+'|'+d))return;
-  let ent=540+Math.round((r()-.65)*14),ci=840+Math.round((r()-.5)*20),cf=ci+e.comida+Math.round((r()-.6)*5),sal=1080+Math.round(r()*14),rec=e.recesoOn?14+Math.round(r()*6):0,modo='oficina',cliente='';
-  if(e.id==='e6'&&d>=23&&d<=27){ent=478+Math.round(r()*8);sal=1180+Math.round(r()*12);if(d%2){modo='campo';cliente='Grupo Ferretero del Valle'}}
-  S.recs.push({emp:e.id,f,ent,ci,cf,sal,rec,modo,cliente});
- }));
- EMPS.filter(e=>T(e.turno)&&T(e.turno).dias.S).forEach(e=>{for(let d=7;d<=28;d+=7){const x=T(e.turno).dias.S;S.recs.push({emp:e.id,f:'2026-11-'+pad(d),ent:toMin(x.ent)-3+Math.round(r()*8),ci:null,cf:null,sal:toMin(x.sal)+Math.round(r()*10),rec:e.recesoOn?8+Math.round(r()*6):0,modo:'oficina',cliente:''})}});
- S.recs.sort((x,y)=>x.f<y.f?-1:x.f>y.f?1:0);
- const ov=(emp,f,p)=>Object.assign(S.recs.find(x=>x.emp===emp&&x.f===f),p);
- ov('e1','2026-11-27',{ci:842,cf:914});ov('e1','2026-11-10',{ent:552});
- ov('e2','2026-11-25',{ent:500,sal:1065,modo:'campo',cliente:'Grupo Ferretero del Valle'});ov('e2','2026-11-26',{ent:520,sal:1082,modo:'campo',cliente:'Constructora Altamira'});
- ov('e2','2026-11-30',{ent:564,sal:1090,salOrig:null,cierre:true});
- ov('e1','2026-11-24',{ent:558});ov('e5','2026-11-25',{ent:555});ov('e6','2026-11-18',{ent:562});ov('e2','2026-11-12',{ent:551});ov('e3','2026-11-20',{cf:909+60});ov('e1','2026-11-19',{rec:36});ov('e3','2026-11-27',{sal:990});ov('e7','2026-11-26',{sal:1020});ov('e3','2026-11-26',{rec:27});ov('e3','2026-11-18',{ent:566});ov('e7','2026-11-30',{ent:556});ov('e4','2026-11-20',{sal:1020});
- let n=0;const H=(t,quien,acc,c)=>({t:dt(t),quien,acc,c});
- const R=(o)=>S.reqs.push(Object.assign({id:'r'+(++n),hist:[]},o));
- R({tipo:'Retardo',emp:'e1',fecha:'2026-11-10',ts:dt('2026-11-10 09:12'),min:12,motivo:'Lluvia fuerte o inundación',expl:'Se inundó la avenida principal, tuve que rodear.',stage:'aprobada',hist:[H('2026-11-10 09:12','Maryfer Contreras González','Envió justificación'),H('2026-11-10 11:40','Juan Daniel Martínez','Aprobó (jefe directo)'),H('2026-11-10 16:02','Karen Hernández Luna','Aprobó (RH)')]});
- R({tipo:'Exceso de comida',emp:'e1',fecha:'2026-11-27',ts:dt('2026-11-27 15:14'),min:12,motivo:'Trámite personal o bancario',expl:'La fila del banco tardó más de lo previsto.',stage:'aprobada',hist:[H('2026-11-27 15:15','Maryfer Contreras González','Envió justificación'),H('2026-11-27 17:20','Juan Daniel Martínez','Aprobó (jefe directo)'),H('2026-11-28 10:05','Karen Hernández Luna','Aprobó (RH)')]});
- R({tipo:'Retardo',emp:'e3',fecha:'2026-11-18',ts:dt('2026-11-18 09:26'),min:26,motivo:'Cita médica o del IMSS',expl:'Cita en la clínica 1.',stage:'rechazada',hist:[H('2026-11-18 09:27','Guillermo Ambrosio Chávez','Envió justificación'),H('2026-11-18 12:00','Juan Daniel Martínez','Aprobó (jefe directo)'),H('2026-11-19 09:30','Karen Hernández Luna','Rechazó (RH)','No se adjuntó el comprobante de la cita.')]});
- R({tipo:'Exceso de receso',emp:'e3',fecha:'2026-11-26',ts:dt('2026-11-26 12:31'),min:7,motivo:'Enfermedad o urgencia de un familiar',expl:'Llamada de la escuela de mi hermano.',stage:'rh',hist:[H('2026-11-26 12:32','Guillermo Ambrosio Chávez','Envió justificación'),H('2026-11-30 12:40','Juan Daniel Martínez','Aprobó (jefe directo)')]});
- R({tipo:'Salida anticipada',emp:'e4',fecha:'2026-11-20',ts:dt('2026-11-20 17:00'),min:60,motivo:'Cita médica o del IMSS',expl:'Consulta con especialista.',comp:'receta_20nov.pdf',stage:'aprobada',hist:[H('2026-11-20 17:00','Juan Daniel Martínez','Envió justificación'),H('2026-11-21 09:10','Karen Hernández Luna','Aprobó (RH) · sin jefe directo')]});
- R({tipo:'Retardo',emp:'e2',fecha:'2026-11-30',ts:dt('2026-11-30 09:25'),min:24,motivo:'Retraso o falla del transporte público',expl:'El camión de la ruta 7 no pasó en 30 minutos.',stage:'jefe',hist:[H('2026-11-30 09:25','Jesús Alberto Moreno Cortés','Envió justificación')]});
- R({tipo:'Cierre tardío',emp:'e2',fecha:'2026-11-30',ts:dt('2026-12-01 08:40'),min:0,motivo:'Olvidé registrar mi salida',expl:'Olvidé registrar mi salida. Salí a las 18:10.',extra:'Hora original: sin salida · Hora indicada: 18:10',stage:'jefe',hist:[H('2026-12-01 08:40','Jesús Alberto Moreno Cortés','Cerró jornada anterior (cierre tardío)')]});
- R({tipo:'Retardo',emp:'e7',fecha:'2026-11-30',ts:dt('2026-11-30 09:17'),min:16,motivo:'Choque o accidente vial en la ruta',expl:'Choque en el periférico.',stage:'rh',hist:[H('2026-11-30 09:17','Edwing Morales Maldonado','Envió justificación'),H('2026-11-30 09:17','Sistema','Sin jefe directo: pasa directo a RH')]});
- 
-
-R({tipo:'Vacaciones',emp:'e3',fecha:'2026-12-28',fin:'2026-12-31',ts:dt('2026-11-29 12:10'),min:4,motivo:'Vacaciones de fin de año',expl:'',stage:'rh',hist:[H('2026-11-29 12:10','Guillermo Ambrosio Chávez','Solicitó vacaciones (4 días hábiles)')]});
-R({tipo:'Vacaciones',emp:'e6',fecha:'2026-12-22',fin:'2026-12-26',ts:dt('2026-11-28 13:00'),min:5,motivo:'Vacaciones de fin de año',expl:'Viaje familiar.',stage:'rh',hist:[H('2026-11-28 13:00','Jaime Antonio Robles Gaona','Solicitó vacaciones (5 días hábiles)')]});
- 
- R({tipo:'Vacaciones',emp:'e3',fecha:'2026-12-01',fin:'2026-12-04',ts:dt('2026-11-10 10:00'),min:4,motivo:'Vacaciones',expl:'Viaje familiar.',stage:'aprobada',hist:[H('2026-11-10 10:00','Guillermo Ambrosio Chávez','Solicitó vacaciones (4 días hábiles)'),H('2026-11-10 12:30','Juan Daniel Martínez','Aprobó (jefe directo)'),H('2026-11-11 09:15','Karen Hernández Luna','Aprobó (RH)')]});
- 
- 
-
- // Hoy (se ve al llegar la hora)
- R({tipo:'Retardo',emp:'e2',fecha:TODAY,ts:dt('2026-12-01 09:14'),min:14,motivo:'Tráfico intenso',expl:'Tráfico en la entrada a la ciudad.',stage:'jefe',hist:[H('2026-12-01 09:14','Jesús Alberto Moreno Cortés','Envió justificación')]});
- const COLS=['#7f95a8','#8a9a7b','#a58d7a','#7b8fb0'];
- R({tipo:'Retardo',emp:'e1',fecha:'2026-11-24',ts:dt('2026-11-24 09:18'),min:18,motivo:'Tráfico intenso',expl:'Choque en Felipe Ángeles, todo estaba detenido.',stage:'aprobada',hist:[H('2026-11-24 09:18','Maryfer Contreras González','Envió justificación'),H('2026-11-24 10:05','Juan Daniel Martínez','Aprobó (jefe directo)'),H('2026-11-24 13:40','Karen Hernández Luna','Aprobó (RH)')]});
- R({tipo:'Retardo',emp:'e5',fecha:'2026-11-25',ts:dt('2026-11-25 09:15'),min:15,motivo:'Cita médica o del IMSS',comp:'constancia_imss_25nov.pdf',expl:'Análisis de laboratorio en ayunas.',stage:'rh',hist:[H('2026-11-25 09:15','Karen Hernández Luna','Envió justificación'),H('2026-11-25 09:15','Sistema','Sin jefe directo: pasa directo a RH')]});
- R({tipo:'Retardo',emp:'e6',fecha:'2026-11-18',ts:dt('2026-11-18 09:22'),min:22,motivo:'Manifestación o bloqueo',expl:'Bloqueo de transportistas en la México-Pachuca.',stage:'aprobada',hist:[H('2026-11-18 09:22','Jaime Antonio Robles Gaona','Envió justificación'),H('2026-11-18 11:05','Edwing Morales Maldonado','Aprobó (jefe directo)'),H('2026-11-19 10:15','Karen Hernández Luna','Aprobó (RH, etapa final)')]});
- R({tipo:'Retardo',emp:'e2',fecha:'2026-11-12',ts:dt('2026-11-12 09:11'),min:11,motivo:'Me quedé dormido',expl:'No sonó la alarma.',stage:'rechazada',hist:[H('2026-11-12 09:11','Jesús Alberto Moreno Cortés','Envió justificación'),H('2026-11-12 11:20','Juan Daniel Martínez','Rechazó (jefe directo)','Es el segundo del mes por el mismo motivo. Se descuenta conforme al reglamento.')]});
- R({tipo:'Exceso de comida',emp:'e3',fecha:'2026-11-20',ts:dt('2026-11-20 15:12'),min:9,motivo:'Servicio lento o fila donde comí',expl:'El restaurante tardó mucho en traer la cuenta.',stage:'rechazada',hist:[H('2026-11-20 15:12','Guillermo Ambrosio Chávez','Envió justificación'),H('2026-11-20 17:30','Juan Daniel Martínez','Rechazó (jefe directo)','Es la tercera vez este mes; organiza mejor tu hora de comida.')]});
- R({tipo:'Exceso de receso',emp:'e1',fecha:'2026-11-19',ts:dt('2026-11-19 12:05'),min:6,motivo:'Llamada o asunto de trabajo en mi tiempo libre',expl:'Me llamó un cliente mientras estaba en mi receso.',stage:'aprobada',hist:[H('2026-11-19 12:05','Maryfer Contreras González','Envió justificación'),H('2026-11-19 12:40','Juan Daniel Martínez','Aprobó (jefe directo)'),H('2026-11-19 16:10','Karen Hernández Luna','Aprobó (RH)')]});
- R({tipo:'Salida anticipada',emp:'e3',fecha:'2026-11-27',ts:dt('2026-11-27 16:30'),min:90,motivo:'Urgencia o enfermedad de un familiar',expl:'Mi mamá se cayó y la llevé a urgencias del IMSS.',stage:'rh',hist:[H('2026-11-27 16:30','Guillermo Ambrosio Chávez','Envió justificación')]});
- R({tipo:'Salida anticipada',emp:'e7',fecha:'2026-11-26',ts:dt('2026-11-26 17:00'),min:60,motivo:'Visita o reunión con cliente fuera de la oficina',expl:'Presentación de propuesta en Grupo Ferretero del Valle.',stage:'aprobada',hist:[H('2026-11-26 17:00','Edwing Morales Maldonado','Envió justificación'),H('2026-11-26 17:00','Sistema','Sin jefe directo: pasa directo a RH'),H('2026-11-27 09:30','Karen Hernández Luna','Aprobó (RH)')]});
- R({tipo:'Cierre tardío',emp:'e6',fecha:'2026-11-24',ts:dt('2026-11-25 08:35'),min:0,motivo:'Celular sin batería o apagado',expl:'Me quedé sin pila en la visita al cliente.',extra:'Hora original: sin salida · Hora indicada: 19:05',stage:'rh',hist:[H('2026-11-25 08:35','Jaime Antonio Robles Gaona','Cerró jornada anterior (cierre tardío)'),H('2026-11-25 10:00','Edwing Morales Maldonado','Aprobó (jefe directo)')]});
- S.reqs.forEach((q,i)=>{const c=mot(q.motivo);q.cat=c?c.cat:(q.tipo==='Vacaciones'?'Vacaciones':'');q.msgs=[];if(q.tipo!=='Vacaciones'){q.img=evidImg('Foto · '+q.motivo.slice(0,32),COLS[i%4]);q.imgName='foto_incidencia_'+q.fecha.slice(5)+'.jpg'}});
- const fq=(emp,tipo,fecha)=>S.reqs.find(q=>q.emp===emp&&q.tipo===tipo&&q.fecha===fecha);
- fq('e2','Retardo','2026-11-30').msgs=[{t:dt('2026-11-30 10:05'),from:'e4',quien:'Juan Daniel Martínez',rol:'Jefe directo',texto:'Jesús, ¿puedes confirmar a qué hora pasó finalmente el camión?'},{t:dt('2026-11-30 10:20'),from:'e2',quien:'Jesús Alberto Moreno Cortés',rol:'Trabajador',texto:'Pasó a las 8:50, en la foto se ve la parada llena.'}];
- fq('e1','Exceso de comida','2026-11-27').msgs=[{t:dt('2026-11-28 10:06'),from:'e5',quien:'Karen Hernández Luna',rol:'RH',texto:'Aprobado. Para la próxima, avísale a tu jefe antes de salir al banco.',leido:false}];
- S.intentos=[{emp:'e2',ts:dt('2026-11-30 09:20'),tipo:'Fuera de zona',det:'412 m de Oficina Nuwek (radio 50 m)'},{emp:'e3',ts:dt('2026-11-24 09:01'),tipo:'Celular no autorizado',det:'Xiaomi Redmi Note 12'}];
- /* Ejemplo completo para el reporte de Karen (RH): recesos, excesos, salida anticipada, cierre tardío, fuera de zona y campo */
- {const p=E('e5'),AD='Administrador del sistema',P='Karen Hernández Luna';p.recesoOn=true;p.receso=20;
-  S.recs.filter(x=>x.emp==='e5'&&x.ci!=null).forEach(x=>{const d=+x.f.slice(8);x.rec=12+(d*7)%9});
-  ov('e5','2026-11-05',{cf:ov('e5','2026-11-05',{}).ci+78});ov('e5','2026-11-10',{rec:29});
-  ov('e5','2026-11-13',{sal:1020});ov('e5','2026-11-17',{sal:1092,cierre:true});
-  ov('e5','2026-11-26',{modo:'campo',cliente:'Constructora Altamira',ent:525,sal:1086});ov('e5','2026-11-27',{modo:'campo',cliente:'Constructora Altamira',ent:530,sal:1090});
-  const ok=(f,h,t)=>[H(f+' '+h,P,'Envió justificación'),H(f+' '+h,'Sistema','Sin jefe directo: pasa directo a RH'),H(t,AD,'Aprobó (RH)')];
-  R({tipo:'Exceso de comida',emp:'e5',fecha:'2026-11-05',ts:dt('2026-11-05 15:18'),min:18,motivo:'Trámite personal o bancario',expl:'Fui al SAT por mi constancia fiscal.',stage:'aprobada',hist:ok('2026-11-05','15:19','2026-11-05 17:00')});
-  R({tipo:'Exceso de receso',emp:'e5',fecha:'2026-11-10',ts:dt('2026-11-10 11:42'),min:9,motivo:'Llamada o asunto de trabajo en mi tiempo libre',expl:'Atendí a un candidato que llegó antes de su entrevista.',stage:'aprobada',hist:ok('2026-11-10','11:43','2026-11-10 13:10')});
-  R({tipo:'Salida anticipada',emp:'e5',fecha:'2026-11-13',ts:dt('2026-11-13 17:00'),min:60,motivo:'Cita médica o del IMSS',comp:'cita_dentista_13nov.pdf',expl:'Cita con el dentista.',stage:'aprobada',hist:ok('2026-11-13','17:00','2026-11-13 17:30')});
-  R({tipo:'Cierre tardío',emp:'e5',fecha:'2026-11-17',ts:dt('2026-11-18 08:50'),min:0,motivo:'Olvidé registrar mi salida',expl:'Salí a las 18:12 y olvidé checar.',extra:'Hora original: sin salida · Hora indicada: 18:12',salReal:'18:12',salQuien:AD,salFuente:'Cámara de la entrada',stage:'aprobada',hist:ok('2026-11-18','08:50','2026-11-18 10:15')});
-  S.ajustes.push({emp:'e5',f:'2026-11-17',campo:'Salida',orig:'sin salida',nuevo:'18:12',motivo:'Olvidó registrar · Cámara de la entrada',quien:AD,ts:dt('2026-11-18 10:15')});
-  S.intentos.push({emp:'e5',ts:dt('2026-11-11 08:58'),tipo:'Fuera de zona',det:'95 m de Oficina Nuwek (radio 50 m)'},{emp:'e5',ts:dt('2026-11-24 09:01'),tipo:'Fuera de zona',det:'130 m de Oficina Nuwek (radio 50 m)'});}
- S.reqs.forEach(r=>{if(!r.msgs)r.msgs=[]});
- S.hoReqs=[{id:'h1',emp:'e3',n:'Departamento',x:470,y:372,acc:8,estado:'pendiente',ts:dt('2026-11-30 20:14')}];
- S.devReqs=[{id:'d1',emp:'e3',nuevo:'Xiaomi Redmi Note 12',motivo:'Me robaron mi celular anterior.',estado:'pendiente',ts:dt('2026-11-24 09:05')}];
- S.retiros={e3:{motivo:'Excesos de receso reiterados la semana pasada.',quien:'Juan Daniel Martínez',ts:dt('2026-11-30 13:00')}};
- S.cortePer='sem';S.cortes={e1:{estado:'pendiente',hist:[]},e2:{estado:'pendiente',hist:[]},e3:{estado:'rechazado',coment:'El jueves 26 salí a las 18:20, no a las 18:02.',ts:dt('2026-11-30 11:00'),hist:[{t:dt('2026-11-30 11:00'),quien:'Guillermo Ambrosio Chávez',acc:'Rechazó el corte'}]},e4:{estado:'aprobado',ts:dt('2026-11-30 10:12'),hist:[]},e5:{estado:'aprobado',ts:dt('2026-11-30 09:05'),hist:[]},e6:{estado:'pendiente',hist:[]},e7:{estado:'aprobado',ts:dt('2026-11-30 18:21'),hist:[]}};
- const L=(t,q,ti,d)=>S.log.push({ts:dt(t),quien:q,tipo:ti,det:d});
- [['2026-12-01 08:49','Juan Daniel Martínez','Checada','Entrada · Oficina Nuwek · 11 m · celular A15-0F3B'],['2026-12-01 08:47','Edwing Morales Maldonado','Checada','Entrada · Oficina Nuwek · 14 m · celular S23-5B7A'],['2026-12-01 08:41','Karen Hernández Luna','Checada','Entrada · Oficina Nuwek · 9 m · celular PX8-11C2'],['2026-12-01 08:40','Jesús Alberto Moreno Cortés','Cierre tardío','Jornada del 30 nov cerrada: sin salida → 18:10 (indicada por el trabajador)'],['2026-12-01 08:30','Jaime Antonio Robles Gaona','Checada','Inicio en campo · Grupo Ferretero del Valle · Av. Industrial 220'],['2026-11-30 18:21','Edwing Morales Maldonado','Corte','Aprobó su corte semanal 23–29 nov'],['2026-11-30 16:15','Administrador del sistema','Configuración','Geocerca "Grupo Ferretero del Valle": radio 60 → 80 m'],['2026-11-30 13:00','Juan Daniel Martínez','Receso','Retiró receso de Guillermo Ambrosio Chávez (semana 30 nov)'],['2026-11-30 12:40','Juan Daniel Martínez','Aprobación','Aprobó (jefe) exceso de receso de Guillermo Ambrosio Chávez · 26 nov'],['2026-11-30 10:02','Karen Hernández Luna','Configuración','Home office de diciembre asignado a 4 personas'],['2026-11-30 09:25','Jesús Alberto Moreno Cortés','Solicitud','Justificación de retardo (24 min) · Retraso o falla del transporte público'],['2026-11-30 09:20','Jesús Alberto Moreno Cortés','Intento rechazado','Fuera de zona · 412 m de Oficina Nuwek (radio 50 m)']].forEach(a=>L(...a));
-})();
-
-/* Plan del día de hoy para el resto del equipo (se revela conforme avanza la hora) */
-S.campoAsig=[
- {id:'ca1',emp:'e6',f:'2026-12-01',lugar:'Grupo Ferretero del Valle · Av. Industrial 220',nota:'Levantamiento de inventario',por:'Karen Hernández Luna',ts:dt('2026-11-27 12:00')},
- {id:'ca2',emp:'e6',f:'2026-12-02',lugar:'Grupo Ferretero del Valle · Av. Industrial 220',nota:'',por:'Karen Hernández Luna',ts:dt('2026-11-27 12:00')},
- {id:'ca3',emp:'e2',f:'2026-12-03',lugar:'Constructora Altamira · obra Real de Minas',nota:'Fotos y video de avance',por:'Karen Hernández Luna',ts:dt('2026-11-28 10:20')},
- {id:'ca4',emp:'e7',f:'2026-12-04',lugar:'Sucursal Norte · Tulancingo',nota:'Junta con gerencia',por:'Administrador',ts:dt('2026-11-28 16:05')},
- {id:'ca5',emp:'e1',f:'2026-12-04',lugar:'Expo Pachuca · stand 14',nota:'Apoyo en evento',por:'Karen Hernández Luna',ts:dt('2026-11-30 09:40')},
- {id:'ca6',emp:'e6',f:'2026-12-09',lugar:'Constructora Altamira · oficinas centrales',nota:'',por:'Karen Hernández Luna',ts:dt('2026-11-30 09:42')},
- {id:'ca7',emp:'e2',f:'2026-12-10',lugar:'Grupo Ferretero del Valle · Av. Industrial 220',nota:'',por:'Administrador',ts:dt('2026-11-30 11:00')},
- {id:'ca8',emp:'e2',f:'2026-12-11',lugar:'Grupo Ferretero del Valle · Av. Industrial 220',nota:'',por:'Administrador',ts:dt('2026-11-30 11:00')},
- {id:'ca9',emp:'e7',f:'2026-12-01',lugar:'Constructora Altamira · oficinas centrales',nota:'Junta de arranque de proyecto',por:'Edwing Morales Maldonado',origen:'trab',visto:false,ts:dt('2026-12-01 08:47'),real:'Blvd. Felipe Ángeles 1200, Real de Minas',gps:'20.0921, -98.7652'}];
+S.campoAsig=[];
 const campoAs=(id,f=TODAY)=>S.campoAsig.find(a=>a.emp===id&&a.f===f);
 const avisosCampo=()=>S.campoAsig.filter(a=>a.origen==='trab'&&!a.visto&&scope().some(e=>e.id===a.emp));
-const GPSREAL={oficina:{l:'Oficina Nuwek · Av. Revolución 1500',g:'20.1170, -98.7380'},fuera:{l:'Av. Juárez 410, Centro',g:'20.1214, -98.7329'},casa:{l:'Col. Periodistas (domicilio)',g:'20.1011, -98.7591'},otra:{l:'Blvd. Colosio 1200',g:'20.0893, -98.7716'}};
-const PLAN={e2:{ent:554,ci:845,cf:903,sal:1085,modo:'oficina',lugar:'Oficina Nuwek',dist:18,rec:[690,708]},e3:{},e4:{ent:529,ci:840,cf:898,sal:1090,modo:'oficina',lugar:'Oficina Nuwek',dist:11,rec:[660,678]},e5:{ent:521,ci:830,cf:890,sal:1081,modo:'oficina',lugar:'Oficina Nuwek',dist:9},e6:{ent:510,ci:855,cf:915,sal:null,modo:'campo',cliente:'Grupo Ferretero del Valle',lugar:'Av. Industrial 220',x:458,y:104},e7:{ent:527,ci:850,cf:905,sal:1095,modo:'campo',cliente:'Constructora Altamira · oficinas centrales',lugar:'Blvd. Felipe Ángeles 1200, Real de Minas',gps:'20.0921, -98.7652',x:150,y:330,rec:[630,650]}};
+const GPSREAL={};
+const PLAN={};
 
 /* ============ lógica de negocio ============ */
-/* invitaciones: los empleados actuales ya activaron su cuenta; las altas nuevas llegan por invitación */
-S.inv={};EMPS.forEach(e=>{S.inv[e.id]={est:'activo',act:e.cel&&/^\d{4}-/.test(e.cel.desde)?dt(e.cel.desde+' 10:00'):null,hist:[]}});
+S.inv={};EMPS.forEach(e=>{S.inv[e.id]={est:'activo',act:null,hist:[]}});
 BASEP.forEach(e=>{applyTurno(e);S.inv[e.id]={est:'sinenviar',hist:[]}});S.empAcc='';
-Object.assign(S.inv.e29,{est:'enviada',env:dt('2026-11-30 09:00'),vence:dt('2026-12-03 09:00'),cod:invCode('e29'),hist:[{ts:dt('2026-11-30 09:00'),t:'Generó el link de invitación',q:'Karen Hernández Luna'}]});
-
-
-
-S.inv.e3.rep={txt:'Mi segundo nombre no aparece en mi registro.',ts:dt('2026-11-29 10:15')};S.inv.e3.hist.unshift({ts:dt('2026-11-29 10:15'),t:'Reportó un dato incorrecto: Mi segundo nombre no aparece en mi registro.',q:'Guillermo Ambrosio Chávez'});
-S.invites=[
- {id:'i3',nombre:'Carla',tel:'771 555 0148',est:'enviada',env:dt('2026-12-01 08:30'),vence:dt('2026-12-04 08:30'),cod:invCode('i3'),por:'Karen Hernández Luna',datos:{},hist:[{ts:dt('2026-12-01 08:30'),t:'Generó el link de invitación',q:'Karen Hernández Luna'}]},
- {id:'i1',cons:{est:'si',ts:dt('2026-11-30 20:29'),firma:null},nombre:'Sofía',tel:'771 555 0163',est:'porrevisar',env:dt('2026-11-28 16:40'),abierta:dt('2026-11-30 20:12'),fin:dt('2026-11-30 20:31'),vence:dt('2026-12-01 16:40'),cod:invCode('i1'),por:'Karen Hernández Luna',cel:{modelo:'Samsung A54',id:'B91E-0C42'},bio:true,
-  datos:{nombre:'Sofía Ramírez Paredes',nac:'1999-09-21',genero:'Femenino',correo:'sofia.ramirez@ejemplo.mx',curp:'RAPS990921MHGMRF04',dom:'Av. Juárez 214, Pachuca, Hgo.',emN:'Laura Paredes (mamá)',emT:'771 555 0170',area:'MARKETING',puesto:'Diseñadora UX',jefe:'e4',turno:'t1',ingreso:'2026-12-01'},
-  hist:[{ts:dt('2026-11-30 20:31'),t:'Llenó sus datos, creó su PIN, vinculó su celular y envió su alta a revisión',q:'Sofía Ramírez Paredes'},{ts:dt('2026-11-30 20:12'),t:'Abrió el link desde su celular',q:'Sofía'},{ts:dt('2026-11-28 16:40'),t:'Generó el link de invitación',q:'Karen Hernández Luna'}]},
- {id:'i2',nombre:'Héctor',tel:'771 555 0194',est:'vencida',env:dt('2026-11-25 12:00'),vence:dt('2026-11-28 12:00'),cod:invCode('i2'),por:'Karen Hernández Luna',datos:{},hist:[{ts:dt('2026-11-25 12:00'),t:'Generó el link de invitación',q:'Karen Hernández Luna'}]}];
-S.log.push({ts:dt('2026-12-01 08:30'),quien:'Karen Hernández Luna',tipo:'Invitación',det:'Generó el link de invitación para Carla · vence en 72 h'},{ts:dt('2026-11-30 20:31'),quien:'Sofía Ramírez Paredes',tipo:'Invitación',det:'Llenó sus datos de alta y los envió a revisión'},{ts:dt('2026-11-28 16:40'),quien:'Karen Hernández Luna',tipo:'Invitación',det:'Generó el link de invitación para Sofía · vence en 72 h'},{ts:dt('2026-11-25 12:00'),quien:'Karen Hernández Luna',tipo:'Invitación',det:'Generó el link de invitación para Héctor · vence en 72 h'});
-S.log.sort((a,b)=>b.ts-a.ts);
+S.invites=[];
 const USERS={trabajador:'e1',jefe:'e4',rh:'e5'};
 const WID=()=>USERS.trabajador;
-/* Simulador: cambiar la cuenta del celular entre trabajadores (cada uno conserva su día) */
-function wInit(id){const p=PLAN[id]||{},n=nowMin(),D=m=>m!=null&&m<=n?new Date(2026,11,1,Math.floor(m/60),m%60):null,w={ent:D(p.ent),ci:D(p.ci),cf:D(p.cf),sal:D(p.sal),modo:null,cliente:'',ubic:null,recesos:[],recActivo:false,notif:{}};
- if(w.ent){w.modo=p.modo||'oficina';w.cliente=p.cliente||'';w.ubic={lugar:p.lugar,dist:p.dist,x:p.x,y:p.y};w.ubicEnt={real:p.lugar}}if(w.ci&&!w.cf&&p.cf!=null)w.cf=null;return w}
-function simTrab(id){if(id===WID())return;closeModal(true);S.wAll=S.wAll||{};S.wAll[WID()]=S.w;USERS.trabajador=id;S.w=S.wAll[id]||wInit(id);S.cortes[id]=S.cortes[id]||{estado:'pendiente',hist:[]};S.act=null;S.wView='checar';S.ayerAbierta=false;render();toast(`La app del celular ahora es la cuenta de ${E(id).nombre.split(' ')[0]}.`)}
-/* Avisos de ejemplo para Maryfer (la campana del trabajador) */
-S.wAvisos=[
- ['2026-12-01 08:40','msg','Mensaje de Juan Daniel (Jefe directo)','Maryfer, el viernes hay junta con cliente a las 10:00. ¿Me confirmas que llegas a tu hora?','just',0],
- ['2026-12-01 08:15','ok','Vacaciones aprobadas','22 al 24 de diciembre · 3 días. RH ya las registró y te quedan 9 días disponibles.','',0],
- ['2026-11-30 18:05','warn','Firma tu semana','Semana 23 – 29 nov · tu jefe y RH esperan tu firma. Revisa tus horas y firma antes del miércoles.','corte',0],
- ['2026-11-28 11:20','ok','Retardo justificado','27 nov · entrada 09:18 · “Tráfico por accidente en Periférico”. Lo aprobó Juan Daniel, no cuenta como retardo.','',1],
- ['2026-11-27 16:00','info','Horario de diciembre','Del 15 al 31 de diciembre la oficina abre de 09:00 a 17:00 y la comida es de 14:00 a 14:45.','',1],
- ['2026-11-26 18:03','err','Checada fuera de zona','Intentaste registrar tu salida a 412 m de la oficina. Si fue un error, escríbele a tu jefe desde tu historial.','',1],
- ['2026-11-25 09:30','cal','Posada de fin de año','Viernes 18 de diciembre a partir de las 15:00 en la terraza. Ese día la salida se registra a las 15:00.','',1]
-].map(([f,kind,titulo,msg,dest,leido],i)=>({id:'avs'+i,emp:'e1',titulo,msg,kind,dest,ts:dt(f),leido:!!leido,pushed:true}));
+function wInit(id){return {ent:null,ci:null,cf:null,sal:null,modo:null,cliente:'',ubic:null,recesos:[],recActivo:false,notif:{}};}
+S.wAvisos=[];
 const curUser=()=>S.role==='admin'?{nombre:'Administrador del sistema',id:'adm'}:E(USERS[S.role]);
 function log(tipo,det,quien){S.log.unshift({ts:now(),quien:quien||curUser().nombre,tipo,det})}
 const isHO=(id,day=1)=>(S.hoDays[id]||[]).includes(day);
 function hoy(id){
- {const w=id===WID()?S.w:(S.wAll||{})[id];if(w)return{ent:mins(w.ent),ci:mins(w.ci),cf:mins(w.cf),sal:mins(w.sal),modo:w.ent?w.modo:null,cliente:w.cliente,lugar:w.ubicEnt?.real||w.ubic?.lugar,gps:w.ubicEnt?.gps,dist:w.ubic?.dist,x:w.ubic?.x,y:w.ubic?.y,recAct:w.recActivo}}
- const p=PLAN[id]||{},n=nowMin(),v=k=>p[k]!=null&&p[k]<=n?p[k]:null;
- return{ent:v('ent'),ci:v('ci'),cf:v('cf'),sal:v('sal'),modo:v('ent')!=null?p.modo:null,cliente:p.cliente,lugar:p.lugar,gps:p.gps,dist:p.dist,x:p.x,y:p.y,recAct:p.rec&&n>=p.rec[0]&&n<p.rec[1]};
+ const w=id===WID()?S.w:(S.wAll||{})[id];
+ if(w)return{ent:mins(w.ent),ci:mins(w.ci),cf:mins(w.cf),sal:mins(w.sal),modo:w.ent?w.modo:null,cliente:w.cliente,lugar:w.ubicEnt?.real||w.ubic?.lugar,gps:w.ubicEnt?.gps,dist:w.ubic?.dist,x:w.ubic?.x,y:w.ubic?.y,recAct:w.recActivo};
+ return{ent:null,ci:null,cf:null,sal:null,modo:null,cliente:'',lugar:'',gps:'',dist:null,x:null,y:null,recAct:false};
 }
+/* Puente listo para Supabase (tablas sql/jornadas.sql: jornadas y jornada_lugares) */
+async function rjLoadFromSupabase(){
+ try{
+  const client=window.sb||(window.parent&&window.parent.sb);
+  if(!client||typeof client.from!=='function') return;
+  const desde=ymd(new Date(Date.now()-31*86400000));
+  const [jRes,lRes]=await Promise.all([
+   client.from('jornadas').select('*').gte('fecha',desde).order('fecha',{ascending:false}),
+   client.from('jornada_lugares').select('*').eq('activo',true)
+  ]);
+  if(jRes&&Array.isArray(jRes.data)){
+   const staff=(window.parent&&window.parent.store&&window.parent.store.d&&window.parent.store.d.staff)||[];
+   const mapEmp=pid=>{
+    if(E(pid)) return pid;
+    const st=staff.find(u=>u.id===pid);
+    if(!st||!st.name) return null;
+    const fn=st.name.trim().toLowerCase().split(/s+/)[0];
+    const found=EMPS.find(e=>e.nombre.toLowerCase().includes(fn));
+    return found?found.id:null;
+   };
+   const recs=[], wAll={};
+   jRes.data.forEach(r=>{
+    const empId=mapEmp(r.persona_id); if(!empId) return;
+    const f=String(r.fecha||'').slice(0,10);
+    const toM=ts=>{if(!ts)return null;const d=new Date(ts);return isNaN(d)?null:d.getHours()*60+d.getMinutes();};
+    const ent=toM(r.entrada), ci=toM(r.salida_comida), cf=toM(r.regreso_comida), sal=toM(r.salida);
+    if(f===TODAY){
+     wAll[empId]={ent:r.entrada?new Date(r.entrada):null,ci:r.salida_comida?new Date(r.salida_comida):null,cf:r.regreso_comida?new Date(r.regreso_comida):null,sal:r.salida?new Date(r.salida):null,modo:r.modalidad||'oficina',cliente:'',ubic:null,recesos:[],recActivo:false,notif:{}};
+    } else {
+     recs.push({emp:empId,f,ent,ci,cf,sal,rec:0,modo:r.modalidad||'oficina',cliente:''});
+    }
+   });
+   S.recs=recs;
+   S.wAll=Object.assign(S.wAll||{},wAll);
+   if(wAll[WID()]) S.w=wAll[WID()];
+  }
+  if(lRes&&Array.isArray(lRes.data)){
+   S.supabaseLugares=lRes.data;
+  }
+  if(typeof render==='function') render();
+ }catch(err){ console.warn('rjLoadFromSupabase:', err&&err.message||err); }
+}
+setTimeout(rjLoadFromSupabase, 50);
 const incAprob=(id,f,tp)=>S.reqs.some(q=>q.emp===id&&q.fecha===f&&q.tipo===tp&&q.stage==='aprobada');
 function estadoHoy(id){const e=E(id),h=hoy(id),x=turnoHoy(e),ent=toMin(x&&x.ent?x.ent:e.ent),lim=(campoAs(id)||h.modo==='campo')?S.cfg.margenCampo:e.tol;if(h.ent==null&&vacEn(e,TODAY))return 'vacaciones';if(h.ent==null)return nowMin()>ent+lim?'falta':'pendiente';if(h.ent>ent+lim)return incAprob(id,TODAY,'Retardo')?'justificado':'retardo';return 'puntual'}
 function ahora(id){const h=hoy(id);if(h.ent==null)return'—';if(h.sal!=null)return'Salió';if(h.recAct)return'En receso';if(h.ci!=null&&h.cf==null)return'En comida';return h.modo==='campo'?'En campo':'Trabajando'}
@@ -1018,8 +967,10 @@ function wState(){const w=S.w;if(!w.ent)return'sin';if(w.sal)return'fin';if(w.ci
 function nextStep(){return{sin:{k:'ent',t:'Registrar entrada',ic:'in',c:'green'},manana:{k:'ci',t:'Salir a comida',ic:'coffee',c:'amber'},comida:{k:'cf',t:'Regresar de comida',ic:'in',c:'blue'},tarde:{k:'sal',t:'Registrar salida',ic:'door',c:'red'}}[wState()]}
 function zoneNow(){
  const ho=isHO(WID()),base={oficina:{l:'Oficina Nuwek',d:23,x:312,y:196},fuera:{l:'Fuera de zona',d:412,x:420,y:300},casa:{l:'Casa',d:2100,x:174,y:116},otra:{l:'Otro domicilio',d:1750,x:160,y:372}}[S.loc];
+ const pGps=window.__rjGps||POSCEL[S.loc];
+ const o=PLACES[0],dOfi=Math.round(rjDistM(pGps,o));
  const ca=campoAs(WID());if(S.w.modo==='campo'||ca){const g=GPSREAL[S.loc];return{ok:true,lugar:'Campo · '+(S.w.cliente||ca.lugar),real:g.l,gps:g.g,dist:null,x:base.x,y:base.y}}
- if(ho){const me=ME(),p=POSCEL[S.loc],ls=(me.hoLocs||[]).map(l=>({l,d:Math.round(Math.hypot(p.x-l.x,p.y-l.y))})).sort((x,y)=>x.d-y.d),hl=ls[0];if(hl&&hl.d<=S.cfg.radioHO)return{ok:true,lugar:'Home office · '+hl.l.n,dist:hl.d,x:base.x,y:base.y};const km=d=>d>=1000?(d/1000).toFixed(1)+' km':d+' m';return{ok:false,tipo:'Fuera de zona',lugar:base.l,dist:hl?hl.d:base.d,det:`Día de home office: fuera de sus ubicaciones registradas`,msg:hl?`Hoy es tu día de home office: solo puedes checar dentro de una de tus ubicaciones registradas (radio ${S.cfg.radioHO} m). Estás a ${km(hl.d)} de “${hl.l.n}”.`:'Hoy es tu día de home office, pero no tienes ubicaciones aprobadas. Registra una en Solicitudes y espera a que RH la apruebe.'}}
+ if(ho){const me=ME(),ls=(me.hoLocs||[]).map(l=>({l,d:Math.round(rjDistM(pGps,l))})).sort((x,y)=>x.d-y.d),hl=ls[0];if(hl&&hl.d<=S.cfg.radioHO)return{ok:true,lugar:'Home office · '+hl.l.n,dist:hl.d,x:base.x,y:base.y};return{ok:false,tipo:'Fuera de zona',lugar:base.l,dist:hl?hl.d:dOfi,det:'Día de home office: fuera de sus ubicaciones registradas',msg:hl?`Hoy es tu día de home office: solo puedes checar dentro de una de tus ubicaciones registradas (radio ${S.cfg.radioHO} m). Estás a ${km(hl.d)} de “${hl.l.n}”.`:'Hoy es tu día de home office, pero no tienes ubicaciones aprobadas. Registra una en Solicitudes y espera a que RH la apruebe.'}}
  if(S.loc==='oficina')return{ok:true,lugar:'Oficina Nuwek',dist:23,x:base.x,y:base.y};
  return{ok:false,tipo:'Fuera de zona',lugar:base.l,dist:base.d,det:`${base.d} m de Oficina Nuwek (radio ${PLACES[0].radio} m)`,msg:`Estás fuera de la geocerca de Oficina Nuwek: a ${base.d>=1000?(base.d/1000).toFixed(1)+' km':base.d+' m'} (radio permitido ${PLACES[0].radio} m).`};
 }
@@ -1489,21 +1440,8 @@ function workerView(){
  return `<div class="wk"><div class="phone"><div class="screen ${S.wTheme==='lt'?'lt':'dk'}"><div class="notch"></div><div class="sbar"><span id="pclk">${hm(now())}</span><span style="font-size:12px">5G ▮▮▮</span></div>
  <div class="pbody ${S._tabAnim?'tabin':''}">${(S.act?actView():({checar:wChecar,hist:wHist,sol:wSol,corte:wCorte})[S.wView]())}</div>${(S._tabAnim=0,'')}
  ${S.act?'':`<div class="ptabs">${tabs.map(t=>`<button class="${S.wView===t[0]?'on':''}" onclick="if(S.wView!=='${t[0]}'){S._tabAnim=1;S.vacOpen=false;S.hoOpen=false;S.hoForm=null}S.wView='${t[0]}';render()">${ic(t[2],21)}${t[1]}${t[0]==='hist'&&unreadW().length+unreadCorte()?`<span class="tdot">${unreadW().length+unreadCorte()}</span>`:''}</button>`).join('')}</div>`}</div></div>
- <div class="guide card"><h2>App del trabajador</h2><p class="mut" style="margin:6px 0 12px">El trabajador solo checa: hora del servidor, el botón del siguiente paso y su receso. Lo demás se configura desde el panel de RH/Admin.</p>
- <div class="lbl">Prueba con el simulador (abajo a la izquierda)</div><ol style="padding-left:18px;margin:8px 0 0">
- <li><b>Alta por RH:</b> en Empleados › “Nuevo empleado” RH captura sus datos y al guardar se genera su link para copiarlo y compartírselo (o QR o código). en Empleados verás el avance de activación y el botón “Enviar invitaciones” para mandarlas en grupo. En el simulador elige “Activar cuenta creada por RH (Anahí)”: solo confirma, revisa sus datos y activa, sin aprobación.</li>
- <li><b>Alta por invitación:</b> RH genera el link desde Empleados › “Invitar a llenar sus datos”. En el simulador elige “Abrir invitación nueva (Carla)” para llenar el alta desde el celular, y después apruébala como RH.</li>
- <li><b>Firma de la semana:</b> en “Mi corte” firma la semana 23 – 29 nov; después el jefe y RH la firman en Firmas › Semana.</li>
- <li><b>Entrada puntual:</b> presiona “Registrar entrada” antes de las 09:10.</li>
- <li><b>Retardo:</b> adelanta la hora a 09:20 y registra la entrada: se exige motivo del catálogo.</li>
- <li><b>Fuera de zona:</b> cambia la ubicación a “Fuera de la geocerca” e intenta checar.</li>
- <li><b>Celular no vinculado:</b> cambia el celular y verás el bloqueo y el intento en bitácora.</li>
- <li><b>Receso:</b> inicia y termina el receso; se toma a cualquier hora y en partes (máx. 30 min); adelanta +15 min dos veces para ver el aviso de exceso.</li>
- <li><b>Comida:</b> sal a comer y adelanta +1 h + 15 min: se pide justificar el exceso.</li>
- <li><b>Home office:</b> activa “Hoy es home office”: solo deja checar desde “Casa”.</li>
- <li><b>Campo:</b> en la app toca “Hoy estoy en campo” e indica dónde (o marca “Hoy tiene día en campo” / asígnalo como RH en En campo). Cambia la ubicación a “Fuera de la geocerca”: puede checar desde donde esté y se guarda dónde checó. RH y el administrador reciben el aviso en En campo y en Inicio.</li><li><b>Privacidad y rostro:</b> en “Cuenta en la app” abre la activación de Anahí o el alta de Carla; en el paso 4 acepta el aviso, firma el consentimiento y registra tu rostro (o elige no autorizar).</li>
- <li><b>Cierre tardío:</b> activa “Jornada de ayer abierta” antes de checar.</li></ol>
- <div class="alert amber small" style="margin-top:14px">${ic('alert',16)}<div>Cambia de rol arriba (Jefe, RH, Admin) para ver cómo llegan las justificaciones, la bitácora y los reportes.</div></div></div></div>`;
+ <div class="guide card"><h2>App del trabajador</h2><p class="mut" style="margin:6px 0 12px">El trabajador registra su entrada, comida, receso y salida con la hora del servidor y su ubicación autorizada. La configuración de horarios, geocercas y autorizaciones se gestiona desde el panel de Jefe directo, RH y Administrador.</p>
+ <div class="alert amber small" style="margin-top:14px">${ic('alert',16)}<div>Cambia de rol arriba (Jefe directo, RH, Administrador) para revisar asistencias, incidencias, firmas y reportes.</div></div></div></div>`;
 }
 
 /* ============ panel (jefe / RH / admin) ============ */
@@ -1582,7 +1520,7 @@ function vDash(){
  </div></div></div>
  <div class="dcol"><div class="card"><div class="ch rowb"><div><h2>Incidencias <span class="badge b-red">${pend.length}</span></h2><div class="small mut">Solicitudes que requieren tu respuesta</div></div><button class="btn sm" onclick="go('aprob')">Ver todas</button></div>
  ${pend.slice(0,5).map(r=>`<div class="list-item"><div class="fileico">${ic('file',18)}</div><div class="grow"><div class="row" style="gap:8px"><b>${E(r.emp).nombre}</b><span class="badge b-gray">${r.tipo}</span></div><div class="small mut">${fDia(r.fecha)} · ${r.tipo==='Vacaciones'?r.min+' días':r.min+' min'} · ${esc(r.motivo)}</div></div><span class="small b" style="color:var(--amber)">${ic('clock',14)} ${r.stage==='jefe'?'Jefe directo':'RH'}</span></div>`).join('')||'<div class="pad mut">Sin pendientes 🎉</div>'}
- ${(()=>{const rj=visibleReqs().filter(r=>r.stage==='rechazada'&&emps.find(e=>e.id===r.emp)&&rechInfo(r)).sort((a,b)=>rechInfo(b).t-rechInfo(a).t);return rj.length?`<div class="rjh"><b>Rechazadas recientemente</b><span class="badge b-red">${rj.length}</span><button class="btn ghost sm" style="margin-left:auto" onclick="S.aprobTab='hist';S.incTipo='';S.incEmp='';S.incOpen=null;go('aprob')">Ver en Incidencias</button></div>${rj.slice(0,4).map(r=>`<div class="list-item rjit" onclick="S.aprobTab='hist';S.incTipo='';S.incEmp='${r.emp}';S.incOpen='${r.id}';go('aprob')"><div class="fileico" style="background:#fdecec;color:#c92a2a">${ic('x',18)}</div><div class="grow" style="min-width:0"><div class="row" style="gap:8px"><b>${esc(E(r.emp).nombre)}</b><span class="badge b-gray">${r.tipo}</span><span class="small mut">${fDia(r.fecha)}</span></div>${rechNota(r)}</div></div>`).join('')}`:''})()}</div></div></div>
+ ${(()=>{const rj=visibleReqs().filter(r=>r.stage==='rechazada'&&emps.find(e=>e.id===r.emp)&&rechInfo(r)).sort((a,b)=>rechInfo(b).t-rechInfo(a).t);return rj.length?`<div class="rjh"><b>Rechazadas recientemente</b><span class="badge b-red">${rj.length}</span><button class="btn ghost sm" style="margin-left:auto" onclick="S.aprobTab='hist';S.incTipo='';S.incEmp='';S.incOpen=null;go('aprob')">Ver en Incidencias</button></div>${rj.slice(0,4).map(r=>`<div class="list-item rjit" onclick="S.aprobTab='hist';S.incTipo='';S.incEmp='${r.emp}';S.incOpen='${r.id}';go('aprob')"><div class="fileico" style="background:#fdecec;color:#c92a2a">${ic('x',18)}</div><div class="grow" style="min-width:0"><div class="row" style="gap:8px"><b>${esc(E(r.emp).nombre)}</b><span class="badge b-gray">${r.tipo}</span><span class="small mut">${fDia(r.fecha)}</span></div>${rechNota(r)}</div></div>`).join('')}`:''})()}</div>${S.role==='jefe'?`<div class="card" style="margin-top:18px"><div class="ch rowb"><div><h2>${ic('pin',18)} Lugares registrados de tu equipo</h2><div class="small mut">Ubicaciones de home office y centros asignados de tus colaboradores</div></div><span class="badge b-blue">${emps.reduce((s,e)=>s+(e.hoLocs||[]).length,0)} lugares</span></div>${emps.map(e=>{const locs=e.hoLocs||[],asig=(e.lugares||[]).map(pid=>PLACES.find(x=>x.id===pid)).filter(Boolean);return `<div class="list-item" style="align-items:flex-start"><div class="row" style="gap:10px;flex-wrap:nowrap;width:100%">${av(e,34)}<div class="grow" style="min-width:0"><b>${esc(e.nombre)}</b><div class="small mut">${esc(e.puesto)}${asig.length?' · Centros: '+asig.map(p=>esc(p.nombre)).join(', '):''}</div><div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${locs.length?locs.map((l,i)=>`<button type="button" class="btn sm" onclick="verLugarJefe('${e.id}',${i})" title="${esc(l.dir||'Ver ubicación en el mapa')}">${ic('pin',13)} ${esc(l.n)}${l.dir?' · '+esc(rjShort(l.dir,24)):''}</button>`).join(''):'<span class="small mut">Sin ubicaciones de home office</span>'}</div></div></div></div>`;}).join('')}</div>`:''}</div></div>
  `;
 }
 function statCard(i,bg,c,n,t,s,sc){return `<div class="card stat"><div class="ico" style="background:${bg};color:${c}">${ic(i,24)}</div><div><b>${n}</b><div>${t}</div><div class="small" style="color:${sc||c};margin-top:4px">${s}</div></div></div>`}
@@ -1618,19 +1556,43 @@ function vAsis(){
  <div class="card" style="overflow:auto"><table><tr><th>Colaborador</th><th>Modalidad</th><th>Entrada</th><th>Comida</th><th>Regreso</th><th>Salida</th><th>Ubicación</th><th>Estado</th>${esHoy?'<th>Ahora</th>':''}</tr>
  ${emps.map(fila).join('')}</table></div>`;
 }
-/* [MAPA REAL] Sustituye el dibujo por un mapa de OpenStreetMap (Leaflet, gratis) conservando el
-   sistema de coordenadas x/y (600x400) de la maqueta: x/y ↔ latitud/longitud de la zona de SLRC. */
-const RJ_B={lat0:32.35,lat1:32.65,lng0:-115.05,lng1:-114.75};
+/* [MAPA REAL] OpenStreetMap / satélite (Leaflet, gratis) con coordenadas exactas lat/lng.
+   La cuadrícula x/y (600x400) se conserva solo para los registros antiguos que no traen lat/lng. */
+const RJ_B={lat0:20.085,lat1:20.150,lng0:-98.830,lng1:-98.730};
+const RJ_HOME={lat:20.1175747,lng:-98.7818125};
 function rjXy2Ll(x,y){return{lat:RJ_B.lat1-(y/400)*(RJ_B.lat1-RJ_B.lat0),lng:RJ_B.lng0+(x/600)*(RJ_B.lng1-RJ_B.lng0)}}
 function rjLl2Xy(lat,lng){return{x:Math.round((lng-RJ_B.lng0)/(RJ_B.lng1-RJ_B.lng0)*600),y:Math.round((RJ_B.lat1-lat)/(RJ_B.lat1-RJ_B.lat0)*400)}}
-window.__rmData=window.__rmData||{}; window.__rmN=window.__rmN||0;
-/* Los puntos exactos llevan lat/lng reales (sin redondear a la cuadrícula x/y de la maqueta). */
+function rjDistM(a,b){const A=rjLlOf(a),B=rjLlOf(b),R=6371000,dLat=(B.lat-A.lat)*Math.PI/180,dLng=(B.lng-A.lng)*Math.PI/180;
+  const x=Math.sin(dLat/2)**2+Math.cos(A.lat*Math.PI/180)*Math.cos(B.lat*Math.PI/180)*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.sqrt(x));}
+window.__rmData=window.__rmData||{}; window.__rjViews=window.__rjViews||{}; window.__rmN=window.__rmN||0;
+/* Los puntos exactos llevan lat/lng reales (sin redondear a la cuadrícula x/y). */
 function rjLlOf(o){
-  if(!o) return rjXy2Ll(300,200);
+  if(!o) return RJ_HOME;
   if(o.ll&&isFinite(o.ll.lat)&&isFinite(o.ll.lng)) return {lat:+o.ll.lat,lng:+o.ll.lng};
   if(isFinite(o.lat)&&isFinite(o.lng)) return {lat:+o.lat,lng:+o.lng};
   return rjXy2Ll(o.x||300,o.y||200);
 }
+/* Geocodificación inversa y lugares cercanos (Geoapify con respaldo OpenStreetMap). */
+function rjGeoKey(){ try{ const k=String((window.parent&&window.parent.GEOAPIFY_KEY)||window.GEOAPIFY_KEY||'').trim(); return k.length>10?k:''; }catch(_){ return String(window.GEOAPIFY_KEY||'').trim().length>10?String(window.GEOAPIFY_KEY).trim():''; } }
+async function rjReverse(lat,lng){
+  const key=rjGeoKey();
+  if(key){
+    try{ const u='https://api.geoapify.com/v2/geocode/reverse?'+new URLSearchParams({lat:String(lat),lon:String(lng),zoom:'18',lang:'es',apiKey:key}).toString();
+      const r=await fetch(u); if(r.ok){ const j=await r.json(); if(j&&j.properties&&j.properties.formatted) return j.properties.formatted; } }catch(_){}
+  }
+  try{ const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&accept-language=es&lat='+lat+'&lon='+lng);
+    if(r.ok){ const j=await r.json(); if(j&&j.display_name) return j.display_name; } }catch(_){}
+  return '';
+}
+async function rjNearby(lat,lng,radio=1200){
+  const key=rjGeoKey(),out=[];
+  if(key){
+    try{ const u='https://api.geoapify.com/v1/geocode/search?'+new URLSearchParams({lat:String(lat),lon:String(lng),filter:'circle:'+lng+','+lat+','+radio,limit:'8',lang:'es',apiKey:key}).toString();
+      const r=await fetch(u); if(r.ok){ const j=await r.json(); (j.features||[]).forEach(f=>{ const p=f.properties||{},c=f.geometry&&f.geometry.coordinates; if(p.formatted&&c&&c.length>=2) out.push({d:p.formatted,lat:+c[1],lng:+c[0]}); }); } }catch(_){}
+  }
+  const seen={};return out.filter(x=>isFinite(x.lat)&&isFinite(x.lng)).filter(x=>{const k=x.lat.toFixed(5)+','+x.lng.toFixed(5);if(seen[k])return false;seen[k]=1;return true;}).slice(0,6);
+}
+function rjShort(s,n=28){const t=String(s||'').split(',')[0].trim();return t.length>n?t.slice(0,n-1)+'…':t;}
 function rjArrowIcon(color){
   const col=color||'#2f6fed';
   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42">'
@@ -1650,76 +1612,98 @@ function rjEnfocar(lat,lng,label,dir){
   const map=window.__rjMaps&&window.__rjMaps[window.__rjLastMap];
   if(!map||!window.L) return;
   const ll={lat:+lat,lng:+lng};
+  if(map.__rjFocusT){ clearTimeout(map.__rjFocusT); map.__rjFocusT=null; }
   if(window.__rjFocusMarker){ try{ map.removeLayer(window.__rjFocusMarker); }catch(_){} window.__rjFocusMarker=null; }
   let m=null;
-  map.eachLayer(l=>{ if(!m&&(l instanceof L.Marker)&&l.getPopup()){ const p=l.getLatLng(); if(Math.abs(p.lat-ll.lat)<0.000002&&Math.abs(p.lng-ll.lng)<0.000002)m=l; } });
+  map.eachLayer(l=>{ if(!m&&(l instanceof L.Marker)&&l.getPopup()){ const p=l.getLatLng(); if(Math.abs(p.lat-ll.lat)<0.000001&&Math.abs(p.lng-ll.lng)<0.000001)m=l; } });
   if(!m){
     m=L.marker([ll.lat,ll.lng],{icon:rjArrowIcon('#e11d48'),zIndexOffset:2000}).addTo(map);
     m.bindPopup(rjPopupHtml({l:label||'Ubicación exacta',dir:dir||''},ll));
     window.__rjFocusMarker=m;
-  }
-  try{ map.flyTo([ll.lat,ll.lng],19,{duration:.7}); }catch(_){ map.setView([ll.lat,ll.lng],19); }
+  } else m.setPopupContent(rjPopupHtml({l:label||'Ubicación exacta',dir:dir||''},ll));
+  try{ map.stop(); map.flyTo([ll.lat,ll.lng],19,{duration:.55}); }catch(_){ map.setView([ll.lat,ll.lng],19); }
   map.once('moveend',()=>{ try{ m.openPopup(); }catch(_){} });
-  setTimeout(()=>{ try{ m.openPopup(); }catch(_){} },500);
+  map.__rjFocusT=setTimeout(()=>{ try{ m.openPopup(); }catch(_){} },650);
 }
 function rjMapBox(o){
-  const id='rm'+(++window.__rmN); window.__rmData[id]=o||{};
+  const key=String((o&&o.key)||'principal');
+  const id='rm-'+key.replace(/[^a-zA-Z0-9_-]/g,'_');
+  window.__rmData[id]=o||{};
   setTimeout(()=>rjMapa(id),0);
-  return `<div class="map rjmap" id="${id}"></div>`;
+  return '<div class="map rjmap" id="'+id+'"></div>';
 }
 function rjMapa(id){
   const el=document.getElementById(id); if(!el) return;
   const o=window.__rmData[id]||{};
+  const key=o.key||'principal';
   const pintar=()=>{
     if(!window.L||!document.getElementById(id)||el.dataset.ok) return;
     el.dataset.ok='1';
-    const fp=(o.pins||[]).find(p=>p.focus||p.l==='Nueva'||p.l==='Aquí');
-    const ctr=fp?rjLlOf(fp):{lat:32.5,lng:-114.9};
-    const map=L.map(id,{zoomControl:true,attributionControl:true}).setView([ctr.lat,ctr.lng],o.zoom||(fp?18:13));
+    const fp=(o.pins||[]).find(p=>p.focus||p.l==='Nueva'||p.l==='Aquí'||p.l==='Estás aquí');
+    const saved=window.__rjViews[key];
+    const ctr=saved?{lat:saved.lat,lng:saved.lng}:fp?rjLlOf(fp):RJ_HOME;
+    const zoom=saved?Math.max(3,Math.min(20,+saved.zoom||13)):o.zoom||(fp?18:13);
+    const map=L.map(id,{zoomControl:true,attributionControl:true,minZoom:3,maxZoom:20,zoomSnap:.25,zoomDelta:.5}).setView([ctr.lat,ctr.lng],zoom);
     map.attributionControl.setPrefix(false);
-    window.__rjMaps=window.__rjMaps||{}; window.__rjMaps[id]=map; window.__rjLastMap=id;
-    /* Capas base: OpenStreetMap y satélite (Esri World Imagery, gratuito sin llave). */
-    const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
-    const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imágenes © Esri, Maxar, Earthstar Geographics'});
-    const satLbl=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.85});
+    const guardarVista=()=>{ window.__rjViews[key]={lat:map.getCenter().lat,lng:map.getCenter().lng,zoom:map.getZoom()}; };
+    map.on('moveend',guardarVista); map.on('zoomend',guardarVista);
+    window.__rjMaps=window.__rjMaps||{}; window.__rjMaps[id]=map; window.__rjMaps[key]=map; window.__rjLastMap=id;
+    /* Capas base estilo Google Maps (calles, locales y satélite híbrido con etiquetas). */
+    const osm=L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=es&x={x}&y={y}&z={z}',{subdomains:['0','1','2','3'],maxZoom:20,attribution:'© Google Maps'});
+    const sat=L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=es&x={x}&y={y}&z={z}',{subdomains:['0','1','2','3'],maxZoom:20,attribution:'© Google Maps'});
     let satOn=!!window.__rjSat;
-    const applyBase=()=>{ map.removeLayer(osm); map.removeLayer(sat); map.removeLayer(satLbl); if(satOn){ sat.addTo(map); satLbl.addTo(map); } else osm.addTo(map); };
+    const applyBase=()=>{ map.removeLayer(osm); map.removeLayer(sat); if(satOn) sat.addTo(map); else osm.addTo(map); };
     applyBase();
     const ctl=L.control({position:'topright'});
     ctl.onAdd=()=>{
       const div=L.DomUtil.create('div','rj-satctl'); L.DomEvent.disableClickPropagation(div);
       const b1=document.createElement('button'), b2=document.createElement('button');
-      b1.textContent='Mapa'; b2.textContent='Satélite'; b1.title='Ver mapa de calles (OpenStreetMap)'; b2.title='Ver imágenes de satélite';
+      b1.textContent='Mapa'; b2.textContent='Satélite'; b1.title='Ver mapa con calles y locales (Google Maps)'; b2.title='Ver satélite con calles y locales (Google Maps)';
       const sync=()=>{ b1.classList.toggle('on',!satOn); b2.classList.toggle('on',satOn); };
       b1.onclick=()=>{ satOn=false; window.__rjSat=false; applyBase(); sync(); };
       b2.onclick=()=>{ satOn=true; window.__rjSat=true; applyBase(); sync(); };
       div.append(b1,b2); sync(); return div;
     };
     ctl.addTo(map);
-    (o.pins||[]).forEach(p=>{
-      const ll=rjLlOf(p);
+    /* Nombres permanentes sobre el mapa; un solo pin por coordenada exacta. */
+    const uniq={}, vistos=(o.pins||[]).filter(p=>{
+      const ll=rjLlOf(p),k=ll.lat.toFixed(6)+','+ll.lng.toFixed(6);
+      if(uniq[k]){ if(p.l&&!String(uniq[k].l||'').includes(rjShort(p.l))) uniq[k].l=(uniq[k].l?uniq[k].l+' · ':'')+rjShort(p.l); if(p.focus)uniq[k].focus=1; if(p.arrow)uniq[k].arrow=1; return false; }
+      uniq[k]=Object.assign({},p,{ll}); return true;
+    });
+    vistos.forEach(p=>{
+      const ll=p.ll,lbl=rjShort(p.l||'Ubicación');
       if(p.arrow){
         const m=L.marker([ll.lat,ll.lng],{icon:rjArrowIcon(p.c||'#2f6fed'),title:p.l||'',zIndexOffset:p.focus?1000:0}).addTo(map);
-        m.bindTooltip(p.l||'',{direction:'top',offset:[0,-34]});
+        m.bindTooltip(lbl,{permanent:true,direction:'top',offset:[0,-38],className:'rj-plabel'});
         m.bindPopup(rjPopupHtml(p,ll));
-        m.on('click',()=>{ try{ map.flyTo([ll.lat,ll.lng],19,{duration:.6}); }catch(_){ map.setView([ll.lat,ll.lng],19); } m.openPopup(); });
+        m.on('click',()=>{ try{ map.stop(); map.flyTo([ll.lat,ll.lng],19,{duration:.5}); }catch(_){ map.setView([ll.lat,ll.lng],19); } m.openPopup(); });
         if(p.focus) setTimeout(()=>{ try{ m.openPopup(); }catch(_){} },250);
       } else {
-        L.circleMarker([ll.lat,ll.lng],{radius:8,color:p.c||'#2f6fed',fillColor:p.c||'#2f6fed',fillOpacity:.95,weight:2}).addTo(map).bindTooltip(p.l||'');
+        const m=L.circleMarker([ll.lat,ll.lng],{radius:8,color:p.c||'#2f6fed',fillColor:p.c||'#2f6fed',fillOpacity:.95,weight:2}).addTo(map);
+        m.bindTooltip(lbl,{permanent:true,direction:'top',offset:[0,-10],className:'rj-plabel'});
+        m.bindPopup(rjPopupHtml(p,ll));
       }
     });
-    (o.circles||[]).forEach(c=>{ const ll=rjLlOf(c); L.circle([ll.lat,ll.lng],{radius:(c.r||60)*47,color:c.stroke||'#2f6fed',fillColor:c.fill||'rgba(47,111,237,.12)',fillOpacity:.6,weight:1.5}).addTo(map); });
+    (o.circles||[]).forEach(c=>{ const ll=rjLlOf(c); L.circle([ll.lat,ll.lng],{radius:Math.max(10,c.r||60),color:c.stroke||'#2f6fed',fillColor:c.fill||'rgba(47,111,237,.12)',fillOpacity:.6,weight:1.5}).addTo(map); });
     if(o.click){ map.on('click',ev=>{ window.__rjClick=rjLl2Xy(ev.latlng.lat,ev.latlng.lng); window.__rjClickLl={lat:ev.latlng.lat,lng:ev.latlng.lng}; try{ window[o.click]({fake:true}); }catch(e){ console.warn(e); } }); }
     setTimeout(()=>{ try{ map.invalidateSize(); }catch(_){} },80);
   };
   if(window.L) pintar();
   else{
-    if(!document.getElementById('rm-css')){ const l=document.createElement('link'); l.id='rm-css'; l.rel='stylesheet'; l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l); }
-    if(!document.getElementById('rm-js')){ const s=document.createElement('script'); s.id='rm-js'; s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload=()=>{ document.querySelectorAll('.rjmap').forEach(e=>rjMapa(e.id)); }; document.head.appendChild(s); }
+    if(!document.getElementById('rm-css')){ const l=document.createElement('link'); l.id='rm-css'; l.rel='stylesheet'; l.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l); }
+    if(!document.getElementById('rm-js')){
+      const s=document.createElement('script'); s.id='rm-js'; s.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+      s.onload=()=>{ document.querySelectorAll('.rjmap').forEach(e=>rjMapa(e.id)); };
+      s.onerror=()=>{ s.remove(); const l=document.getElementById('rm-css'); if(l)l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; const s2=document.createElement('script'); s2.id='rm-js'; s2.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s2.onload=s.onload; document.head.appendChild(s2); };
+      document.head.appendChild(s);
+    }
   }
 }
 function mapSvg(o={}){
- const {circles=[],pins=[],click,focus,zoom}=o; return rjMapBox({circles,pins,click,focus,zoom});
+  const {circles=[],pins=[],click,focus,zoom,key}=o; return rjMapBox({circles,pins,click,focus,zoom,key});
+
+
  return `<div class="map"><svg viewBox="0 0 600 400" ${click?`onclick="${click}(event)" style="cursor:crosshair"`:''}>
  <rect width="600" height="400" fill="#eaeee6"/>
  <g fill="#dfe4dc">${[[0,0,70,50],[90,0,130,50],[240,0,140,50],[400,0,130,50],[550,0,50,50],[0,70,70,70],[90,70,130,70],[240,70,140,70],[400,70,130,70],[550,70,50,70],[0,160,70,70],[90,160,130,70],[240,160,140,70],[550,160,50,70],[0,340,70,60],[90,340,130,60],[240,340,140,60],[400,340,130,60],[550,340,50,60]].map(b=>`<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" rx="4"/>`).join('')}</g>
@@ -1739,7 +1723,7 @@ function vCampo(){
  ${campoAvisos()}
  ${campoCal()}
  <h2 style="margin:22px 0 12px">Hoy · ${fDia(TODAY)}</h2>
- <div class="grid g64"><div class="card pad">${mapSvg({pins,circles:PLACES.map(p=>({x:p.x,y:p.y,r:p.radio*.8,fill:'rgba(100,116,139,.08)',stroke:'#94a3b8'}))})}<div class="row small mut" style="margin-top:10px;gap:16px"><span>🟣 En campo</span><span>🔴 No ha registrado su salida</span><span>⚪ Geocercas</span></div></div>
+ <div class="grid g64"><div class="card pad">${mapSvg({key:'campo',pins,circles:PLACES.map(p=>({x:p.x,y:p.y,r:p.radio*.8,fill:'rgba(100,116,139,.08)',stroke:'#94a3b8'}))})}<div class="row small mut" style="margin-top:10px;gap:16px"><span>🟣 En campo</span><span>🔴 No ha registrado su salida</span><span>⚪ Geocercas</span></div></div>
  <div class="grid" style="align-content:start">${emps.map(e=>{const h=hoy(e.id),ns=noSalida(e.id),sc=salidaCalc(e.id),ca=campoAs(e.id);if(h.ent==null)return `<div class="card pad"><div class="rowb"><div class="row">${av(e,36)}<div><b>${e.nombre}</b><div class="small mut">${e.puesto}</div></div></div><span class="badge b-amber">Asignado · sin entrada</span></div><div class="kv" style="margin-top:12px;grid-template-columns:1fr"><div><b>Dónde</b><span>${esc(ca.lugar)}</span></div>${ca.nota?`<div><b>Nota</b><span>${esc(ca.nota)}</span></div>`:''}</div></div>`;return `<div class="card pad" style="${ns?'border-color:#f5c6c8;background:#fff8f8':''}"><div class="rowb"><div class="row">${av(e,36)}<div><b>${e.nombre}</b><div class="small mut">${e.puesto}</div></div></div>${ns?'<span class="badge b-red">No ha registrado su salida</span>':h.sal!=null?'<span class="badge b-gray">Salió '+m2h(h.sal)+'</span>':'<span class="badge b-purple">En campo</span>'}</div>
  <div class="kv" style="margin-top:12px;grid-template-columns:1fr"><div><b>${ca&&ca.origen==='trab'?'Indicó desde su celular':'Asignado a'}</b><span>${esc(ca?ca.lugar:h.cliente)}${ca&&ca.nota?' · '+esc(ca.nota):''}</span></div><div><b>Checó su entrada en</b><span>${esc(h.lugar||'')}${h.ent!=null?' · '+m2h(h.ent):''}${h.gps?' <span class="mut small">(GPS '+h.gps+')</span>':''}</span></div><div><b>Última checada</b><span>${m2h(h.ci!=null&&h.cf!=null?h.cf:h.ci!=null?h.ci:h.ent)} · ${esc(h.lugar||'')}</span></div><div><b>Salida calculada</b><span>${m2h(sc)} <span class="mut small">(entrada ${m2h(h.ent)} + ${e.jornada} h + ${e.comida} min)</span></span></div></div>
  <div class="row" style="margin-top:12px"><button class="btn sm" onclick="msgDlg('${e.id}')">${ic('send',14)} Enviar mensaje</button></div></div>`}).join('')||'<div class="card pad mut">Nadie está en campo hoy.</div>'}</div></div>`;
@@ -2578,6 +2562,12 @@ function vVac(){
 }
 /* Home office */
 function vHome(){
+ /* --- Verificación de acceso (comentado para permitir visualización) --- */
+ // if(!__rjCheckAccess()){ document.getElementById('app').innerHTML='<div class="alert red"><h2>Acceso no autorizado</h2><p>Solo Estrella, Karen y Carlos tienen acceso a este apartado.</p></div>'; return; }
+ /* --- Panel jefe directo --- */
+ const jf=E(S.selHO)?.jefe?E(E(S.selHO)?.jefe).nombre:'N/A';
+ const jefeDirecto = `<div class="jefe-directo-panel" style="background:rgba(255,255,255,.8);padding:12px;border-radius:8;margin-bottom:16px;border:1px solid var(--line);"><div style="font-weight:700;font-size:12px;text-transform:uppercase">Jefe Directo</div><div style="margin-top:4px;font-size:14px">${jf}</div></div>`;
+ const cafeSimulador = `<button class="btn sm" style="width:100%;justify-content:center;margin-top:8px" onclick="alert('Simulador de pausa de café activado · en modo real se usará la ubicación GPS actual')">${ic('coffee',16)} Simulador de pausa</button>`;
  const e=E(S.selHO),days=[];for(let d=1;d<=31;d++){const x=new Date(2026,11,d);if(x.getDay()%6)days.push(d)}
  const full=e.hoLocs.length>=5,cand=S.hoCand,pendE=S.hoReqs.filter(r=>r.emp===e.id&&r.estado==='pendiente'),pend=S.hoReqs.filter(r=>r.estado==='pendiente');
  const reqCard=pend.length?`<div class="card" style="margin-bottom:18px;border-color:#e2d6fb"><div class="ch rowb"><div><h2>${ic('phone',18)} Ubicaciones propuestas por los trabajadores <span class="badge b-purple">${pend.length}</span></h2><div class="small mut">Las registran desde su celular vinculado: estando en el lugar (GPS) o por dirección, marcando el punto en el mapa. Revísalas en el mapa antes de aprobar.</div></div></div>
@@ -2585,12 +2575,13 @@ function vHome(){
  const pinLl=o=>o&&isFinite(o.lat)&&isFinite(o.lng)?{lat:+o.lat,lng:+o.lng}:null;
  const pins=e.hoLocs.map(l=>({x:l.x,y:l.y,ll:pinLl(l),c:'#2f6fed',l:l.n,dir:l.dir,arrow:1})).concat(pendE.map(r=>({x:r.x,y:r.y,ll:pinLl(r),c:'#7c3aed',l:'Propuesta: '+r.n,dir:r.dir,arrow:1}))).concat(cand?[{x:cand.x,y:cand.y,ll:pinLl(cand),c:'#e07b00',l:'Nueva',dir:cand.dir,arrow:1,focus:1}]:[]).concat([{x:PLACES[0].x,y:PLACES[0].y,c:'#64748b',l:'Oficina',arrow:1}]);
  const circles=e.hoLocs.map(l=>({x:l.x,y:l.y,ll:pinLl(l),r:S.cfg.radioHO})).concat(pendE.map(r=>({x:r.x,y:r.y,ll:pinLl(r),r:S.cfg.radioHO,fill:'rgba(124,58,237,.10)',stroke:'#7c3aed'}))).concat(cand?[{x:cand.x,y:cand.y,ll:pinLl(cand),r:S.cfg.radioHO,fill:'rgba(224,123,0,.12)',stroke:'#e07b00'}]:[]);
- const alta=full?`<div class="alert amber small" style="margin-bottom:12px">${ic('alert',16)}<div>${esc(e.nombre.split(' ')[0])} ya tiene las 5 ubicaciones permitidas. Quita una para registrar otra.</div></div>`
- :cand?`<div class="hocand"><div class="lbl">Nueva ubicación ${e.hoLocs.length+1} de 5 · sitio marcado</div><div class="row" style="gap:8px;flex-wrap:nowrap;margin:6px 0 10px">${ic('pin',16)}<div><b>${esc(cand.dir)}</b><div class="small mut">${cand.mov?'Punto ajustado a mano en el mapa':'Flecha naranja en las coordenadas exactas · clic en la flecha para acercar al máximo'}</div>${isFinite(cand.lat)&&isFinite(cand.lng)?`<div class="small mut">${cand.lat.toFixed(6)}, ${cand.lng.toFixed(6)}</div>`:''}</div></div>
+ const buscarBox=`<div class="field" style="position:relative"><label>Buscar dirección (ubicación ${e.hoLocs.length+1} de 5)</label><div class="row" style="gap:8px;flex-wrap:nowrap"><input class="inp" id="hoq" autocomplete="off" placeholder="Calle, número, colonia…" oninput="hoBuscar(this.value)" onfocus="hoBuscar(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();hoBuscarEnter()}" onblur="setTimeout(()=>{const b=document.getElementById('hosug');if(b)b.innerHTML=''},400)"><button type="button" class="btn pri" onclick="hoBuscarEnter()">${ic('pin',15)} Marcar sitio</button></div><div id="hosug" class="hosug"></div></div><div class="small mut" style="margin:-4px 0 12px">Escribe una dirección y elige una sugerencia, pulsa <b>Marcar sitio</b> (o haz clic directo en el mapa) para colocar la flecha.</div>`;
+ const candBox=cand?`<div class="hocand" style="margin-bottom:12px"><div class="lbl">Nueva ubicación ${e.hoLocs.length+1} de 5 · sitio marcado</div><div class="row" style="gap:8px;flex-wrap:nowrap;margin:6px 0 10px">${ic('pin',16)}<div><b id="hocand-dir">${esc(cand.dir)}</b><div class="small mut">${cand.mov?'Punto marcado en el mapa':'Flecha naranja en las coordenadas exactas · clic en la flecha para acercar al máximo'}</div>${isFinite(cand.lat)&&isFinite(cand.lng)?`<div class="small mut">${cand.lat.toFixed(6)}, ${cand.lng.toFixed(6)}</div>`:''}</div></div>
   <div class="row" style="gap:8px;margin-bottom:10px"><button class="btn sm" onclick="rjEnfocar(${isFinite(cand.lat)?cand.lat:rjXy2Ll(cand.x,cand.y).lat},${isFinite(cand.lng)?cand.lng:rjXy2Ll(cand.x,cand.y).lng},'Nueva')">${ic('map',14)} Ver sitio exacto</button></div>
   <div class="field"><label>Nombre</label><input class="inp" id="hon" placeholder="Ej. Casa, Domicilio 2" value="${esc(cand.n||'')}" oninput="S.hoCand.n=this.value"></div>
-  <div class="row" style="gap:8px"><button class="btn" onclick="S.hoCand=null;render()">Cancelar</button><button class="btn pri grow" style="justify-content:center" onclick="hoGuardar()">${ic('check',15)} Guardar ubicación</button></div></div>`
- :`<div class="field" style="position:relative"><label>Buscar dirección (ubicación ${e.hoLocs.length+1} de 5)</label><input class="inp" id="hoq" autocomplete="off" placeholder="Calle, número, colonia…" oninput="hoBuscar(this.value)" onfocus="hoBuscar(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();hoBuscarEnter()}" onblur="setTimeout(()=>{const b=document.getElementById('hosug');if(b)b.innerHTML=''},400)"><div id="hosug" class="hosug"></div></div><div class="small mut" style="margin:-4px 0 12px">Elige una sugerencia y pulsa <b>Marcar sitio</b> para colocar la flecha en las coordenadas exactas. Clic en cualquier flecha del mapa para ver la ubicación exacta.</div>`;
+  <div class="row" style="gap:8px"><button class="btn" onclick="S.hoCand=null;render()">Cancelar</button><button class="btn pri grow" style="justify-content:center" onclick="hoGuardar()">${ic('check',15)} Guardar ubicación</button></div>
+  <div id="rjnear" class="rj-near"></div></div>`:'';
+ const alta=full?`<div class="alert amber small" style="margin-bottom:12px">${ic('alert',16)}<div>${esc(e.nombre.split(' ')[0])} ya tiene las 5 ubicaciones permitidas. Quita una para registrar otra.</div></div>`:buscarBox+candBox;
  return `<div class="head"><div><h1>Home office</h1><div class="sub">RH lo asigna mes por mes y por persona (el trabajador no lo solicita). Ese día solo se puede checar dentro de una de sus ubicaciones registradas, con el mismo radio que la oficina.</div></div><span class="badge b-blue">Diciembre 2026</span></div>
  ${reqCard}
  <div class="card pad" style="overflow:auto"><table class="hocal"><tr><th></th>${days.map(d=>`<th><button class="hodia" title="Asignar o quitar a todos el ${d} dic" onclick="toggleHODia(${d})">${'DLMMJVS'[new Date(2026,11,d).getDay()]}<br>${d}</button></th>`).join('')}<th>Total</th></tr>
@@ -2618,12 +2609,25 @@ function hoBuscar(q){
   b.innerHTML='<div class="hosi mut">Buscando «'+esc(txt)+'»…</div>';
   __hoT=setTimeout(()=>hoBuscarReal(txt),350);
 }
+function hoMarcarCentro(){
+  const e=E(S.selHO); if(e.hoLocs.length>=5) return toast('Máximo 5 ubicaciones de home office por persona.');
+  const map=window.__rjMaps&&window.__rjMaps[window.__rjLastMap];
+  if(!map) return toast('Haz clic en el mapa para marcar el punto.');
+  const c=map.getCenter();
+  window.__rjClick=rjLl2Xy(c.lat,c.lng);
+  window.__rjClickLl={lat:c.lat,lng:c.lng};
+  addHOLoc({fake:true});
+}
 function hoBuscarEnter(){
   const inp=document.getElementById('hoq'); if(!inp) return;
-  const txt=inp.value.trim(); if(txt.length<2) return;
+  const txt=inp.value.trim();
+  if(txt.length<2) return hoMarcarCentro();
   clearTimeout(__hoT);
   if(__hoRes.length) return hoPickR(0);
-  hoBuscarReal(txt).then(()=>{ if(__hoRes.length) hoPickR(0); });
+  hoBuscarReal(txt).then(()=>{
+    if(__hoRes.length) hoPickR(0);
+    else toast('No se encontró esa dirección. Haz clic directo en el mapa para marcar el punto.');
+  });
 }
 async function hoBuscarReal(txt){
   const seq=++__hoSeq;
@@ -2676,12 +2680,13 @@ function hoPickR(i){
   const n=document.getElementById('hon'); if(n) n.focus();
 }
 function hoVer(i){const l=E(S.selHO).hoLocs[i];if(!l)return;const ll=rjLlOf(l);rjEnfocar(ll.lat,ll.lng,l.n,l.dir);}
+function verLugarJefe(empId,idx){const e=E(empId),l=e&&e.hoLocs&&e.hoLocs[idx];if(!l)return;const ll=rjLlOf(l);openModal(`<div class="dh">${esc(e.nombre)} · ${esc(l.n)}<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db"><div class="small mut" style="margin-bottom:10px">${l.dir?esc(l.dir)+' · ':''}Radio permitido: ${S.cfg.radioHO} m (${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)})</div>${mapSvg({key:'jefe_loc',pins:[{x:l.x,y:l.y,ll,c:'#2f6fed',l:l.n,dir:l.dir,arrow:1,focus:1}],circles:[{x:l.x,y:l.y,ll,r:S.cfg.radioHO}],zoom:17})}</div><div class="df"><button class="btn pri" onclick="closeModal()">Cerrar</button></div>`,{desk:true});}
 function hoVerPend(id){const r=S.hoReqs.find(x=>x.id===id);if(!r)return;const ll=rjLlOf(r);rjEnfocar(ll.lat,ll.lng,'Propuesta: '+r.n,r.dir);}
 function hoGuardar(){const e=E(S.selHO),c=S.hoCand;if(!c)return;if(e.hoLocs.length>=5)return toast('Máximo 5 ubicaciones de home office por persona.');
- const o=PLACES[0];if(Math.hypot(c.x-o.x,c.y-o.y)<o.radio+S.cfg.radioHO)return toast('Ese punto está en la oficina: no puede ser una ubicación de home office.');
- const dup=e.hoLocs.find(l=>Math.hypot(c.x-l.x,c.y-l.y)<=S.cfg.radioHO);if(dup)return toast(`Ese punto queda dentro de “${dup.n}”, que ya está registrada.`);const n=(c.n||'').trim()||'Ubicación '+(e.hoLocs.length+1);e.hoLocs.push({n,x:c.x,y:c.y,lat:c.lat,lng:c.lng,dir:c.dir,src:'rh'});S.hoCand=null;log('Configuración',`Agregó ubicación de home office "${n}" (${c.dir}) a ${e.nombre}`);render();toast(`Ubicación “${n}” guardada.`)}
+ const o=PLACES[0];if(rjDistM(c,o)<o.radio+S.cfg.radioHO)return toast('Ese punto está en la oficina: no puede ser una ubicación de home office.');
+ const dup=e.hoLocs.find(l=>rjDistM(c,l)<=S.cfg.radioHO);if(dup)return toast(`Ese punto queda dentro de “${dup.n}”, que ya está registrada.`);const n=(c.n||'').trim()||rjShort(c.dir,32)||'Ubicación '+(e.hoLocs.length+1);e.hoLocs.push({n,x:c.x,y:c.y,lat:c.lat,lng:c.lng,dir:c.dir,src:'rh'});saveHoLocs();S.hoCand=null;log('Configuración',`Agregó ubicación de home office "${n}" (${c.dir}) a ${e.nombre}`);render();toast(`Ubicación “${n}” guardada.`)}
 function hoResp(id,ok,c){const r=S.hoReqs.find(x=>x.id===id),e=E(r.emp),ri=r.rep?e.hoLocs.findIndex(l=>l.n===r.rep):-1;if(ok&&ri<0&&e.hoLocs.length>=5)return toast(`${e.nombre.split(' ')[0]} ya tiene 5 ubicaciones. Quita una antes de aprobar.`);
- r.estado=ok?'aprobada':'rechazada';r.quien=curUser().nombre;r.tsR=now();if(c)r.c=c;if(ok){const nl={n:r.n,x:r.x,y:r.y,dir:`GPS del celular (± ${r.acc} m)`,src:'trab'};if(ri>=0)e.hoLocs[ri]=nl;else e.hoLocs.push(nl)}
+ r.estado=ok?'aprobada':'rechazada';r.quien=curUser().nombre;r.tsR=now();if(c)r.c=c;if(ok){const nl={n:r.n,x:r.x,y:r.y,lat:r.lat,lng:r.lng,dir:r.dir||`GPS del celular (± ${r.acc} m)`,src:'trab'};if(ri>=0)e.hoLocs[ri]=nl;else e.hoLocs.push(nl);saveHoLocs()}
  log('Configuración',`${ok?'Aprobó':'Rechazó'} la ubicación de home office "${r.n}" de ${e.nombre}${c?': '+c:''}`);avisoW(e.id,ok?`Ubicación “${r.n}” aprobada`:`Ubicación “${r.n}” rechazada`,ok?'Ya puedes checar ahí en tus días de home office.':(c?`RH: “${c}”`:'RH no la aprobó.'),ok?'':'err','sol');closeModal();render();toast(ok?`“${r.n}” aprobada: ya puede checar ahí en sus días de home office.`:'Ubicación rechazada. Se notificó al trabajador.')}
 function hoRechDlg(id){const r=S.hoReqs.find(x=>x.id===id);openModal(`<div class="dh">Rechazar ubicación<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db"><p class="mut" style="margin-top:0">${esc(E(r.emp).nombre)} propuso “${esc(r.n)}”. El comentario es obligatorio y lo verá el trabajador.</p><textarea class="inp" id="hrc" placeholder="Ej. El punto no coincide con el domicilio que tenemos registrado."></textarea></div><div class="df"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn red" onclick="const v=document.getElementById('hrc').value.trim();if(!v)return toast('Escribe el motivo del rechazo.');hoResp('${id}',false,v)">Rechazar</button></div>`)}
 /* Trabajador: registrar la ubicación donde está */
@@ -2758,7 +2763,7 @@ function hoEditSave(){const {e,pend}=hoMias(),f=S.hoForm,n=(document.getElementB
  log('Configuración',`Editó su ubicación de home office en revisión "${ant}"${n!==ant?' → "'+n+'"':''}${mv?' · actualizó el punto':''}`,e.nombre);hoRefresh();toast('Solicitud actualizada. Sigue en revisión de RH.')}
 function hoCancelPend(id){const r=S.hoReqs.find(x=>x.id===id);S.hoReqs=S.hoReqs.filter(x=>x!==r);log('Configuración',`Canceló su solicitud de ubicación de home office "${r.n}"`,E(r.emp).nombre);hoRefresh();toast('Solicitud cancelada.')}
 function hoOcultar(id){const r=S.hoReqs.find(x=>x.id===id);r.oculta=true;render();hoDlg()}
-function hoQuitar(id,i){const e=E(id),l=e.hoLocs[i],fut=(S.hoDays[id]||[]).filter(d=>d>=pYmd(TODAY).getDate());if(e.hoLocs.length===1&&fut.length)return toast(`Es su única ubicación y tiene home office asignado (${fut.map(d=>d+' dic').join(', ')}). Quita esos días primero.`);e.hoLocs.splice(i,1);log('Configuración',`Quitó la ubicación de home office "${l.n}" de ${e.nombre}`);render()}
+function hoQuitar(id,i){const e=E(id),l=e.hoLocs[i],fut=(S.hoDays[id]||[]).filter(d=>d>=pYmd(TODAY).getDate());if(e.hoLocs.length===1&&fut.length)return toast(`Es su única ubicación y tiene home office asignado (${fut.map(d=>d+' dic').join(', ')}). Quita esos días primero.`);e.hoLocs.splice(i,1);saveHoLocs();log('Configuración',`Quitó la ubicación de home office "${l.n}" de ${e.nombre}`);render()}
 /* RH puede asignar home office a cualquier trabajador; si aún no tiene ubicación aprobada se le avisa para que la registre (puede hacerlo por dirección) */
 const sinLocHO=id=>!(E(id).hoLocs||[]).length;
 function avisoSinLocHO(id,dias){avisoW(id,'Registra tu ubicación de home office',`Te asignaron home office el ${dias.map(d=>d+' dic').join(', ')}. Aún no tienes una ubicación aprobada: regístrala desde la app (puedes hacerlo por dirección) para poder checar ese día.`,'warn','checar')}
@@ -2766,7 +2771,7 @@ function toggleHO(id,d){const a=S.hoDays[id]=S.hoDays[id]||[];const i=a.indexOf(
  if(i<0&&sinLocHO(id)){avisoSinLocHO(id,[d]);toast(`Asignado. ${E(id).nombre.split(' ')[0]} aún no tiene ubicación aprobada: le avisamos para que la registre antes de ese día.`)}render()}
 function toggleHODia(d){const todos=EMPS.every(x=>isHO(x.id,d));const sin=[];EMPS.forEach(x=>{const a=S.hoDays[x.id]=S.hoDays[x.id]||[];const i=a.indexOf(d);if(todos){if(i>=0)a.splice(i,1)}else if(i<0){a.push(d);a.sort((p,q)=>p-q);if(sinLocHO(x.id)){sin.push(x);avisoSinLocHO(x.id,[d])}}});
  log('Configuración',`${todos?'Quitó':'Asignó'} home office a todos el ${d} dic`);toast(todos?`Se quitó el home office del ${d} dic a todos.`:`Home office asignado a todos el ${d} dic.${sin.length?` ${sin.length} sin ubicación aprobada: ya se les avisó para registrarla.`:''}`);render()}
-function addHOLoc(ev){const e=E(S.selHO);if(e.hoLocs.length>=5)return toast('Máximo 5 ubicaciones de home office por persona.');const p=svgPt(ev);if(S.hoCand){S.hoCand.x=p.x;S.hoCand.y=p.y;S.hoCand.mov=true}else S.hoCand={dir:'Punto marcado en el mapa',x:p.x,y:p.y,n:'',mov:true};render()}
+function addHOLoc(ev){const e=E(S.selHO);if(e.hoLocs.length>=5)return toast('Máximo 5 ubicaciones de home office por persona.');const p=svgPt(ev),ll=window.__rjClickLl;if(S.hoCand){S.hoCand.x=p.x;S.hoCand.y=p.y;S.hoCand.mov=true;if(ll&&isFinite(ll.lat)&&isFinite(ll.lng)){S.hoCand.lat=ll.lat;S.hoCand.lng=ll.lng;}}else S.hoCand=Object.assign({dir:'Punto marcado en el mapa',x:p.x,y:p.y,n:'',mov:true},ll&&isFinite(ll.lat)&&isFinite(ll.lng)?{lat:ll.lat,lng:ll.lng}:{});render();if(ll&&isFinite(ll.lat)&&isFinite(ll.lng)){const target=S.hoCand;rjReverse(ll.lat,ll.lng).then(d=>{if(d&&S.hoCand===target&&target.lat===ll.lat&&target.lng===ll.lng){target.dir=d;const el=document.getElementById('hocand-dir');if(el)el.textContent=d;}});}}
 /* Celulares */
 function vCel(){
  return `<div class="head"><div><h1>Celulares</h1><div class="sub">Cada trabajador solo puede checar desde su celular vinculado. Se vincula al activar su cuenta; RH autoriza los cambios o lo desvincula.</div></div></div>
@@ -2880,7 +2885,7 @@ function renderTop(){
  const roles=[['trabajador','Trabajador (celular)'],['jefe','Jefe directo'],['rh','RH'],['admin','Administrador']];
  document.getElementById('topbar').innerHTML=`<span class="ttl">Jornadas · Nuwek</span><span class="badge b-gray" style="background:#22303c;color:#9fb0c0;border-color:#33424f">Vista general</span>
  <span style="margin-left:14px">Ver como:</span><div class="seg">${roles.map(r=>`<button class="${S.role===r[0]?'on':''}" onclick="setRole('${r[0]}')">${r[1]}</button>`).join('')}</div>
- <div class="tclk">${ic('clock',15)} Hora del servidor (simulada) <b id="tclk">${hms(now())}</b></div>`;
+ <div class="tclk">${ic('clock',15)} Hora del servidor <b id="tclk">${hms(now())}</b></div>`;
 }
 function setRole(r){closeModal();S.role=r;if(r==='jefe'&&S.aView==='campo')S.aView='dashboard';S.semArea='';S.semEmp='';render();window.scrollTo(0,0);
  if(r==='trabajador'){unreadW().filter(m=>!m.avisado).forEach(m=>{m.avisado=true;push(`Mensaje de ${m.quien.split(' ')[0]} (${m.rol})`,esc(m.texto.length>90?m.texto.slice(0,90)+'…':m.texto))});
@@ -2904,7 +2909,7 @@ function shiftT(m){offset+=m*60000;render()}
 function setT(v){if(!v)return;const[h,m]=v.split(':').map(Number);offset=new Date(2026,11,1,h,m,0)-Date.now();render()}
 function pendJ(o){(S.pendJ=S.pendJ||[]).push(o);setTimeout(openPendJ,0)}
 function openPendJ(){if(S.role!=='trabajador'||S.act||!(S.pendJ&&S.pendJ.length)||document.getElementById('mdl')||!document.querySelector('.screen'))return;const o=S.pendJ[0];justifForm({cat:'exceso',titulo:o.titulo,texto:o.texto,forced:true,onOk:j=>{S.pendJ.shift();crearReq(o.tipo,WID(),{min:o.min,...j});render();push('Justificación enviada','Tu jefe directo la revisará.')}})}
-function render(){fixMsgs();renderTop();const y=window.scrollY,fx=S.role!=='trabajador'?fxPre():null;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();if(fx)try{fxPost(fx)}catch(_){}renderSim();window.scrollTo(0,y);if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0)}
+function render(){fixMsgs();renderTop();const y=window.scrollY,fx=S.role!=='trabajador'?fxPre():null;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();if(fx)try{fxPost(fx)}catch(_){}const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0)}
 
 /* ============ reloj y avisos automáticos ============ */
 let lastMin=nowMin();

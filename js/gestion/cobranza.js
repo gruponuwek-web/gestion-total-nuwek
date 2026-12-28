@@ -337,7 +337,7 @@ function cobranzaBody(){
   cobRemindDaily(cRows());
   if(cobSelClient && !store.client(cobSelClient)) cobSelClient='';
   /* La animación de entrada corre al abrir Cobranza o Bancos, no al cambiar de cliente (evita parpadeos). */
-  const key=cobBanksOpen?'banks':cobGastosOpen?'gastos':cobEmpresasOpen?'empresas':'main';
+  const key=cobBanksOpen?'banks':cobGastosOpen?'gastos':cobEmpresasOpen?'empresas':cobPresupuestosOpen?'presupuestos':'main';
   if(key!==cobAnimKey){
     cobAnimKey=key; cobEntering=true; cobEnterUsed=false;
     if(typeof clearTimeout==='function') clearTimeout(cobEnterTimer);
@@ -347,7 +347,7 @@ function cobranzaBody(){
      primer segundo no debe reiniciar las animaciones (eso era el parpadeo). */
   const useEnter=cobEntering&&!cobEnterUsed;
   cobEnterUsed=true;
-  const html='<div class="cob'+(useEnter?' cob-enter':'')+'">'+cobHeader()+(cobBanksOpen?cobBancosView():(cobGastosOpen&&typeof gastosView==='function'?gastosView():(cobEmpresasOpen&&typeof empresasView==='function'?empresasView():(cobSelClient?cobClientView(cobSelClient):cobGlobalView()))))+cobModals()+'</div>';
+  const html='<div class="cob'+(useEnter?' cob-enter':'')+'">'+cobHeader()+(cobBanksOpen?cobBancosView():(cobGastosOpen&&typeof gastosView==='function'?gastosView():(cobEmpresasOpen&&typeof empresasView==='function'?empresasView():(cobPresupuestosOpen&&typeof presupuestosView==='function'?presupuestosView():(cobSelClient?cobClientView(cobSelClient):cobGlobalView())))))+cobModals()+'</div>';
   const animateKpis=useEnter;   // solo al entrar a la vista: las actualizaciones en vivo no reinician los números
   cobEntering=false;   // la entrada ya se incluyó en este render: no se repite al redibujar
   const sig=(html.match(/data-cobn="\d+"/g)||[]).join('|');
@@ -374,23 +374,29 @@ function cobHeader(){
   const tip=R.criticos?`${R.criticos} recordatorio(s): ${R.vencidas.length} vencido(s), ${R.hoy.length} hoy, ${R.manana.length} mañana`:'Sin recordatorios urgentes';
   return `<div class="cob-top">
     <div class="cob-title">
-      <span class="cob-eyebrow">CFDI 4.0 · Cobranza</span>
-      <h2>Gestión de Cobranza</h2>
-      <span class="cob-sub">Contratos, facturas, abonos y vencimientos · <b>${cE(cobMe().name||'—')}</b> · ${cobRoleLabel()}</span>
+      <span class="cob-eyebrow">CFDI 4.0 · Finanzas</span>
+      <h2>Gestión de Finanzas</h2>
+      <span class="cob-sub">Empresas, bancos, movimientos, conciliación, cobranza y presupuestos · <b>${cE(cobMe().name||'—')}</b> · ${cobRoleLabel()}</span>
     </div>
     <div class="cob-top-ctl">
       ${cliDD}
-      ${typeof cobToggleEmpresas==='function'?`<button type="button" class="cob-remind${cobEmpresasOpen?' has':''}" onclick="cobToggleEmpresas()" title="Empresas y razones sociales" aria-label="Empresas">
+      ${typeof cobToggleEmpresas==='function'?`<button type="button" class="cob-remind${cobEmpresasOpen?' on':''}" onclick="cobToggleEmpresas()" title="Empresas y razones sociales" aria-label="Empresas">
         <span class="cob-remind-bell" aria-hidden="true">🏢</span><span class="cob-remind-txt">Empresas</span>
       </button>`:''}
-      <button type="button" class="cob-remind${cobBanksOpen?' has':''}" onclick="cobToggleBancos()" title="Bancos, cuentas y tarjetas" aria-label="Bancos, cuentas y tarjetas">
+      <button type="button" class="cob-remind${cobBanksOpen?' on':''}" onclick="cobToggleBancos()" title="Bancos, cuentas y tarjetas" aria-label="Bancos, cuentas y tarjetas">
         <span class="cob-remind-bell" aria-hidden="true">🏦</span><span class="cob-remind-txt">Bancos</span>
       </button>
-      ${typeof cobToggleGastos==='function'?`<button type="button" class="cob-remind${cobGastosOpen?' has':''}" onclick="cobToggleGastos()" title="Movimientos: ingresos, egresos y transferencias" aria-label="Movimientos">
+      ${typeof cobToggleGastos==='function'?`<button type="button" class="cob-remind${cobGastosOpen?' on':''}" onclick="cobToggleGastos()" title="Movimientos: ingresos, egresos y transferencias" aria-label="Movimientos">
         <span class="cob-remind-bell" aria-hidden="true">💸</span><span class="cob-remind-txt">Movimientos</span>
       </button>`:''}
       ${typeof cobOpenConciliacion==='function'?`<button type="button" class="cob-remind" onclick="cobOpenConciliacion()" title="Conciliar movimientos bancarios con facturas y gastos" aria-label="Conciliación">
         <span class="cob-remind-bell" aria-hidden="true">⇄</span><span class="cob-remind-txt">Conciliación</span>
+      </button>`:''}
+      <button type="button" class="cob-remind${!cobEmpresasOpen&&!cobBanksOpen&&!cobGastosOpen&&!cobPresupuestosOpen?' on':''}" onclick="cobGoCobranza()" title="Planes de cobro por cliente, facturas y vencimientos" aria-label="Cobranza">
+        <span class="cob-remind-bell" aria-hidden="true">💰</span><span class="cob-remind-txt">Cobranza</span>
+      </button>
+      ${typeof cobTogglePresupuestos==='function'?`<button type="button" class="cob-remind${cobPresupuestosOpen?' on':''}" onclick="cobTogglePresupuestos()" title="Presupuesto mensual por categoría" aria-label="Presupuestos">
+        <span class="cob-remind-bell" aria-hidden="true">🎯</span><span class="cob-remind-txt">Presupuestos</span>
       </button>`:''}
       <button type="button" class="cob-remind${R.criticos?' has':''}" onclick="cobShowReminders()" title="${tip}" aria-label="${tip}">
         <span class="cob-remind-bell" aria-hidden="true">🔔</span><span class="cob-remind-txt">Recordatorios</span>${R.criticos?`<span class="cob-remind-n">${R.criticos}</span>`:''}
@@ -1091,12 +1097,12 @@ function cobCliOutside(e){
   if(cobCliOpen){ cobCliOpen=false; render(); }
 }
 function cobPickClient(v){
-  cobCliOpen=false; cobGastosOpen=false; cobEmpresasOpen=false;
+  cobCliOpen=false; cobGastosOpen=false; cobEmpresasOpen=false; cobBanksOpen=false; cobPresupuestosOpen=false;
   if(v==='__global'){ cobSelClient=''; }
   else { cobSelClient=v||''; cobProjId=''; }
   cobOpenMenu=''; cobHl=''; cobFilter=''; cobStatus='todas'; render(); cobScrollTop();
 }
-function cobToggleGlobal(on){ cobCliOpen=false; cobGastosOpen=false; cobEmpresasOpen=false; if(on){ cobSelClient=''; } else { const cs=(store.d.clients||[]).filter(c=>c.activo!==false); cobSelClient=cs.length?cs[0].id:''; cobProjId=''; } cobOpenMenu=''; cobFilter=''; cobStatus='todas'; render(); cobScrollTop(); }
+function cobToggleGlobal(on){ cobCliOpen=false; cobGastosOpen=false; cobEmpresasOpen=false; cobBanksOpen=false; cobPresupuestosOpen=false; if(on){ cobSelClient=''; } else { const cs=(store.d.clients||[]).filter(c=>c.activo!==false); cobSelClient=cs.length?cs[0].id:''; cobProjId=''; } cobOpenMenu=''; cobFilter=''; cobStatus='todas'; render(); cobScrollTop(); }
 function cobPickProject(pid){ cobProjId=pid; render(); }
 /* direccionamiento: lleva la vista a lo recién abierto (formularios, apartados, secciones) */
 function cobScrollTo(sel,block,offset){
@@ -2000,7 +2006,7 @@ function cobFacturaModal(){
 /* ================== ADMINISTRACIÓN BANCARIA ==================
    Apartado de Cobranza: bancos → cuentas → tarjetas.
    Solo datos identificativos: nunca NIP, CVV, contraseñas ni claves. */
-let cobBanksOpen=false, cobGastosOpen=false, cobEmpresasOpen=false, cobBankData=null, cobBankLocal=false, cobBankTab='bancos';
+let cobBanksOpen=false, cobGastosOpen=false, cobEmpresasOpen=false, cobPresupuestosOpen=false, cobBankData=null, cobBankLocal=false, cobBankTab='bancos';
 let cobBankQ='', cobBankEstado='', cobBankBancoId='', cobBankCuentaId='', cobBankEmpFiltro='', cobBankForm=null;
 
 function cobBankEmpty(){ return {bancos:[],cuentas:[],tarjetas:[]}; }
@@ -2128,10 +2134,15 @@ function cobBankBadge(on,onTxt,offTxt){ return on?`<span class="cob-badge on">${
 function cobMaskNum(n){ n=String(n||''); if(!n) return '—'; return n.length>4?'•••• '+n.slice(-4):n; }
 
 /* ---------- navegación y filtros ---------- */
+function cobGoCobranza(){
+  cobEmpresasOpen=false; cobBanksOpen=false; cobGastosOpen=false; cobPresupuestosOpen=false;
+  if(typeof cobBankLiveStop==='function') cobBankLiveStop();
+  render(); cobScrollTop();
+}
 function cobToggleBancos(){
   cobBanksOpen=!cobBanksOpen; cobBankForm=null;
   if(cobBanksOpen){
-    cobGastosOpen=false; cobEmpresasOpen=false;
+    cobGastosOpen=false; cobEmpresasOpen=false; cobPresupuestosOpen=false;
     cobBankTab='bancos'; cobBankQ=''; cobBankEstado=''; cobBankBancoId=''; cobBankCuentaId=''; cobBankEmpFiltro='';
     cobBankLiveStart();
     if(typeof empresasLoad==='function'&&!(typeof empAll==='function'&&empAll().length)) empresasLoad();   // nombres de empresa para agrupar
