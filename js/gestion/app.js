@@ -847,7 +847,7 @@ function viewRegistroJornada(){ return '<div class="rj-hueco"></div>'; }
 /* Lo que Jornadas lee de Catálogos. Solo trabajo y contacto: nunca sueldo, contraseña, RFC, CURP, NSS ni salud. */
 function rjStaff(){
   const L=(typeof store!=='undefined'&&store.d&&store.d.staff)||[];
-  return L.filter(u=>u.active!==false&&(u.tipo||'Interno')==='Interno').map(u=>({id:u.id,nombre:u.name||'',pila:u.firstName||u.name||'',segundo:u.secondName||'',apellidos:u.lastName||'',puesto:u.role||'',equipo:u.team||'',ingreso:u.joinDate||'',cumple:u.birthday||'',tel:u.phonePersonal||'',telTrab:u.phoneWork||'',gmail:u.gmail||'',correo:u.emailWork||'',col:u.color||''}));
+  return L.filter(u=>u.active!==false&&(u.tipo||'Interno')==='Interno').map(u=>({id:u.id,nombre:u.name||'',pila:u.firstName||u.name||'',segundo:u.secondName||'',apellidos:u.lastName||'',puesto:u.role||'',equipo:u.team||'',ingreso:u.joinDate||'',cumple:u.birthday||'',tel:u.phonePersonal||'',telTrab:u.phoneWork||'',gmail:u.gmail||'',correo:u.emailWork||'',col:u.color||'',foto:u.photo||''}));
 }
 function rjSync(){
   const active=(typeof view!=='undefined'&&view==='registro_jornada');

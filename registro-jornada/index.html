@@ -813,6 +813,10 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-nombre{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font:600 .85rem 'Space Grotesk';color:#223c36;cursor:pointer;text-align:left}
 .nwk-nombre:hover{background:#faf7f0}
 .nwk-nombre .badge{margin-left:auto}
+.badge.nwk-est{color:#fff;border:0}
+.nwk-nombres{padding-bottom:0}.nwk-cols>section{padding-bottom:110px}
+.nwk-est.e-su{background:#f76707}.nwk-est.e-jefe{background:#3b5bdb}.nwk-est.e-rh{background:#7c3aed}
+.nwk-est.e-inc{background:#f5c518;color:#2b2303}.nwk-est.e-rech{background:#e03131}.nwk-est.e-ok{background:#2b9348}.nwk-est.e-obs{background:#0c8599}
 .iitop .nwk-horas{width:96px;flex:none;white-space:nowrap;display:inline-block;font-variant-numeric:tabular-nums}
 .iitop .nwk-firmas{margin-left:auto;display:flex;align-items:center;gap:10px}
 .iitop .nwk-quien{margin-left:0!important;display:inline-flex;align-items:center;gap:8px;font-weight:700;width:270px;flex:none}
@@ -987,7 +991,7 @@ function ligarCatalogo(lista){
   libres.forEach(e=>{const n=sinAcento(e.nombre).split(/\s+/); if(n[0]!==t[0])return; const k=n.filter(x=>t.includes(x)).length+(c.apellidos?0:1); if(k>pts){mejor=e;pts=k}});
   if(!mejor){mejor={id:'c_'+c.id,nombre:completo,col:c.col||'#495057',puesto:'',area:sinAcento(c.equipo).toUpperCase()||'SIN EQUIPO',rol:'Trabajador',jefe:null,ingreso:'',ent:'09:00',sal:'18:00',dias:'L-V',jornada:8,comida:60,tol:10,receso:30,recesoOn:true,campo:false,lugares:['p1'],hoLocs:[],activo:true,contrato:'Indeterminado',turno:'t1',num:'',vacUsados:0,cel:{modelo:'Pendiente',id:'—',desde:'—',uso:'Se vincula al activar su cuenta'}};EMPS.push(mejor);applyTurno(mejor);}
   else libres.delete(mejor);
-  Object.assign(mejor,{cat:c,nombre:completo,puesto:c.puesto||mejor.puesto,ingreso:c.ingreso||mejor.ingreso,tel:c.tel,correo:c.correo||c.gmail,nac:''});
+  Object.assign(mejor,{cat:c,nombre:completo,puesto:c.puesto||mejor.puesto,ingreso:c.ingreso||mejor.ingreso,tel:c.tel,correo:c.correo||c.gmail,foto:c.foto||'',nac:''});
  });
  libres.forEach(e=>{e.activo=false;e.fueraCatalogo=true;const i=EMPS.indexOf(e);if(i>=0)FUERA.push(...EMPS.splice(i,1))});
  return true;
@@ -1040,7 +1044,7 @@ function fichaTrabajo(e){
   ['Rol en el sistema',d?sel('rol',['Trabajador','Jefe directo','RH','Administrador'].map(x=>[x,x])):e.rol]])}
   <div class="small mut" style="margin-top:12px">Las horas se cambian en Turnos y horarios; la tolerancia, en Reglas de horario.</div></div>`;
 }
-const av=(e,s=38)=>`<div class="av" style="background:${e.col};width:${s}px;height:${s}px;font-size:${s/3}px">${ini(e.nombre)}</div>`;
+const av=(e,s=38)=>`<div class="av" style="background:${e.col}${e.foto?` url('${String(e.foto).replace(/['"]/g,'%27')}') center/cover`:''};width:${s}px;height:${s}px;font-size:${s/3}px">${e.foto?'':ini(e.nombre)}</div>`;
 
 /* Estado global */
 const S={role:'jefe',wView:'checar',aView:'dashboard',loc:'oficina',device:'vinculado',ayerAbierta:false,simOpen:false,cortePer:'quin',
@@ -2498,12 +2502,12 @@ function firSplit(){const Q=QUINCENAS(),W=Q.filter(x=>!semCerrada(x.lun)),lun=Q.
  /* todos los nombres, cada uno con su estatus; al elegir uno sale su detalle */
  const sel=S.firEmp?gente.find(e=>e.id===S.firEmp):null;
  const estatus=e=>{const x=est(e),id=e.id;
-  if(crz(id))return['b-red','Rechazó sus horas'];
-  if(pend(id).length||diasAbiertos(e).some(d=>d.f>=w.lun&&d.f<=w.dom))return['b-amber','Incidencia por resolver'];
-  if(x.n<3)return['b-gray','Pendiente · falta '+(!x.st?'su firma':!x.na&&!x.sj?'su jefe':'RH')];
+  if(crz(id))return['e-rech','Rechazó sus horas'];
+  if(pend(id).length||diasAbiertos(e).some(d=>d.f>=w.lun&&d.f<=w.dom))return['e-inc','Incidencia por resolver'];
+  if(x.n<3)return!x.st?['e-su','Pendiente · falta su firma']:!x.na&&!x.sj?['e-jefe','Pendiente · falta su jefe']:['e-rh','Pendiente · falta RH'];
   const obs=S.ajustes.some(a=>a.emp===id&&a.f>=w.lun&&a.f<=w.dom)||S.reqs.some(r=>r.emp===id&&r.tipo!=='Vacaciones'&&r.fecha>=w.lun&&r.fecha<=w.dom);
-  return obs?['b-blue','Firmado con observación']:['b-green','Firmado']};
- const nombre=e=>{const[c,t]=estatus(e);return `<button class="nwk-nombre" onclick="S.firEmp='${e.id}';render()">${av(e,24)}${esc(e.nombre)}<span class="badge ${c}">${t}</span></button>`};
+  return obs?['e-obs','Firmado con observación']:['e-ok','Firmado']};
+ const nombre=e=>{const[c,t]=estatus(e);return `<button class="nwk-nombre" onclick="S.firEmp='${e.id}';render()">${av(e,34)}${esc(e.nombre)}<span class="badge nwk-est ${c}">${t}</span></button>`};
  const cuerpo=sel?`<div class="card iright nwk-ficha"><div class="nwk-quienes">${av(sel,34)}<div class="grow" style="min-width:0"><b>${esc(sel.nombre)}</b><div class="small mut">${esc(sel.puesto)} · ${esc(sel.area)} · Jefe: ${sel.jefe?esc(E(sel.jefe).nombre):'sin jefe directo (firma RH)'}</div></div><button class="btn sm" onclick="corteDoc('${sel.id}','${lun}')">${ic('file',13)} PDF</button><button class="btn ghost sm" onclick="S.firEmp='';render()">‹ Volver</button></div><div class="nwk-detalle">${detalle(sel)}</div></div>`
   :w.curso?`<div class="small mut">La quincena sigue en curso: se podrá firmar a partir del ${fDia(addD(w.dom,1))}.</div>`
   :`<div class="card pad"><div class="fsech">Selecciona una persona</div><div class="nwk-nombres">${gente.map(nombre).join('')||'<div class="small mut">Sin colaboradores para este filtro.</div>'}</div></div>`;
