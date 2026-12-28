@@ -3,7 +3,7 @@
 <title>Jornadas · Nuwek</title>
 <meta name="claude:search" content="Sistema interactivo de control de asistencia y registro de jornada laboral. Se puede ver como trabajador en un celular simulado o como jefe, RH y administrador en un panel con incidencias, vacaciones, turnos y reportes semanales con firma electrónica. Parecido a un reloj checador o software de nómina y asistencia.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Syne:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--side1:#3d6a7a;--side2:#5f909f;--green:#6dbb3f;--green-d:#59a42f;--green-l:#eaf6e2;--blue:#2f6fed;--bg:#f2f5f8;--line:#e4e9ef;--ink:#1c2733;--mut:#6b7785;--red:#e5484d;--amber:#f08c00;--teal:#12b886;--r:14px}
 *{box-sizing:border-box}
@@ -701,6 +701,36 @@ tr.hnew td{background:#eefaf2}
 #topbar .seg button{flex:none;background:none;box-shadow:none;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:700;color:#a9b6c3;white-space:nowrap}
 #topbar .seg button.on{background:var(--green);color:#fff;box-shadow:none}
 #topbar>*{white-space:nowrap}
+
+/* ================= estilo Gestión Nuwek ================= */
+:root{--forest:#223c36;--emerald:#223c36;--green:#223c36;--green-d:#16261f;--green-l:#e9efe9;--bg:#F7F5EF;--line:#e4e0d4;--ink:#1a2a26;--mut:#5f6f69}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg)}
+button,input,select,textarea{font-family:inherit}
+.head h1,h1,h2{font-family:'Syne',sans-serif;color:#223c36;letter-spacing:0}
+.card h2,.rcard h2,.ccard h2{font-size:.98rem}
+.head h1,h1{font-size:1.5rem}
+.btn,.gen{font-family:'Space Grotesk',sans-serif}
+#topbar{background:var(--bg);color:var(--mut);border:0;height:auto;flex-wrap:wrap;gap:10px;padding:14px 34px 0;position:static}
+.nwk-lbl{font:700 .64rem 'Space Grotesk';letter-spacing:.08em;text-transform:uppercase}
+#topbar .seg{background:#fff;border:2px solid var(--line);border-radius:999px;padding:2px}
+#topbar .seg button{color:var(--mut);border-radius:999px;font:600 .76rem 'Space Grotesk';padding:5px 12px}
+#topbar .seg button.on{background:#F3DA5D;color:#223c36}
+.nwk-quien{margin-left:auto;font-size:.76rem}.nwk-quien b{color:#223c36}
+.layout.nwk{display:block;min-height:0}
+.layout.nwk .main{margin:0 auto;padding-top:16px}
+.nwk-menu{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:22px}
+.nwk-tabs{display:inline-flex;flex-wrap:wrap;max-width:100%;background:#fff;border:2px solid var(--line);border-radius:10px}
+.nwk-tabs button{border:0;background:none;border-radius:8px;padding:9px 18px;font:600 .84rem 'Space Grotesk';color:var(--mut);cursor:pointer}
+.nwk-tabs button:hover{color:#223c36}
+.nwk-tabs button.on{background:#223c36;color:#fff}
+.nwk-nav{display:flex;flex-wrap:wrap;gap:6px}
+.nwk-nav button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font:600 .78rem 'Space Grotesk';color:var(--mut);cursor:pointer}
+.nwk-nav button:hover{border-color:#223c36;color:#223c36}
+.nwk-nav button.on{background:#e9efe9;border-color:#223c36;color:#223c36}
+.nwk-menu .cnt{background:var(--red);color:#fff;border-radius:99px;font-size:.64rem;padding:1px 6px}
+.nwk-nav .cnt.beat{animation:beat .7s ease-out}
+@media(max-width:900px){#topbar{padding:10px 14px 0}.nwk-quien{margin-left:0}#topbar .seg{flex-wrap:wrap;border-radius:14px}}
+@media print{#topbar,.nwk-menu{display:none!important}}
 </style>
 <div id="topbar"></div>
 <div id="app"></div>
@@ -924,7 +954,7 @@ function fxPost(pre){if(RMOT()){S._fxKey=S.role+'|'+S.aView;S._fxArea=S.areaSel;
  if(nuevo)q('.abar').forEach((b,i)=>{b.style.animationDelay=(i*90)+'ms';b.classList.add('fill')});
  if(S.areaSel&&S.areaSel!==pre.area){const l=document.querySelector('.alist');if(l)l.classList.add('aopen')}S._fxArea=S.areaSel;
  // 4. contadores rojos del menú: laten una vez cuando aumentan
- const seen=(S._navSeen||(S._navSeen={}))[S.role]||(S._navSeen[S.role]={});q('.side .nav').forEach(n=>{const k=(n.getAttribute('onclick')||'').match(/go\('(\w+)'\)/)?.[1],c=n.querySelector('.cnt'),v=c?+c.textContent:0;if(!k)return;if(c&&seen[k]!=null&&v>seen[k])c.classList.add('beat');seen[k]=v})}
+ const seen=(S._navSeen||(S._navSeen={}))[S.role]||(S._navSeen[S.role]={});q('.nwk-nav button').forEach(n=>{const k=(n.getAttribute('onclick')||'').match(/go\('(\w+)'\)/)?.[1],c=n.querySelector('.cnt'),v=c?+c.textContent:0;if(!k)return;if(c&&seen[k]!=null&&v>seen[k])c.classList.add('beat');seen[k]=v})}
 /* Avisos al trabajador: lo que hacen jefe/RH le llega como notificación al abrir la app y queda en la campana */
 function avisoW(emp,titulo,msg,kind='',dest='',pushed=false){(S.wAvisos||(S.wAvisos=[])).unshift({id:'av'+Date.now()+Math.random().toString(36).slice(2,6),emp,titulo,msg,kind,dest,ts:now(),leido:false,pushed})}
 const avisosW=()=>(S.wAvisos||[]).filter(a=>a.emp===USERS.trabajador);
@@ -1455,10 +1485,16 @@ function adminView(){
  const items=NAV.filter(n=>n[3].includes(S.role));if(!items.find(n=>n[0]===S.aView)&&!(S.aView==='ficha'&&S.role!=='jefe'))S.aView='dashboard';
  const u=curUser(),pend=pendingForMe().length,dev=S.devReqs.filter(d=>d.estado==='pendiente').length,hop=S.hoReqs.filter(d=>d.estado==='pendiente').length;
  const V={dashboard:vDash,asistencia:vAsis,campo:vCampo,aprob:vAprob,reportes:vRep,firmas:vFirmas,vacaciones:vVac,receso:vReceso,empleados:vEmps,turnos:vTurnos,home:vHome,celulares:vCel,geocercas:vGeo,bitacora:vBit,config:vCfg,ficha:vFicha};
- return `<div class="layout"><aside class="side"><div class="brand">Nuwek<small>REGISTRO DE JORNADA</small></div>
- ${NAVG.map(([g,ks])=>{const its=ks.map(k=>items.find(n=>n[0]===k)).filter(Boolean);return its.length?`<div class="navg">${g}</div>`+its.map(n=>{const c=n[0]==='firmas'?Object.entries(S.cortes).filter(([id,c])=>c.estado==='rechazado'&&(S.role!=='jefe'||E(id).area===E(USERS.jefe).area)).length:n[0]==='aprob'?pend:n[0]==='celulares'?dev:n[0]==='home'?hop:n[0]==='campo'?avisosCampo().length:0;return `<button class="nav ${S.aView===n[0]||(S.aView==='ficha'&&n[0]==='empleados')?'on':''}" onclick="${n[0]==='empleados'?"S.empVTab='lista';":''}go('${n[0]}')">${ic(n[2],19)}${n[1]}${c?`<span class="cnt">${c}</span>`:''}</button>`}).join(''):''}).join('')}
- <div class="who">${u.id==='adm'?`<div class="av" style="background:#334155">AD</div>`:av(u,34)}<div><div class="b" style="font-size:13.5px">${u.nombre.split(' ').slice(0,2).join(' ')}</div><div style="font-size:11px;opacity:.85">${{jefe:'Jefe directo · Consultoría',rh:'Recursos Humanos',admin:'Administrador'}[S.role]}</div></div></div></aside>
- <main class="main">${V[S.aView]()}</main></div>`;
+ const cuenta=k=>k==='firmas'?Object.entries(S.cortes).filter(([id,c])=>c.estado==='rechazado'&&(S.role!=='jefe'||E(id).area===E(USERS.jefe).area)).length:k==='aprob'?pend:k==='celulares'?dev:k==='home'?hop:k==='campo'?avisosCampo().length:0;
+ const actual=S.aView==='ficha'?'empleados':S.aView;
+ const grupos=NAVG.map(([g,ks])=>[g,ks.filter(k=>items.find(n=>n[0]===k))]).filter(x=>x[1].length);
+ const grupo=grupos.find(x=>x[1].includes(actual))||grupos[0];
+ const num=c=>c?` <span class="cnt">${c}</span>`:'';
+ const ir=k=>`${k==='empleados'?"S.empVTab='lista';":''}go('${k}')`;
+ return `<div class="layout nwk"><main class="main"><nav class="nwk-menu noprint">
+ <div class="nwk-tabs">${grupos.map(([g,ks])=>`<button class="${g===grupo[0]?'on':''}" onclick="${ir(ks[0])}">${g}${num(ks.reduce((t,k)=>t+cuenta(k),0))}</button>`).join('')}</div>
+ <div class="nwk-nav">${grupo[1].map(k=>{const n=items.find(x=>x[0]===k);return `<button class="${actual===k?'on':''}" onclick="${ir(k)}">${ic(n[2],16)}${n[1]}${num(cuenta(k))}</button>`}).join('')}</div>
+ </nav>${V[S.aView]()}</main></div>`;
 }
 const FIRCATS=['firsem','cortes','pers','hist'];
 function go(v){if((v==='reportes'||v==='firmas')&&S.aView!==v)S.repOut=null;if(v==='reportes')S.repCat='sem';if(v==='firmas'&&!FIRCATS.includes(S.repCat))S.repCat='firsem';S.aView=v;render();window.scrollTo(0,0)}
@@ -2883,9 +2919,8 @@ function addMot(){const c=document.getElementById('nc').value.trim(),m=document.
 /* ============ barra superior y simulador ============ */
 function renderTop(){
  const roles=[['trabajador','Trabajador (celular)'],['jefe','Jefe directo'],['rh','RH'],['admin','Administrador']];
- document.getElementById('topbar').innerHTML=`<span class="ttl">Jornadas · Nuwek</span><span class="badge b-gray" style="background:#22303c;color:#9fb0c0;border-color:#33424f">Vista general</span>
- <span style="margin-left:14px">Ver como:</span><div class="seg">${roles.map(r=>`<button class="${S.role===r[0]?'on':''}" onclick="setRole('${r[0]}')">${r[1]}</button>`).join('')}</div>
- <div class="tclk">${ic('clock',15)} Hora del servidor <b id="tclk">${hms(now())}</b></div>`;
+ const quien=S.role==='trabajador'?'':S.role==='admin'?'Administrador del sistema':E(USERS[S.role]).nombre.split(' ').slice(0,2).join(' ');
+ document.getElementById('topbar').innerHTML=`<span class="nwk-lbl">Ver como</span><div class="seg">${roles.map(r=>`<button class="${S.role===r[0]?'on':''}" onclick="setRole('${r[0]}')">${r[1]}</button>`).join('')}</div>${quien?`<span class="nwk-quien">Viendo como <b>${esc(quien)}</b></span>`:''}`;
 }
 function setRole(r){closeModal();S.role=r;if(r==='jefe'&&S.aView==='campo')S.aView='dashboard';S.semArea='';S.semEmp='';render();window.scrollTo(0,0);
  if(r==='trabajador'){unreadW().filter(m=>!m.avisado).forEach(m=>{m.avisado=true;push(`Mensaje de ${m.quien.split(' ')[0]} (${m.rol})`,esc(m.texto.length>90?m.texto.slice(0,90)+'…':m.texto))});
