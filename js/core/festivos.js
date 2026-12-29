@@ -17,6 +17,8 @@ function festivoBase(f){
   if(m===12&&d===31) return 'Fin de año';
   return '';
 }
+/* descanso obligatorio por ley (24 y 31 de diciembre son regalo de la empresa) */
+function esDeLey(f){ return !!festivoBase(f)&&!/-12-(24|31)$/.test(f); }
 /* qué pasa ese día: null = día normal */
 function diaFestivo(f){
   const x=FESTIVOS_EXTRA[f], base=festivoBase(f);
@@ -50,4 +52,4 @@ function festivosDeFilas(extra,filas,desde,hasta){
   });
   return out;
 }
-if(typeof module!=='undefined') module.exports={esFestivo,diaFestivo,medioDia,festivosCargar,festivosFilas,festivosDeFilas,cuentaVacacion};
+if(typeof module!=='undefined') module.exports={esFestivo,diaFestivo,medioDia,festivosCargar,festivosFilas,festivosDeFilas,cuentaVacacion,esDeLey};

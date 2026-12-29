@@ -895,6 +895,26 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-horas small.nwk-falta{display:block;font-weight:700}
 .nwk-lugar{display:block;font-size:.82rem;padding:2px 0}
 .nwk-reglas{max-width:720px;padding:4px 22px}
+.nwk-vista{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:#fff}
+.nwk-vista button{border:0;background:none;border-radius:999px;padding:6px 14px;font:700 .82rem Inter;color:var(--mut);cursor:pointer}
+.nwk-vista button.on{background:#223c36;color:#fff}
+.nwk-fleyenda{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:12px;font-size:.8rem;color:var(--mut)}
+.nwk-fleyenda span{display:flex;align-items:center;gap:6px}
+.nwk-fleyenda i{width:14px;height:14px;border-radius:50%}
+.nwk-fmeses{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;align-items:start}
+.nwk-fmes{padding:14px}
+.nwk-fmes h3{margin:0 0 8px;font-size:.9rem;color:#223c36}
+.nwk-fdias{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;justify-items:center;font-size:.76rem}
+.nwk-fdias em{font-style:normal;font-weight:700;font-size:.66rem;color:var(--mut)}
+.nwk-fdias span{display:grid;place-items:center;width:26px;height:26px;border-radius:50%}
+.nwk-fdias span.hoy{box-shadow:inset 0 0 0 1.5px #223c36}
+.nwk-fcal .ley{background:#d5e6dc;color:#223c36;font-weight:700}
+.nwk-fcal .nuwek{background:#faedb4;color:#5c4b00;font-weight:700}
+.nwk-fcal .nuwek.medio{background:linear-gradient(90deg,#faedb4 50%,#fffdf3 50%);box-shadow:inset 0 0 0 1px #f0dc85}
+.nwk-fcal .ley.medio{background:linear-gradient(90deg,#d5e6dc 50%,#f7fbf9 50%);box-shadow:inset 0 0 0 1px #b9d3c5}
+.nwk-fcal .trabaja{border:1.5px dashed #b9c4bf;box-sizing:border-box}
+.nwk-fmes ul{list-style:none;margin:10px 0 0;padding:8px 0 0;border-top:1px solid var(--line);font-size:.74rem;color:var(--mut)}
+.nwk-fmes li b{color:#223c36;display:inline-block;min-width:18px}
 .nwk-regla.nwk-fest{display:grid;grid-template-columns:134px minmax(0,1fr) 130px 168px 20px;gap:6px}
 .nwk-regla .nwk-fest-tipo{display:block;text-align:right;white-space:nowrap}
 .nwk-regla.nwk-fest>span{display:flex;justify-content:flex-start;min-width:0;align-items:center;gap:6px;white-space:nowrap;font-size:.82rem}
@@ -3369,10 +3389,23 @@ function vFestivos(){
  const d=S.festEdit, filas=d||festivosFilas(...festRango()).filter(r=>r.f>=TODAY), TIPO={libre:'Libre',medio:'Medio día',normal:'Se trabaja'};
  const cuando=f=>`${DSEM[(pYmd(f).getDay()+6)%7][1]} ${pYmd(f).getDate()} ${MCORTO[pYmd(f).getMonth()]} ${f.slice(0,4)}`;
  return `<div class="head"><div><h1>Días festivos</h1><div class="sub">En día libre no hay falta ni limpieza. En medio día cambia la hora de salida. De vacaciones, el medio día cuenta completo.</div></div>
- ${d?`<div class="row"><button class="btn" onclick="S.festEdit=null;render()">Cancelar</button><button class="btn pri" onclick="festGuardar()">Guardar</button></div>`:`<button class="btn" onclick="festEditar()">✎ Editar</button>`}</div>
- <div class="card nwk-reglas">${filas.map((r,i)=>d?`<div class="nwk-regla nwk-fest"><input type="date" value="${r.f}" min="${TODAY}" onchange="S.festEdit[${i}].f=this.value"><input type="text" value="${esc(r.n)}" placeholder="Nombre del día" oninput="S.festEdit[${i}].n=this.value"><select onchange="S.festEdit[${i}].t=this.value;render()">${Object.entries(TIPO).map(([k,v])=>`<option value="${k}" ${r.t===k?'selected':''}>${v}</option>`).join('')}</select>${r.t==='medio'?`<span>sale <input type="time" value="${r.sal}" onchange="S.festEdit[${i}].sal=this.value"></span>`:'<span></span>'}${r.orig?'<span></span>':`<button class="btn ghost sm" title="Quitar" onclick="S.festEdit.splice(${i},1);render()">✕</button>`}</div>`
+ ${d?`<div class="row"><button class="btn" onclick="S.festEdit=null;render()">Cancelar</button><button class="btn pri" onclick="festGuardar()">Guardar</button></div>`:`<div class="row"><div class="nwk-vista">${[['lista','Lista'],['cal','Calendario']].map(([k,t])=>`<button class="${(S.festVista||'lista')===k?'on':''}" onclick="S.festVista='${k}';render()">${t}</button>`).join('')}</div><button class="btn" onclick="festEditar()">✎ Editar</button></div>`}</div>
+ ${!d&&S.festVista==='cal'?festCalendario():`<div class="card nwk-reglas">${filas.map((r,i)=>d?`<div class="nwk-regla nwk-fest"><input type="date" value="${r.f}" min="${TODAY}" onchange="S.festEdit[${i}].f=this.value"><input type="text" value="${esc(r.n)}" placeholder="Nombre del día" oninput="S.festEdit[${i}].n=this.value"><select onchange="S.festEdit[${i}].t=this.value;render()">${Object.entries(TIPO).map(([k,v])=>`<option value="${k}" ${r.t===k?'selected':''}>${v}</option>`).join('')}</select>${r.t==='medio'?`<span>sale <input type="time" value="${r.sal}" onchange="S.festEdit[${i}].sal=this.value"></span>`:'<span></span>'}${r.orig?'<span></span>':`<button class="btn ghost sm" title="Quitar" onclick="S.festEdit.splice(${i},1);render()">✕</button>`}</div>`
   :`<div class="nwk-regla"><div><b>${esc(r.n)}</b><small>${cuando(r.f)}</small></div><span class="nwk-fest-tipo"><strong>${TIPO[r.t]}</strong>${r.t==='medio'?'<small>sale '+r.sal+'</small>':''}</span></div>`).join('')}
- ${d?`<div class="nwk-regla"><button class="btn sm" onclick="S.festEdit.push({orig:null,f:'',n:'',t:'libre',sal:''});render()">+ Agregar día</button></div>`:''}</div>`;
+ ${d?`<div class="nwk-regla"><button class="btn sm" onclick="S.festEdit.push({orig:null,f:'',n:'',t:'libre',sal:''});render()">+ Agregar día</button></div>`:''}</div>`}`;
+}
+/* calendario: de este mes al fin del próximo año; de ley en verde, lo de Nuwek en amarillo */
+function festCalendario(){
+ const MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+ const marcas=Object.fromEntries(festivosFilas(...festRango()).map(r=>[r.f,r])), meses=[];
+ for(let y=+TODAY.slice(0,4),m=+TODAY.slice(5,7);y<=+TODAY.slice(0,4)+1;m===12?(y++,m=1):m++)meses.push([y,m]);
+ return `<div class="nwk-fcal"><div class="nwk-fleyenda"><span><i class="ley"></i>De ley</span><span><i class="nuwek"></i>Regalo Nuwek</span><span><i class="nuwek medio"></i>Medio día</span><span><i class="trabaja"></i>Se trabaja</span></div>
+ <div class="nwk-fmeses">${meses.map(([y,m])=>{
+  const pre=`${y}-${pad(m)}-`, ini=(new Date(y,m-1,1).getDay()+6)%7, total=new Date(y,m,0).getDate(), notas=[];
+  const dias=Array.from({length:total},(_,i)=>{const f=pre+pad(i+1), r=marcas[f]; if(!r)return `<span class="${f===TODAY?'hoy':''}">${i+1}</span>`;
+   const c=r.t==='normal'?'trabaja':(esDeLey(f)?'ley':'nuwek')+(r.t==='medio'?' medio':''), txt=esc(r.n)+(r.t==='medio'?' · sale '+r.sal:r.t==='normal'?' · se trabaja':'');
+   notas.push(`<li><b>${i+1}</b> ${txt}</li>`); return `<span class="${c}${f===TODAY?' hoy':''}" title="${txt}">${i+1}</span>`}).join('');
+  return `<div class="card nwk-fmes"><h3>${MES[m-1]} ${y}</h3><div class="nwk-fdias">${[...'LMMJVSD'].map(x=>`<em>${x}</em>`).join('')}${'<span></span>'.repeat(ini)}${dias}</div>${notas.length?`<ul>${notas.join('')}</ul>`:''}</div>`}).join('')}</div></div>`;
 }
 function festEditar(){S.festEdit=festivosFilas(...festRango()).filter(r=>r.f>=TODAY);render()}
 function festGuardar(){

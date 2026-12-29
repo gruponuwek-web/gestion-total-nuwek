@@ -1,5 +1,5 @@
 const test=require('node:test'), assert=require('node:assert');
-const {esFestivo,diaFestivo,medioDia,festivosCargar,festivosFilas,festivosDeFilas,cuentaVacacion}=require('../js/core/festivos.js');
+const {esFestivo,diaFestivo,medioDia,festivosCargar,festivosFilas,festivosDeFilas,cuentaVacacion,esDeLey}=require('../js/core/festivos.js');
 
 test('festivos oficiales de México en 2027',()=>{
   const de2027=[];
@@ -37,4 +37,8 @@ test('en vacaciones el medio día cuenta completo y el día libre no cuenta',()=
   festivosCargar({'2027-04-01':{t:'medio',n:'Jueves Santo',sal:'13:00'},'2027-04-02':{t:'libre',n:'Viernes Santo'}});
   assert.deepStrictEqual(['2027-03-31','2027-04-01','2027-04-02'].map(cuentaVacacion),[1,1,0]);
   festivosCargar({});
+});
+
+test('de ley son solo los de la LFT; Nochebuena y fin de año los regala la empresa',()=>{
+  assert.deepStrictEqual(['2027-09-16','2027-12-25','2027-12-24','2027-12-31','2027-04-02'].map(esDeLey),[true,true,false,false,false]);
 });
