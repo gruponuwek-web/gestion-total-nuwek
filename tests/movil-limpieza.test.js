@@ -65,3 +65,10 @@ test('Plan: calendario del mes con filtro por persona',()=>{
 test('El botón del menú dice «Hoy te toca» con el avance',()=>{
   const p=portal(); assert.match(p.run('mvLzTile()'),/Hoy te toca · 0%/); p.como('beto'); assert.doesNotMatch(p.run('mvLzTile()'),/Hoy te toca/);
 });
+test('Quien no tiene el turno toca la foto y ve las actividades, sin poder marcarlas; «Te cubro» solo si no vino',()=>{
+  const p=portal(); p.como('beto'); assert.match(p.html(),/data-v="tareas"/);
+  p.act('tareas'); let h=p.html();
+  assert.match(h,/Tirar la basura/); assert.match(h,/No es tu turno: solo puedes verlas/); assert.doesNotMatch(h,/data-v="tog:/); assert.doesNotMatch(h,/data-v="cubrir"/);
+  p.run(`LZ.aus.push({id:'1',uid:'ana',tipo:'falta',de:'2027-01-04',a:'2027-01-04'})`); assert.match(p.html(),/data-v="cubrir"/);
+  p.act('cubrir'); h=p.html(); assert.match(h,/data-v="tog:0"/); assert.doesNotMatch(h,/No es tu turno/);
+});

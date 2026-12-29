@@ -33,7 +33,7 @@ function mvLzVistaHoy(){
   const h=lzHoy(), a=lzAsig(h);
   if(!a) return '<div class="mvlz-card mvlz-vacio">Hoy no hay turno de limpieza.</div>';
   const mio=a.uid===lzYo(), falta=lzAus(a.uid,h,'falta');
-  return '<div class="mvlz-card mvlz-hoy'+(mio?' mio':'')+'">'+mvLzFoto(a.uid)+'<b class="mvlz-tit">'+(mio?'★ Hoy me toca':'Hoy le toca a <b>'+lzE(lzFirst(lzNm(a)))+'</b>')+'</b><small>'+lzE(lzLarga(h))+(lzCerrado(a)?' · ya cerró':' · cierra '+lzHhmm(lzCierreDe(h)))+'</small><span class="mvlz-pct">'+lzPct(a)+'%</span></div>'
+  return '<div class="mvlz-card mvlz-hoy'+(mio?' mio':'')+'">'+mvLzBtn('tareas',mvLzFoto(a.uid),'mvlz-fbtn')+'<b class="mvlz-tit">'+(mio?'★ Hoy me toca':'Hoy le toca a <b>'+lzE(lzFirst(lzNm(a)))+'</b>')+'</b><small>'+lzE(lzLarga(h))+(lzCerrado(a)?' · ya cerró':' · cierra '+lzHhmm(lzCierreDe(h)))+'</small><span class="mvlz-pct">'+lzPct(a)+'%</span><small>Toca la foto para ver las actividades</small></div>'
     +(lzPuedeCubrir(h)?'<div class="mvlz-card"><b>'+lzE(lzFirst(lzNm(a)))+' no vino hoy</b>'+mvLzBtn('cubrir','🤝 Te cubro')+'</div>':(falta&&!mio?'<div class="mvlz-card">'+lzE(lzFirst(lzNm(a)))+' no vino hoy.</div>':''))
     +(lzEditable(a)?mvLzBtn('tareas','Marcar mis tareas'):'');
 }
@@ -41,7 +41,9 @@ function mvLzVistaHoy(){
 function mvLzTareas(){
   const a=lzAsig(lzHoy()); if(!a) return '';
   const edit=lzEditable(a);
-  return '<h3>Mis tareas de hoy · '+lzPct(a)+'%</h3>'+a.t.map((t,i)=>{ const c='<span class="bx">'+(t.h?'✓':'')+'</span><span>'+lzE(t.n)+'</span>';
+  const mio=a.uid===lzYo();
+  const nota=mio?'':'<p class="mvlz-nota">No es tu turno: solo puedes verlas.</p>'+(lzPuedeCubrir(a.f)?mvLzBtn('cubrir','🤝 Te cubro'):'');
+  return '<h3>'+(mio?'Mis tareas de hoy':'Actividades de '+lzE(lzFirst(lzNm(a))))+' · '+lzPct(a)+'%</h3>'+nota+a.t.map((t,i)=>{ const c='<span class="bx">'+(t.h?'✓':'')+'</span><span>'+lzE(t.n)+'</span>';
     return edit?mvLzBtn('tog:'+i,c,'mvlz-task'+(t.h?' on':'')):'<div class="mvlz-task solo'+(t.h?' on':'')+'">'+c+'</div>'; }).join('');
 }
 function mvLzVistaMis(){
