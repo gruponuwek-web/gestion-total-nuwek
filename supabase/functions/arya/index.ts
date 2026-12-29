@@ -3,6 +3,7 @@
 // Secretos: ARYA_KEY (contraseña de los horarios), OPENAI_API_KEY. Opcional: ARYA_EQUIPO=si → cada persona recibe su día.
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los pone Supabase solo. «Verify JWT» va APAGADO: la función revisa lo suyo.
 var env = function (k) { return Deno.env.get(k) || ''; };
+var openaiKey = function () { return env('OPENAI_API_KEY') || env('openAI_API_KEY'); };
 var PARA = 'u_car';
 var JORNADA_MIN = 450;
 var DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
@@ -170,10 +171,10 @@ async function enviar(para, texto, id) {
 
 /* ---------- IA y utilidades ---------- */
 async function pensar(instruccion, datos) {
-  if (!env('OPENAI_API_KEY')) return '';
+  if (!openaiKey()) return '';
   try {
     var r = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env('OPENAI_API_KEY') },
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + openaiKey() },
       body: JSON.stringify({ model: env('OPENAI_MODEL') || 'gpt-6.1-terra', reasoning_effort: 'none', max_completion_tokens: 300,
         messages: [{ role: 'system', content: 'Eres Arya, asistente de Dirección. Español, directo y sin relleno. ' + instruccion }, { role: 'user', content: datos }] })
     });
@@ -191,7 +192,7 @@ function nombre(x) { return String(x.p.name || '').split(' ')[0]; }
 
 /* ---------- platicar ---------- */
 async function platicar(b, ahora) {
-  if (!env('OPENAI_API_KEY')) throw falla('Falta el secreto OPENAI_API_KEY en Supabase (Edge Functions → Secrets).', 500);
+  if (!openaiKey()) throw falla('Falta el secreto OPENAI_API_KEY en Supabase (Edge Functions → Secrets).', 500);
   var g = await gestor(), hoy = iso(ahora), ayer = sumar(hoy, -1), memoria = [];
   try { memoria = await db('arya_memoria?select=texto&order=id.desc&limit=15'); } catch (e) { console.warn('memoria: ' + e.message); }
   var manual = '';
@@ -210,7 +211,7 @@ async function platicar(b, ahora) {
     + '\n\n' + textoEquipo(g, ahora) + '\n\nDetalle de actividades de ayer:\n' + detalle + '\n\n' + textoHoyEquipo(g, hoy);
   var previos = (Array.isArray(b.historial) ? b.historial : []).slice(-12).map(function (m) { return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 3000) }; });
   var r = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env('OPENAI_API_KEY') },
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + openaiKey() },
     body: JSON.stringify({ model: env('OPENAI_MODEL') || 'gpt-6.1-terra', reasoning_effort: 'none', max_completion_tokens: 900, response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: sistema }].concat(previos, [{ role: 'user', content: String(b.texto || '').slice(0, 3000) }]) })
   });

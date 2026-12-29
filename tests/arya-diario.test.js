@@ -18,6 +18,7 @@ const DB={
 function arya(o={}){
   const enviados=[], aIA=[], memoria=[];
   const env={SUPABASE_URL:'https://x.test',SUPABASE_SERVICE_ROLE_KEY:'srv',ARYA_KEY:'clave',ARYA_EQUIPO:o.equipo||'',OPENAI_API_KEY:o.key||''};
+  if(o.nombreClave){ env[o.nombreClave]=env.OPENAI_API_KEY; delete env.OPENAI_API_KEY; }
   const res=(c,b)=>({ok:c<300,status:c,json:async()=>b,text:async()=>JSON.stringify(b)});
   let handler;
   const ctx={console,JSON,Date,Math,Intl,Response,
@@ -106,4 +107,9 @@ test('Platicar usa la personalidad guardada en la base, sin cambiar las reglas d
   const s=p.aIA[0].messages[0].content;
   assert.match(s,/cortesía con carácter/); assert.match(s,/Tú no envías nada/);
   assert.ok(s.indexOf('Manual de prueba')<s.indexOf('Tú no envías nada'));
+});
+
+test('La clave de OpenAI se encuentra aunque el secreto tenga otras mayúsculas',async()=>{
+  const p=arya({key:'x',nombreClave:'openAI_API_KEY'});
+  const r=await p.llamar({action:'platicar',texto:'hola'},'clave'); assert.strictEqual(r.status,200);
 });
