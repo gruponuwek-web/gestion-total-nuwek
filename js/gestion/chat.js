@@ -459,13 +459,37 @@ function chShowRange(rid){
   if(!r.from||!r.to||r.from>r.to){ r.err='Pon las dos fechas, la primera antes que la segunda.'; return chRenderLog(); }
   r.html=chPendRes(r.pick,'fechas',r.from,r.to); r.pick=''; chRenderLog(true);
 }
+/* [ARYA · REPORTES] /midia, /ayer y /equipo: las mismas reglas que Arya usa en Supabase (se lee su archivo), sin IA */
+let chAryaMod=null;
+async function chAryaReportes(){
+  if(!chAryaMod){
+    const r=await fetch('supabase/functions/arya/index.ts'); if(!r.ok) throw new Error('no se pudo cargar Arya');
+    const env={SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY:SUPABASE_KEY};   // la llave pública del portal; sin clave de IA
+    chAryaMod=new Function('Deno',(await r.text())+'\nreturn {gestor,textoDia,textoEquipo,textoHoyEquipo,iso};')({env:{get:k=>env[k]},serve(){}});
+  }
+  return chAryaMod;
+}
+async function chAryaCmd(cmd){
+  const rep={id:'r'+Date.now()+cmd,ts:new Date().toISOString(),cmd,html:'Calculando…'}; chS.replies.push(rep);
+  const pinta=()=>{ chRenderLog(true); if(typeof mvLog==='function') mvLog(true); };   // en el celular el chat se pinta aparte
+  if(cmd!=='/midia'&&!isDireccion()){ rep.html='Solo Dirección puede ver al equipo.'; return pinta(); }
+  pinta();
+  try{
+    const A=await chAryaReportes(), g=await A.gestor(), ahora=new Date();
+    const t=cmd==='/ayer'?A.textoEquipo(g,ahora):cmd==='/equipo'?A.textoHoyEquipo(g,A.iso(ahora)):await A.textoDia(g,chMe(),A.iso(ahora),false);
+    rep.html=chEsc(t).replace(/\n/g,'<br>');
+  }catch(e){ console.warn(e); rep.html='No pude leer el gestor. Intenta otra vez.'; }
+  pinta();
+}
+/* [/ARYA · REPORTES] */
 function chCommand(txt){
   const cmd=txt.trim().split(/\s+/)[0].toLowerCase(); const ts=new Date().toISOString(); let body='';
+  if(cmd==='/midia'||cmd==='/ayer'||cmd==='/equipo'){ chAryaCmd(cmd); return; }
   if(cmd==='/now'){ const r=chNow(chNowItems(),Date.now()); body=r.empty?'<b>/now</b><br>Hoy no tienes actividades con hora. Día libre para lo importante.':'<b>/now</b> · '+chHora(ts)+'<br>'+r.lines.map(x=>({prev:'⏮ ',cur:'▶️ ',next:'⏭ ',gap:'☕ ',later:'· '}[x.k]||'')+chEsc(x.text)).join('<br>'); }
   else if(cmd==='/daily'||cmd==='/bt') body=chBriefCmd(cmd);
   else if(cmd==='/encargos') body=chEncargosCmd();
   else if(cmd==='/pendientes') body=chPendientes(txt.trim().slice(cmd.length).trim());
-  else body='No conozco ese comando. Tengo: <b>/daily</b>, <b>/bt</b>, <b>/now</b>, <b>/pendientes nombre</b> y <b>/encargos</b>.';
+  else body='No conozco ese comando. Tengo: <b>/daily</b>, <b>/bt</b>, <b>/now</b>, <b>/pendientes nombre</b>, <b>/encargos</b>, <b>/midia</b>, <b>/ayer</b> y <b>/equipo</b>.';
   chS.replies.push({id:'r'+Date.now(),ts,cmd:txt.trim(),html:body});
 }
 /* ---------------- Grupos: crear, miembros, quién lo leyó ---------------- */
