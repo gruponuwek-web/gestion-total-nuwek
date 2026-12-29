@@ -432,7 +432,7 @@ body{background:var(--bg)}
 .salacc>.btn{flex:1 1 120px;justify-content:center}
 .hosel{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,420px);gap:16px;align-items:center}.hoselr .lbl{display:block;margin-bottom:4px}.hoslots{display:flex;align-items:center;gap:5px;margin-top:8px}.hoslots i{width:26px;height:7px;border-radius:4px;background:#e3e8ee}.hoslots i.on{background:#2f6fed}.hoslots span{margin-left:6px}
 @media(max-width:760px){.hosel{grid-template-columns:1fr}}
-.hosug{position:absolute;left:0;right:0;top:100%;z-index:20;background:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);overflow:hidden}.hosug:empty{display:none}.hosi{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:0;background:#fff;padding:9px 12px;font-size:13.5px;cursor:pointer;border-top:1px solid var(--line)}.hosi:first-child{border-top:0}button.hosi:hover{background:#f5f0e4}.hosi-act{margin-left:auto;flex:none;background:#fff1d6;color:#a05a00;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;white-space:nowrap}.rj-exact{font-size:12px;line-height:1.45}.rj-exact b{display:block;margin-bottom:2px}.rj-exact .mut{font-size:11px}
+.hosug{position:absolute;left:0;right:0;top:100%;z-index:1200;background:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:260px;overflow:auto}.hosug:empty{display:none}.hosi{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:0;background:#fff;padding:9px 12px;font-size:13.5px;cursor:pointer;border-top:1px solid var(--line)}.hosi:first-child{border-top:0}button.hosi:hover{background:#f5f0e4}.hosi-act{margin-left:auto;flex:none;background:#fff1d6;color:#a05a00;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;white-space:nowrap}.rj-exact{font-size:12px;line-height:1.45}.rj-exact b{display:block;margin-bottom:2px}.rj-exact .mut{font-size:11px}
 .hocand{background:#fff8ee;border:1px solid #f6d7a8;border-radius:12px;padding:12px 14px;margin-bottom:12px}
 .hopend{display:flex;align-items:center;gap:8px;background:#f6f1ff;border:1px solid #e2d6fb;border-radius:10px;padding:8px 10px;margin-bottom:10px;color:#4c2a99}
 .horeq{display:flex;gap:12px;align-items:center;padding:12px 20px;flex-wrap:wrap}
@@ -3049,7 +3049,7 @@ function hoBuscar(q){
   const b=document.getElementById('hosug'); if(!b) return;
   const txt=String(q||'').trim();
   clearTimeout(__hoT);
-  if(txt.length<2){ ++__hoSeq; __hoRes=[]; b.innerHTML='<div class="hosi mut">Escribe al menos 2 letras.</div>'; return; }
+  if(txt.length<2){ ++__hoSeq; __hoRes=[]; b.innerHTML=txt?'<div class="hosi mut">Escribe al menos 2 letras.</div>':''; return; }
   b.innerHTML='<div class="hosi mut">Buscando «'+esc(txt)+'»…</div>';
   __hoT=setTimeout(()=>hoBuscarReal(txt),350);
 }
