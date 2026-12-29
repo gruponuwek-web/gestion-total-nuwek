@@ -37,3 +37,9 @@ test('en campo se checa desde donde esté y se guarda la posición',()=>{
 test('minutos de receso del día',()=>{
   assert.equal(rjRecesoMin([{ini:new Date(2027,0,4,11,0),fin:new Date(2027,0,4,11,25)},{ini:new Date(2027,0,4,16,0)}]),25);
 });
+
+test('el diseño del celular no esconde la capa de Jornadas',()=>{
+  const fs=require('node:fs'), css=fs.readFileSync(__dirname+'/../css/estilos.css','utf8');
+  const regla=css.split('\n').find(l=>l.startsWith('body.mv-on>*:not(')&&l.includes('display:none'));
+  assert.ok(regla.includes(':not(#mv-jr)'));
+});
