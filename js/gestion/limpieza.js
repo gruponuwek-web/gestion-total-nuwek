@@ -71,6 +71,7 @@ async function lzLoad(silencio){
     lzLocal=!desdeBase;
     LZ=est?Object.assign(lzBlank(),est):lzBlank();
     lzAplicarReglas();
+    lzAusDeJornadas(await lzLeerJornadas());
     if(!lzMes) lzMes=lzHoy().slice(0,7);
     if([lzExtender(),lzAjustar()>0].some(Boolean)) lzSave();
   }finally{ lzCargando=false; }
@@ -94,8 +95,11 @@ async function lzSync(){
   if(Date.now()-lzSyncEn<25000) return; lzSyncEn=Date.now();
   const ae=document.activeElement; if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
   const est=await dbLoadLimpieza(); if(!est||est.v!==2||lzGuardando) return;
-  if(JSON.stringify(est)===JSON.stringify(LZ)) return;
-  LZ=Object.assign(lzBlank(),est); lzAplicarReglas(); lzMenuRefresh();
+  const aus=await lzLeerJornadas(); if(lzGuardando) return;
+  const antes=JSON.stringify(LZ), nuevo=Object.assign(lzBlank(),est), viejo=LZ;
+  LZ=nuevo; lzAplicarReglas(); if(aus) lzAusDeJornadas(aus); else LZ.aus=viejo.aus;
+  const movidos=lzAjustar(); if(movidos) lzSave(); else if(JSON.stringify(LZ)===antes) return;
+  lzMenuRefresh();
   if(typeof view!=='undefined'&&view==='limpieza') render();
 }
 function lzSetTab(k){ lzEdit=null; lzTab=k; lzDia=null; lzFaltOpen=false; lzCompra=null; lzCambio=null; lzCat=''; lzAnimHasta=Date.now()+600; render(); }
@@ -175,7 +179,14 @@ function lzSyncTareas(){
 
 /* ---------- disponibilidad: home office, vacaciones y faltas ----------
    Un registro por persona y rango en LZ.aus: {id,uid,tipo:'ho'|'vac'|'falta',de,a}.
-   No se captura aquí: lo llenará Jornadas cuando guarde datos. */
+   No se captura aquí: viene de Jornadas (tabla jornada_ausencias); solo lo aprobado. */
+function lzAusDeJornadas(rows){
+  if(!LZ||!Array.isArray(rows)) return;
+  LZ.aus=rows.filter(r=>r.estado==='aprobada'&&(r.tipo==='home'||r.tipo==='vacaciones'))
+    .map(r=>({id:r.id,uid:r.persona_id,tipo:r.tipo==='home'?'ho':'vac',de:r.desde,a:r.hasta}))
+    .sort((x,y)=>x.id<y.id?-1:x.id>y.id?1:0);
+}
+async function lzLeerJornadas(){ return typeof dbLoadAusencias==='function'?dbLoadAusencias(lzHoy()):null; }
 const LP_AUS={ho:'Home office',vac:'Vacaciones',falta:'No vino'};
 function lzAus(uid,f,tipo){ return (LZ.aus||[]).some(r=>r.uid===uid&&r.tipo===tipo&&f>=r.de&&f<=r.a); }
 /* motivo por el que se sabe de antemano que no puede ese día ('' = sí puede) */

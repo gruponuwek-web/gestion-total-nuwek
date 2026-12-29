@@ -36,3 +36,15 @@ test('«Te cubro» a alguien sin cambios: nadie gana ni pierde y no baja de 0',(
 test('sin falta registrada no hay «Te cubro»',()=>{
   const p=portal(); p.como('beto'); p.run(`lzCubrir('2027-01-04')`); assert.equal(p.quien(),'ana,beto,cata');
 });
+
+test('lee de Jornadas el home office y las vacaciones aprobadas y mueve el turno',()=>{
+  const p=portal();
+  p.run(`lzAusDeJornadas([{id:'h',persona_id:'beto',tipo:'home',desde:'2027-01-05',hasta:'2027-01-05',estado:'aprobada'},
+    {id:'v',persona_id:'cata',tipo:'vacaciones',desde:'2027-02-01',hasta:'2027-02-05',estado:'pedida'}]); lzAjustar()`);
+  assert.equal(p.quien(),'ana,cata,beto');
+  assert.equal(p.run(`lzAus('cata','2027-02-02','vac')`),false);
+});
+test('si no se puede leer Jornadas, se conserva lo que había',()=>{
+  const p=portal(); p.run(aus('ho','beto','2027-01-05')+'lzAusDeJornadas(null)');
+  assert.equal(p.run(`lzAus('beto','2027-01-05','ho')`),true);
+});

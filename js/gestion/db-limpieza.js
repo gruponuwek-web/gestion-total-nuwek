@@ -17,3 +17,9 @@ async function dbSaveLimpieza(estado){
     if(error) throw error; return true;
   }catch(e){ console.warn('limpieza_estado:',e&&e.message||e); return false; }
 }
+/* home office y vacaciones capturados en Jornadas (desde hoy en adelante) */
+async function dbLoadAusencias(desde){
+  try{
+    return await sbAll(()=>sb.from('jornada_ausencias').select('id,persona_id,tipo,desde,hasta,estado').eq('estado','aprobada').in('tipo',['home','vacaciones']).gte('hasta',desde).order('id'));
+  }catch(e){ console.warn('jornada_ausencias:',e&&e.message||e); return null; }
+}
