@@ -963,9 +963,9 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 <div id="toasts"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="../js/core/supabase-config.js"></script>
-<script src="../js/core/festivos.js?v=20261230d"></script>
-<script src="db-equipo.js?v=20261230d"></script>
-<script src="mi-jornada.js?v=20261230d"></script>
+<script src="../js/core/festivos.js?v=20261230e"></script>
+<script src="db-equipo.js?v=20261230e"></script>
+<script src="mi-jornada.js?v=20261230e"></script>
 <script>
 /* ============ utilidades ============ */
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -1240,7 +1240,7 @@ function push(title,msg,kind=''){const sc=document.querySelector('.screen');if(!
 
 /* ============ modales ============ */
 function openModal(html,o={}){const had=!!document.getElementById('mdl');closeModal(true);document.querySelectorAll('.mdl-out').forEach(x=>x.remove());const sc=S.role==='trabajador'&&!o.desk?document.querySelector('.screen'):null;const w=document.createElement('div');w.id='mdl';w.className=sc?'sheetwrap':'overlay';w.innerHTML=`<div class="${sc?'sheet'+(o.full?' full':''):'dlg'+(o.wide?' wide':'')}">${html}</div>`;if(had)w.classList.add('noanim');(sc||document.body).appendChild(w);if(o.forced)w.dataset.forced='1';if(!o.forced)w.addEventListener('mousedown',e=>{if(e.target===w)closeModal()});return w}
-function closeModal(instant){const m=document.getElementById('mdl');if(!m)return;m.remove()}
+function closeModal(instant){rjCamStop();const m=document.getElementById('mdl');if(!m)return;m.remove()}
 /* Avisos al trabajador: lo que hacen jefe/RH le llega como notificación al abrir la app y queda en la campana */
 function avisoW(emp,titulo,msg,kind='',dest='',pushed=false){(S.wAvisos||(S.wAvisos=[])).unshift({id:'av'+Date.now()+Math.random().toString(36).slice(2,6),emp,titulo,msg,kind,dest,ts:now(),leido:false,pushed})}
 const avisosW=()=>(S.wAvisos||[]).filter(a=>a.emp===USERS.trabajador);
@@ -1261,20 +1261,44 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const w=docum
  const x=w.querySelector('.dh > .btn:last-child, .dh .btn.ghost');if(x){x.click();return}closeModal()});
 const $m=s=>document.querySelector('#mdl '+s);
 function motivoOptions(sel,tp='entrada'){const g={};CATALOGO.filter(c=>c.activo&&c.tipo===tp).forEach(c=>(g[c.cat]=g[c.cat]||[]).push(c));return `<option value="">Selecciona un motivo…</option>`+Object.entries(g).map(([k,v])=>`<optgroup label="${k}">${v.map(c=>`<option ${c.motivo===sel?'selected':''}>${esc(c.motivo)}</option>`).join('')}</optgroup>`).join('')}
+/* La foto de evidencia se toma con la cámara dentro del portal: no existe la opción de elegir del carrete */
+var rjStream=null;
+function rjCamStop(){if(rjStream){rjStream.getTracks().forEach(t=>t.stop());rjStream=null}}
+function rjCamara(box,onFoto,lado='environment'){
+ rjCamStop();onFoto(null,'');
+ box.innerHTML=`<button type="button" class="upl" style="width:100%">📷 Tomar foto<div class="small mut" style="font-weight:600">Obligatoria · se toma en este momento con la cámara</div></button><div class="small" style="color:var(--red);margin-top:6px"></div>`;
+ const aviso=t=>{const d=box.querySelector('div.small:last-child');if(d)d.textContent=t};
+ box.querySelector('button').onclick=async()=>{
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return aviso('Este navegador no permite usar la cámara. Abre el portal en Safari o Chrome actualizado.');
+  let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:lado},width:{ideal:1280}},audio:false})}
+  catch(e){return aviso(e&&e.name==='NotAllowedError'?'No diste permiso a la cámara. Actívalo en los permisos del sitio y vuelve a tocar «Tomar foto».':'No se pudo abrir la cámara. Cierra otras apps que la usen e intenta de nuevo.')}
+  if(!box.isConnected){st.getTracks().forEach(t=>t.stop());return}
+  rjCamStop();rjStream=st;
+  box.innerHTML=`<video autoplay playsinline muted style="width:100%;max-height:300px;border-radius:12px;background:#000;object-fit:cover"></video><div class="row" style="justify-content:center;gap:8px;margin-top:8px"><button type="button" class="btn" data-c="girar">↺ Voltear</button><button type="button" class="btn pri" data-c="foto">📸 Capturar</button></div>`;
+  const v=box.querySelector('video');v.srcObject=st;const p=v.play();if(p&&p.catch)p.catch(()=>{});
+  box.querySelector('[data-c="girar"]').onclick=()=>{rjCamara(box,onFoto,lado==='environment'?'user':'environment');box.querySelector('button').click()};
+  box.querySelector('[data-c="foto"]').onclick=()=>{
+   if(!v.videoWidth)return;const k=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');
+   c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+   const foto=c.toDataURL('image/jpeg',.7);rjCamStop();
+   box.innerHTML=`<div class="evid"><img src="${foto}" alt="Foto tomada"><div class="small mut">Foto tomada<br><a href="#">Repetir foto</a></div></div>`;
+   box.querySelector('a').onclick=e=>{e.preventDefault();rjCamara(box,onFoto,lado);box.querySelector('button').click()};
+   onFoto(foto,'foto-'+Date.now()+'.jpg')};
+ };
+}
 /* Formulario de justificación con catálogo (se abre en automático) */
 function justifForm({titulo,texto,forced,okTxt,onOk,extraHtml='',cat='entrada',validar,lbl}){
  const m=openModal(`<div class="dh">${titulo}${forced?'':`<button class="btn ghost sm" onclick="closeModal()">${ic('x',16)}</button>`}</div><p class="mut small" style="margin:0 0 14px">${texto}</p>${extraHtml}
  <div class="field"><label>Motivo · <span class="mut" style="font-weight:600">${lbl||MOTT[cat][0]}</span></label><select class="inp" id="jm">${motivoOptions('',cat)}</select></div>
  <div class="field"><label>Explicación breve</label><textarea class="inp" id="je" placeholder="Cuéntanos qué pasó"></textarea></div>
- <div class="field"><label>Foto de la incidencia <span style="color:var(--red)">*</span></label><label class="upl" id="jupl"><input type="file" accept="image/*" id="ji" hidden>📷 Tomar o subir foto<div class="small mut" style="font-weight:600">Obligatoria · JPG o PNG de lo ocurrido</div></label><div id="jprev"></div></div>
+ <div class="field"><label>Foto de la incidencia <span style="color:var(--red)">*</span></label><div id="jcam"></div></div>
  <div id="jc"></div><div class="alert red" id="jerr" style="display:none;margin-bottom:10px"></div>
  <div class="alert blue small" style="margin-bottom:14px">${ic('shield',16)}<div>Pasa a revisión: <b>jefe directo → RH</b>. Queda en bitácora y no se puede editar.</div></div>
  <div class="row" style="justify-content:flex-end"><button class="btn pri" id="jok">${okTxt||'Enviar justificación'}</button></div>`,{forced});
  $m('#jm').onchange=()=>{const c=mot($m('#jm').value,cat);$m('#jc').innerHTML=c&&c.comp?`<div class="field"><label>Comprobante (obligatorio para este motivo)</label><input type="file" class="inp" id="jf"></div>`:'';$m('#je').placeholder=c&&c.cat==='Otro'?'Describe el motivo (obligatorio)':'Cuéntanos qué pasó'};
  let img=null,imgName='';
- $m('#ji').onchange=ev=>{const f=ev.target.files[0];if(!f)return;if(!f.type.startsWith('image/')){img=null;$m('#jprev').innerHTML='<div class="small" style="color:var(--red);margin-top:6px">El archivo debe ser una imagen.</div>';return}
-  imgName=f.name;const rd=new FileReader();rd.onload=()=>{img=rd.result;$m('#jupl').style.display='none';$m('#jprev').innerHTML=`<div class="evid"><img src="${img}" alt="Vista previa"><div class="small mut">${esc(f.name)}<br><a href="#" id="jchg">Cambiar foto</a></div></div>`;$m('#jchg').onclick=e=>{e.preventDefault();$m('#ji').click()}};rd.readAsDataURL(f)};
- $m('#jok').onclick=()=>{const mv=$m('#jm').value,ex=$m('#je').value.trim(),c=mot(mv,cat),f=$m('#jf');const xv=m.querySelector('#xtra')?.value;const err=!mv?'Elige un motivo del catálogo.':ex.length<5?'Escribe una explicación breve.':!img?'Sube una foto de la incidencia: es obligatoria.':(c.comp&&!(f&&f.files.length))?'Este motivo pide comprobante.':(validar&&validar(xv))||'';if(err){$m('#jerr').style.display='flex';$m('#jerr').textContent=err;return}const extra=m.querySelector('#xtra')?.value;closeModal();onOk({motivo:mv,expl:ex,comp:f&&f.files[0]?f.files[0].name:'',xtra:extra,img,imgName})};
+ rjCamara($m('#jcam'),(foto,nombre)=>{img=foto;imgName=nombre});
+ $m('#jok').onclick=()=>{const mv=$m('#jm').value,ex=$m('#je').value.trim(),c=mot(mv,cat),f=$m('#jf');const xv=m.querySelector('#xtra')?.value;const err=!mv?'Elige un motivo del catálogo.':ex.length<5?'Escribe una explicación breve.':!img?'Toma una foto de la incidencia: es obligatoria.':(c.comp&&!(f&&f.files.length))?'Este motivo pide comprobante.':(validar&&validar(xv))||'';if(err){$m('#jerr').style.display='flex';$m('#jerr').textContent=err;return}const extra=m.querySelector('#xtra')?.value;closeModal();onOk({motivo:mv,expl:ex,comp:f&&f.files[0]?f.files[0].name:'',xtra:extra,img,imgName})};
 }
 
 /* ============ trabajador: checador ============ */
