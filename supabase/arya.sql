@@ -1,16 +1,6 @@
 -- Arya diaria. Supabase → SQL Editor → Run.
 -- ANTES de correrlo: cambia las DOS veces PON_AQUI_TU_ARYA_KEY por la misma contraseña que pusiste en el secreto ARYA_KEY.
 -- (No guardes la contraseña en este archivo: el repositorio es público.)
-create table if not exists public.arya_google (
-  id            text primary key,
-  refresh_token text not null,
-  email         text,
-  updated_at    timestamptz default now()
-);
-alter table public.arya_google enable row level security;       -- nadie la lee desde el navegador
-revoke all on public.arya_google from anon, authenticated;
-grant all on public.arya_google to service_role;
-
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
