@@ -934,7 +934,7 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 <div id="toasts"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="../js/core/supabase-config.js"></script>
-<script src="db-equipo.js?v=20261229g"></script>
+<script src="db-equipo.js?v=20261229h"></script>
 <script>
 /* ============ utilidades ============ */
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -966,7 +966,7 @@ const ic=(n,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="no
 function evidImg(t,c='#7f95a8'){const s=`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="${c}"/><circle cx="250" cy="55" r="22" fill="#fff" opacity=".7"/><path d="M0 200L90 100l60 60 50-40 120 80z" fill="#fff" opacity=".35"/><rect y="160" width="320" height="40" fill="rgba(0,0,0,.45)"/><text x="12" y="186" font-family="sans-serif" font-size="14" fill="#fff">${esc(t)}</text></svg>`;return'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)}
 function rng(seed){return()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646}}
 
-/* ============ datos de ejemplo (ficticios) ============ */
+/* ============ catálogos base: las personas vienen de Catálogos; lo demás, de Supabase ============ */
 const CATALOGO=[
 ['Tránsito','Tráfico intenso'],['Tránsito','Choque o accidente vial en la ruta'],['Tránsito','Cierre o corte de vialidad'],['Tránsito','Manifestación o bloqueo'],
 ['Transporte','Retraso o falla del transporte público'],['Transporte','Falla mecánica o ponchadura del vehículo'],['Transporte','Falta de combustible'],
@@ -988,9 +988,7 @@ const MOTT={entrada:['Llegada tarde','Al registrar la entrada después de la tol
 const mot=(t,tp)=>CATALOGO.find(c=>c.motivo===t&&(!tp||c.tipo===tp))||CATALOGO.find(c=>c.motivo===t);
 
 const PLACES=[
-{id:'p1',nombre:'Oficina Nuwek',tipo:'Oficina',dir:'Blvd. Colosio 1450, Pachuca',lat:20.1175747,lng:-98.7818125,x:300,y:205,radio:50},
-{id:'p2',nombre:'Grupo Ferretero del Valle',tipo:'Cliente',dir:'Av. Industrial 220',x:470,y:92,radio:80},
-{id:'p3',nombre:'Sucursal Norte',tipo:'Sucursal',dir:'Calle Minería 38',x:118,y:318,radio:60}];
+{id:'p1',nombre:'Oficina Nuwek',tipo:'Oficina',dir:'Blvd. Colosio 1450, Pachuca',lat:20.1175747,lng:-98.7818125,x:300,y:205,radio:50}];
 
 /* Turnos: entrada, receso, comida y salida por día */
 const DSEM=[['L','Lunes'],['M','Martes'],['X','Miércoles'],['J','Jueves'],['V','Viernes'],['S','Sábado'],['D','Domingo']];
@@ -1007,27 +1005,8 @@ function diasTxt(t){const k=DSEM.filter(([x])=>t.dias[x]).map(([x])=>x).join('')
 function turnoBase(t){return t.dias.L||Object.values(t.dias).find(Boolean)}
 function applyTurno(e){const t=T(e.turno);if(!t)return;const b=turnoBase(t);Object.assign(e,{ent:b.ent,sal:b.sal,dias:diasTxt(t),comida:durM(b.ci,b.cf)||e.comida,receso:Math.min(RECMAX,b.rec||e.receso),jornada:Math.round((durM(b.ent,b.sal)-durM(b.ci,b.cf))/60)})}
 function turnoHoy(e){const t=T(e.turno);return t?t.dias[DSEM[(new Date(TODAY+'T12:00').getDay()+6)%7][0]]:null}
-const EMPS=[
-{id:'e1',nombre:'Maryfer Contreras González',col:'#7c5cff',puesto:'Apoyo tecnológico',area:'CONSULTORIA',rol:'Trabajador',jefe:'e4',ingreso:'2026-10-07',tel:'',correo:'',nac:'',genero:'',cel:{modelo:'iPhone 13',id:'A7F2-91C4',desde:'2026-11-03',uso:'hoy'},hoLocs:[{n:'Casa',x:170,y:112}],vacUsados:0},
-{id:'e2',nombre:'Jesús Alberto Moreno Cortés',col:'#f08c00',puesto:'Apoyo tecnológico',area:'CONSULTORIA',rol:'Trabajador',jefe:'e4',ingreso:'',campo:true,tel:'',correo:'',nac:'',genero:'',cel:{modelo:'Samsung A34',id:'S34-77D1',desde:'2026-11-03',uso:'hoy'},hoLocs:[{n:'Casa',x:520,y:330}],vacUsados:0},
-{id:'e3',nombre:'Guillermo Ambrosio Chávez',col:'#e64980',puesto:'Content creator',area:'MARKETING',rol:'Trabajador',jefe:null,ingreso:'2024-10-28',tel:'',correo:'',nac:'',genero:'',cel:{modelo:'Motorola G54',id:'MG54-2A90',desde:'2026-11-04',uso:'30 nov'},hoLocs:[{n:'Casa',x:60,y:60},{n:'Casa de sus papás',x:250,y:360}],vacUsados:6},
-{id:'e4',nombre:'Juan Daniel Martínez',col:'#1c7ed6',puesto:'Analista de data',area:'CONSULTORIA',rol:'Jefe directo',jefe:null,ingreso:'',tel:'',correo:'',nac:'',genero:'',cel:{modelo:'iPhone 15',id:'A15-0F3B',desde:'2026-11-03',uso:'hoy'},vacUsados:0},
-{id:'e5',nombre:'Karen Hernández Luna',col:'#2f9e44',puesto:'Asistente de Administración y Finanzas',area:'APOYO',rol:'RH',jefe:null,ingreso:'2026-09-03',recesoOn:false,tel:'',correo:'',nac:'',genero:'',cel:{modelo:'Pixel 8',id:'PX8-11C2',desde:'2026-11-03',uso:'hoy'},vacUsados:0},
-{id:'e6',nombre:'Jaime Antonio Robles Gaona',col:'#0ca678',puesto:'Consultor de Procesos',area:'CONSULTORIA',rol:'Trabajador',jefe:null,ingreso:'2025-10-01',campo:true,lugares:['p1','p2','p3'],tel:'',correo:'',nac:'',genero:'',cel:{modelo:'iPhone 14',id:'A14-9E21',desde:'2026-11-03',uso:'hoy'},vacUsados:3},
-{id:'e7',nombre:'Edwing Morales Maldonado',col:'#ae3ec9',puesto:'Aux. Consultor Jr',area:'CONSULTORIA',rol:'Trabajador',jefe:null,ingreso:'2026-09-08',campo:true,lugares:['p1','p2'],tel:'',correo:'',nac:'',genero:'',cel:{modelo:'Samsung S23',id:'S23-5B7A',desde:'2026-11-03',uso:'hoy'},vacUsados:0},
- {id: "e18", nombre: "Yunuen Aranza Mecinas Guevara", col: "#e8590c", puesto: "Coach de ventas", area: "VENTAS", rol: "Trabajador", jefe: null, ingreso: "2026-08-01", num: "", tel: "", correo: "", nac: "", genero: "", real: true, vacUsados: 0, cel: {modelo: "Android", id: "N-e18", desde: "2026-11-03", uso: "hoy"}, tipoP: "Externo"},
- {id: "e19", nombre: "Alaide Tirsa Pérez Guzmán", col: "#c2255c", puesto: "Content creator", area: "MARKETING", rol: "Trabajador", jefe: null, ingreso: "2022-04-04", num: "", tel: "", correo: "", nac: "", genero: "", real: true, vacUsados: 0, cel: {modelo: "Android", id: "N-e19", desde: "2026-11-03", uso: "hoy"}},
- {id: "e21", nombre: "Eva García Sanchéz", col: "#5f3dc4", puesto: "Content creator", area: "MARKETING", rol: "Trabajador", jefe: null, ingreso: "2025-05-21", num: "", tel: "", correo: "", nac: "", genero: "", real: true, vacUsados: 0, cel: {modelo: "Android", id: "N-e21", desde: "2026-11-03", uso: "hoy"}},
- {id: "e22", nombre: "Estrella Loany Infante Arreola", col: "#d9480f", puesto: "Director Administrativo", area: "DIRECCION", rol: "Administrador", jefe: null, ingreso: "2017-10-21", num: "", tel: "", correo: "", nac: "", genero: "", real: true, vacUsados: 0, cel: {modelo: "Android", id: "N-e22", desde: "2026-11-03", uso: "hoy"}},
- {id: "e23", nombre: "Crhistian Olivares Cruz", col: "#364fc7", puesto: "Gestión Publicitaria", area: "MARKETING", rol: "Trabajador", jefe: null, ingreso: "2026-09-01", num: "", tel: "", correo: "", nac: "", genero: "", real: true, vacUsados: 0, cel: {modelo: "Android", id: "N-e23", desde: "2026-11-03", uso: "hoy"}},
- {id: "e27", nombre: "Carlos Adrián Acosta Rivera", col: "#9c36b5", puesto: "Director Operativo", area: "DIRECCION", rol: "Administrador", jefe: null, ingreso: "2017-10-21", num: "", tel: "", correo: "", nac: "", genero: "", real: true, vacUsados: 0, cel: {modelo: "Android", id: "N-e27", desde: "2026-11-03", uso: "hoy"}},
- {id: "e28", nombre: "Gerardo Andrés Belém Reséndiz", col: "#1864ab", puesto: "Project Manager", area: "MARKETING", rol: "Trabajador", jefe: null, ingreso: "2024-09-17", num: "", tel: "", correo: "", nac: "", genero: "", real: true, vacUsados: 0, cel: {modelo: "Android", id: "N-e28", desde: "2026-11-03", uso: "hoy"}}
-].map(e=>Object.assign({ent:'09:00',sal:'18:00',dias:'L-V',jornada:8,comida:60,tol:10,receso:30,recesoOn:true,campo:false,lugares:['p1'],hoLocs:[],activo:true,contrato:'Indeterminado',turno:({e5:'t2',e6:'t3',e7:'t3'})[e.id]||'t1',num:({e1:'040118',e2:'040125',e3:'052207',e4:'018331',e5:'021945',e6:'036602',e7:'011480'})[e.id]||''},e));
-/* Personal cargado de la base de Nuwek que todavía no activa su cuenta en la app (no checa ni aparece en asistencia hasta activarla) */
-const BASEP=[
- {id: "e29", nombre: "Anahí Rodriguez Hernández", col: "#5c940d", puesto: "Project Manager Nuwek", area: "APOYO", rol: "Trabajador", jefe: null, ingreso: "2026-11-03", num: "", tel: "", correo: "", nac: "", genero: "", real: true}
-].map(e=>Object.assign({ent:'09:00',sal:'18:00',dias:'L-V',jornada:8,comida:60,tol:10,receso:30,recesoOn:true,campo:false,lugares:['p1'],hoLocs:[],activo:true,contrato:'Indeterminado',turno:'t1',vacUsados:0,orig:'base',cel:{modelo:'Pendiente',id:'—',desde:'—',uso:'Se vincula al activar su cuenta'}},e));
-EMPS.forEach(applyTurno);
+const EMPS=[];
+const BASEP=[];
 function saveHoLocs(){try{const m={};EMPS.forEach(e=>{m[e.id]=e.hoLocs||[]});localStorage.setItem('rj_hoLocs_v1',JSON.stringify(m));}catch(_){}}
 (function loadHoLocs(){try{const m=JSON.parse(localStorage.getItem('rj_hoLocs_v1')||'null');if(m&&typeof m==='object')EMPS.forEach(e=>{if(Array.isArray(m[e.id]))e.hoLocs=m[e.id];});}catch(_){}})();
 const FUERA=[]; /* no están en Catálogos: no salen en ninguna lista, pero su historial se sigue pudiendo leer */
@@ -1098,7 +1077,7 @@ const S={role:'jefe',wView:'checar',aView:'dashboard',loc:'oficina',device:'vinc
  w:{ent:null,ci:null,cf:null,sal:null,modo:null,cliente:'',ubic:null,recesos:[],recActivo:false,notif:{}},
  reqs:[],log:[],recs:[],intentos:[],devReqs:[],hoReqs:[],hoCand:null,cortes:{},retiros:{},ajustes:[],campoVal:{},semSel:null,semArea:'',semEmp:'',firmasSem:{},
  hoDays:{},
- aprobTab:'mias',incOpen:null,incTipo:'',incEmp:'',repTab:'reporte',periodo:'sem',repEmp:'all',repCat:'sem',repF:{},firmas:{trab:true,jefe:true,rh:true},repOut:null,repHist:[],selPlace:'p1',selHO:'e1',empSel:null,empTab:'personal',bitFiltro:'todos'};
+ aprobTab:'mias',incOpen:null,incTipo:'',incEmp:'',repTab:'reporte',periodo:'sem',repEmp:'all',repCat:'sem',repF:{},firmas:{trab:true,jefe:true,rh:true},repOut:null,repHist:[],selPlace:'p1',selHO:null,empSel:null,empTab:'personal',bitFiltro:'todos'};
 
 S.campoAsig=[];
 const campoAs=(id,f=TODAY)=>S.campoAsig.find(a=>a.emp===id&&a.f===f);
@@ -1110,7 +1089,11 @@ const PLAN={};
 S.inv={};EMPS.forEach(e=>{S.inv[e.id]={est:'activo',act:null,hist:[]}});
 BASEP.forEach(e=>{applyTurno(e);S.inv[e.id]={est:'sinenviar',hist:[]}});S.empAcc='';
 S.invites=[];
-const USERS={trabajador:'e1',jefe:'e4',rh:'e5'};
+const USERS={trabajador:null,jefe:null,rh:null};
+/* "Ver como": mientras no haya inicio de sesión por persona, cada rol toma a alguien real */
+function fijarUsuarios(){const l=EMPS.filter(e=>e.activo!==false);if(!l.length)return;
+ USERS.trabajador=l[0].id;USERS.jefe=(l.find(e=>l.some(x=>x.jefe===e.id))||l[0]).id;USERS.rh=(l.find(e=>e.rol==='RH')||l[0]).id;
+ if(!E(S.selHO))S.selHO=l[0].id}
 const WID=()=>USERS.trabajador;
 function wInit(id){return {ent:null,ci:null,cf:null,sal:null,modo:null,cliente:'',ubic:null,recesos:[],recActivo:false,notif:{}};}
 S.wAvisos=[];
@@ -1172,7 +1155,7 @@ function salidaCalc(id){const e=E(id),h=hoy(id);if(h.ent==null)return null;retur
 function noSalida(id){const h=hoy(id);if(h.ent==null||h.sal!=null)return false;return nowMin()>salidaCalc(id)+S.cfg.margenSalida}
 const scope=()=>(S.role==='jefe'?EMPS.filter(e=>e.jefe===USERS.jefe):EMPS).filter(e=>e.activo!==false);
 const visibleReqs=()=>S.reqs.filter(r=>r.ts<=now()||r.emp===WID());
-function canAct(r){if(S.role==='admin')return r.stage==='jefe'||r.stage==='rh';if(S.role==='jefe')return r.stage==='jefe'&&E(r.emp).jefe==='e4';if(S.role==='rh')return r.stage==='rh'&&r.emp!==USERS.rh;return false}
+function canAct(r){if(S.role==='admin')return r.stage==='jefe'||r.stage==='rh';if(S.role==='jefe')return r.stage==='jefe'&&E(r.emp).jefe===USERS.jefe;if(S.role==='rh')return r.stage==='rh'&&r.emp!==USERS.rh;return false}
 const pendingForMe=()=>visibleReqs().filter(canAct);
 function antig(id){if(!E(id).ingreso)return 0;const i=pYmd(E(id).ingreso),t=pYmd(TODAY);let a=t.getFullYear()-i.getFullYear();if(t<new Date(t.getFullYear(),i.getMonth(),i.getDate()))a--;return a}
 function diasLey(a){if(a<1)return 0;if(a<=5)return 12+(a-1)*2;return 22+Math.floor((a-6)/5)*2}
@@ -2168,7 +2151,6 @@ function caGuardar(id){
  closeModal();render();toast(`${out.length} día${out.length>1?'s':''} en campo para ${e.nombre.split(' ')[0]}. Se le avisó en la app.${skip.length?' Se omitieron: '+skip.join(', ')+'.':''}`);
 }
 function caQuitar(id){const i=S.campoAsig.findIndex(x=>x.id===id),a=S.campoAsig[i],e=E(a.emp);if(a.origen==='trab'||caEntrada(a))return toast('Ya registró su entrada ese día: el día en campo no se puede quitar.');S.campoAsig.splice(i,1);log('Campo',`Quitó el día en campo de ${e.nombre} · ${fDia(a.f)}`);avisoW(e.id,'Se quitó tu día en campo',`${fDia(a.f)} · ese día checas normal en la oficina.`,'warn','checar');closeModal();render();toast('Día en campo quitado.')}
-function simCampo(on){const a=campoAs(WID());if(on&&!a)S.campoAsig.push({id:'casim',emp:WID(),f:TODAY,lugar:'Grupo Ferretero del Valle · Av. Industrial 220',nota:'Revisión de pedido',por:'Karen Hernández Luna',ts:now()});if(!on&&a)S.campoAsig.splice(S.campoAsig.indexOf(a),1);render()}
 function msgDlg(id){const e=E(id);openModal(`<div class="dh">Mensaje a ${e.nombre}<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db"><div class="field"><label>Mensaje (notificación push${' · WhatsApp en fase 3'})</label><textarea class="inp" id="mm">Hola ${e.nombre.split(' ')[0]}, no has registrado tu salida, por favor regístrala.</textarea></div></div><div class="df"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn pri" onclick="const v=document.getElementById('mm').value;log('Mensaje','A '+'${e.nombre}: '+v);closeModal();toast('Notificación enviada a ${e.nombre}')">${ic('send',15)} Enviar</button></div>`)}
 const tipoCol={'Retardo':'b-amber','Exceso de comida':'b-amber','Exceso de receso':'b-blue','Vacaciones':'b-green','Cierre tardío':'b-red','Salida anticipada':'b-purple','Justificación de falta':'b-gray'};
 const ETAPA=r=>({jefe:['Jefe directo','var(--st-late)'],rh:['RH','var(--st-vac)'],aprobada:['Aprobada','var(--st-ok)'],rechazada:['Rechazada','var(--st-abs)']}[r.stage]);
@@ -2460,15 +2442,6 @@ function firmarSem(lun,quien,area,img){const p=puedeFirmar(lun,quien,area);if(!p
  if(quien==='trab'){render();if(quinIni(lun)===PER.quin[0]&&S.cortePer==='quin'&&S.role==='trabajador')setTimeout(()=>corteDoc(area),250);push('Corte firmado',`Tu firma quedó en el PDF de tu corte · folio ${sig.folio}. Ahora la firman tu jefe directo y RH.`)}
  else if(semCerrada(lun)){S.histNew=lun;S.histRef=quinIni(lun);S.histModo='quincena';S.firEmp='';S.repCat='hist';S.repOut=null;if(S.aView!=='firmas')S.aView='firmas';toast('Quincena '+quinDe(lun).lab+' con todas las firmas. Pasó a Historial.');render()}
  else{const f2=semFirmas(lun),e=E(area),otro=quien==='jefe'?(f2.r(e.id)?'':' Falta la firma de RH.'):(e.jefe&&!f2.j(e.id)?' Falta la de su jefe directo.':'');toast('Firmaste la quincena de '+e.nombre.split(' ')[0]+'.'+(otro||' Sus 3 firmas están completas.'));render()}return true}
-/* Datos de ejemplo de firmas y un ajuste en la semana 16–22 nov */
-(function seedSem(){const J=a=>({quien:jefeDeArea(a).nombre,rol:'Jefe directo'}),rh=(EMPS.find(e=>e.rol==='RH')||{}).nombre;
- const tr=(lun,t,menos=[])=>Object.fromEntries(semTrabReq(lun).filter(e=>!menos.includes(e.id)).map((e,i)=>[e.id,{quien:e.nombre,rol:'Trabajador',ts:dt(t+':'+String(10+i*7).padStart(2,'0'))}]));
- const full=(lun,d)=>({trab:tr(lun,d+' 08'),jefes:Object.fromEntries(semAreas(lun).map(a=>[a,{...J(a),ts:dt(d+' 10:05')}])),rh:{quien:rh,rol:'RH',ts:dt(d+' 12:20')}});
- S.firmasSem['2026-11-01']=full('2026-11-01','2026-11-16');
- S.firmasSem['2026-11-16']={trab:tr('2026-11-16','2026-12-01 08',['e1','e3']),jefes:{CONSULTORIA:{...J('CONSULTORIA'),ts:dt('2026-12-01 10:40')}},rh:null};
- {const r=S.recs.find(x=>x.emp==='e2'&&x.f==='2026-11-18');if(r){r.sal=1100;r.cierre=true}}
- S.ajustes.push({emp:'e2',f:'2026-11-18',campo:'Salida',orig:'sin salida',nuevo:'18:20',motivo:'Olvidó registrar · Lo confirmó el jefe directo',quien:'Juan Daniel Martínez',ts:dt('2026-11-19 09:10')});
-})();
 function semEmps(){return scope().filter(e=>e.activo!==false&&(!S.semArea||e.area===S.semArea)&&(!S.semEmp||e.id===S.semEmp))}
 function jorDia(e,f){const t=T(e.turno),d=t&&t.dias[DSEM[(pYmd(f).getDay()+6)%7][0]];if(!d||!d.ent)return e.jornada;return (durM(d.ent,d.sal)-(d.ci&&d.cf?durM(d.ci,d.cf):0))/60}
 function semDiasDe(lun){const w=semDe(lun),d=[];for(let i=0;i<7;i++)d.push(addD(w.lun,i));return d}
@@ -2810,22 +2783,23 @@ function responderCorte(id){const c=S.cortes[id],e=E(id);openModal(`<div class="
 function recDurDlg(id,v){const e=E(id),ant=e.receso;if(v===ant)return;openModal(`<div class="dh">Cambiar receso · ${esc(e.nombre)}<button class="btn ghost" onclick="closeModal();render()">${ic('x')}</button></div><div class="db"><p class="small mut" style="margin-top:0">De ${ant} a <b>${v} min</b> al día.</p><div class="field"><label>Motivo (obligatorio, mínimo 10 caracteres)</label><textarea class="inp" id="rdm"></textarea></div></div><div class="df"><button class="btn" onclick="closeModal();render()">Cancelar</button><button class="btn pri" id="rdok">Guardar</button></div>`,{desk:true,forced:true});$m('#rdok').onclick=()=>{const m=$m('#rdm').value.trim();if(m.length<10)return toast('Escribe el motivo (mínimo 10 caracteres).');e.receso=v;log('Configuración',`Receso de ${e.nombre}: ${ant} → ${v} min · "${m}"`);closeModal();render();toast('Receso actualizado.')}}
 function vReceso(){
  const emps=scope(),canAssign=S.role==='rh'||S.role==='admin';
- const used={e1:Math.round(recUsed()/60000),e2:72,e3:0,e4:60,e6:85,e7:58};
- return `<div class="head"><div><h1>Receso</h1><div class="sub">Beneficio de Grupo Nuwek, distinto de la comida. Se toma a cualquier hora de la jornada, en una o varias partes, hasta 30 min al día. Duración configurable y asignable a todos o solo a algunos. Se puede retirar por semana con motivo.</div></div><span class="badge b-gray">Semana 30 nov – 6 dic</span></div>
+ const used={};
+ return `<div class="head"><div><h1>Receso</h1><div class="sub">Beneficio de Grupo Nuwek, distinto de la comida. Se toma a cualquier hora de la jornada, en una o varias partes, hasta 30 min al día. Duración configurable y asignable a todos o solo a algunos. Se puede retirar por semana con motivo.</div></div><span class="badge b-gray">${semTxt()}</span></div>
  <div class="card"><table><tr><th>Colaborador</th><th>Asignado</th><th>Duración diaria</th><th>Usado esta semana</th><th>Estado de la semana</th><th></th></tr>
  ${emps.map(e=>{const r=S.retiros[e.id];return `<tr><td><div class="row" style="flex-wrap:nowrap">${av(e,32)}<div><b>${e.nombre}</b><div class="small mut">${e.puesto}</div></div></div></td>
  <td>${canAssign?`<button class="switch ${e.recesoOn?'on':''}" onclick="togRec('${e.id}')"></button>`:e.recesoOn?'Sí':'No'}</td>
  <td>${e.recesoOn?(canAssign?`<select class="inp" style="width:auto;padding:5px 8px" onchange="recDurDlg('${e.id}',+this.value)">${[10,15,20,30].map(v=>`<option ${e.receso===v?'selected':''}>${v}</option>`).join('')}</select> min`:e.receso+' min'):'—'}</td>
- <td>${e.recesoOn?(used[e.id]??0)+' min':'—'}</td><td>${!e.recesoOn?`<span class="badge b-gray">Sin receso</span>${S.recAsig&&S.recAsig[e.id]&&S.recAsig[e.id].acc==='quitar'?`<div class="small mut" style="margin-top:4px">Quitado: ${esc(S.recAsig[e.id].motivo)} · ${esc(S.recAsig[e.id].quien)}</div>`:''}`:r?`<span class="badge b-red">Retirado</span><div class="small mut" style="margin-top:4px">${esc(r.motivo)} · ${esc(r.quien)}</div>`:`<span class="badge b-green">Activo</span>${S.recDev&&S.recDev[e.id]?`<div class="small mut" style="margin-top:4px">Devuelto: ${esc(S.recDev[e.id].motivo)} · ${esc(S.recDev[e.id].quien)}</div>`:''}`}</td>
+ <td>${e.recesoOn?(used[e.id]!=null?used[e.id]+' min':'—'):'—'}</td><td>${!e.recesoOn?`<span class="badge b-gray">Sin receso</span>${S.recAsig&&S.recAsig[e.id]&&S.recAsig[e.id].acc==='quitar'?`<div class="small mut" style="margin-top:4px">Quitado: ${esc(S.recAsig[e.id].motivo)} · ${esc(S.recAsig[e.id].quien)}</div>`:''}`:r?`<span class="badge b-red">Retirado</span><div class="small mut" style="margin-top:4px">${esc(r.motivo)} · ${esc(r.quien)}</div>`:`<span class="badge b-green">Activo</span>${S.recDev&&S.recDev[e.id]?`<div class="small mut" style="margin-top:4px">Devuelto: ${esc(S.recDev[e.id].motivo)} · ${esc(S.recDev[e.id].quien)}</div>`:''}`}</td>
  <td>${e.recesoOn?(r?`<button class="btn sm" onclick="devolverRec('${e.id}')">Devolver</button>`:`<button class="btn sm red" onclick="retirarRec('${e.id}')">Retirar esta semana</button>`):''}</td></tr>`}).join('')}</table></div>
  <div class="alert amber" style="margin-top:16px">${ic('alert',16)}<div><b>Decisión abierta:</b> definir si el bono de receso puede cubrir retardos de entrada. Hoy no los cubre: todo retardo se justifica.</div></div>`;
 }
+function semTxt(){const d=pYmd(TODAY),lun=addD(TODAY,-((d.getDay()+6)%7));return `Semana ${fDia(lun)} – ${fDia(addD(lun,6))}`}
 function togRec(id){recMotivoDlg(id,E(id).recesoOn?'quitar':'asignar')}
 /* Retirar o devolver receso: siempre con motivo obligatorio */
 const RECACC={ret:['Retirar receso','Retirar esta semana','red','Ej. Excesos de receso reiterados la semana pasada'],dev:['Devolver receso','Devolver receso','pri','Ej. Se aclaró el exceso con el trabajador'],quitar:['Quitar receso','Quitar receso','red','Ej. Cambio de puesto: ya no aplica el beneficio'],asignar:['Asignar receso','Asignar receso','pri','Ej. Se incorpora al beneficio por acuerdo con RH']};
 function recMotivoDlg(id,acc){const e=E(id),ret=acc==='ret',A=RECACC[acc],perm=acc==='quitar'||acc==='asignar';
  openModal(`<div class="dh">${A[0]} · ${esc(e.nombre)}<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db">
- <div class="small mut" style="margin-bottom:12px">${perm?(acc==='quitar'?'Deja de tener receso de forma permanente (no solo esta semana).':'Tendrá '+(e.receso||20)+' min de receso al día; puedes cambiar la duración después.'):'Semana 30 nov – 6 dic'}${acc==='dev'&&S.retiros[id]?` · se retiró por: “${esc(S.retiros[id].motivo)}”`:''}</div>
+ <div class="small mut" style="margin-bottom:12px">${perm?(acc==='quitar'?'Deja de tener receso de forma permanente (no solo esta semana).':'Tendrá '+(e.receso||20)+' min de receso al día; puedes cambiar la duración después.'):semTxt()}${acc==='dev'&&S.retiros[id]?` · se retiró por: “${esc(S.retiros[id].motivo)}”`:''}</div>
  <div class="field"><label>Motivo <span style="color:var(--st-abs)">*</span> <span class="small mut">(obligatorio, lo verá el trabajador y queda en bitácora)</span></label>
  <textarea class="inp" id="rm" rows="3" maxlength="200" placeholder="${A[3]}" oninput="recMotChk()"></textarea>
  <div class="rmerr" id="rmerr">Escribe el motivo (mínimo 10 caracteres).</div><div class="small mut" style="text-align:right" id="rmcnt">0/200</div></div></div>
@@ -2834,9 +2808,9 @@ function recMotivoDlg(id,acc){const e=E(id),ret=acc==='ret',A=RECACC[acc],perm=a
 function recMotChk(){const v=$m('#rm').value.trim(),ok=v.length>=10;$m('#rmok').disabled=!ok;$m('#rmcnt').textContent=$m('#rm').value.length+'/200';$m('#rmerr').style.display=ok||!v?'none':'block'}
 function recMotOk(id,acc){const v=$m('#rm').value.trim(),e=E(id);if(v.length<10){$m('#rmerr').style.display='block';return $m('#rm').focus()}
  const sig={motivo:v,quien:curUser().nombre,ts:now()};
- if(acc==='ret'){S.retiros[id]=sig;delete (S.recDev||{})[id];log('Receso',`Retiró receso de ${e.nombre} (semana 30 nov): "${v}"`);toast('Receso retirado por esta semana. Se notificó al trabajador.')}
+ if(acc==='ret'){S.retiros[id]=sig;delete (S.recDev||{})[id];log('Receso',`Retiró receso de ${e.nombre} (${semTxt()}): "${v}"`);toast('Receso retirado por esta semana. Se notificó al trabajador.')}
  else if(acc==='quitar'||acc==='asignar'){e.recesoOn=acc==='asignar';if(e.recesoOn&&!e.receso)e.receso=20;(S.recAsig||(S.recAsig={}))[id]={...sig,acc};log('Configuración',`Receso ${e.recesoOn?'asignado a':'quitado a'} ${e.nombre}: "${v}"`);toast(e.recesoOn?'Receso asignado. Se notificó al trabajador.':'Receso quitado. Se notificó al trabajador.')}
- else{(S.recDev||(S.recDev={}))[id]=sig;delete S.retiros[id];log('Receso',`Devolvió el receso de ${e.nombre} (semana 30 nov): "${v}"`);toast('Receso devuelto. Se notificó al trabajador.')}
+ else{(S.recDev||(S.recDev={}))[id]=sig;delete S.retiros[id];log('Receso',`Devolvió el receso de ${e.nombre} (${semTxt()}): "${v}"`);toast('Receso devuelto. Se notificó al trabajador.')}
  avisoW(id,{ret:'Se retiró tu receso esta semana',quitar:'Se quitó tu receso',asignar:'Ahora tienes receso',dev:'Se te devolvió tu receso'}[acc],`“${v}”`,acc==='ret'||acc==='quitar'?'warn':'','checar');
  closeModal();render()}
 function retirarRec(id){recMotivoDlg(id,'ret')}
@@ -3407,23 +3381,6 @@ function renderTop(){
 function setRole(r){closeModal();S.role=r;if(r==='jefe'&&S.aView==='campo')S.aView='dashboard';S.semArea='';S.semEmp='';render();window.scrollTo(0,0);
  if(r==='trabajador'){unreadW().filter(m=>!m.avisado).forEach(m=>{m.avisado=true;push(`Mensaje de ${m.quien.split(' ')[0]} (${m.rol})`,esc(m.texto.length>90?m.texto.slice(0,90)+'…':m.texto))});
   avisosW().filter(a=>!a.pushed).reverse().forEach(a=>{a.pushed=true;push(esc(a.titulo),esc(a.msg),a.kind)})}}
-function renderSim(){
- const el=document.getElementById('sim');
- if(!S.simOpen){el.innerHTML=`<button class="tog" onclick="S.simOpen=true;renderSim()">${ic('gear',15)} Simulador</button>`;return}
- const me=ME();
- el.innerHTML=`<div class="box"><div class="rowb" style="margin-bottom:6px"><b style="color:#fff">Simulador</b><button class="sb" onclick="S.simOpen=false;renderSim()">Ocultar</button></div>
- <div class="row" style="gap:5px;margin:8px 0"><span>Hora</span><button class="sb" onclick="shiftT(-15)">−15m</button><button class="sb" onclick="shiftT(15)">+15m</button><button class="sb" onclick="shiftT(60)">+1h</button><input type="time" value="${hm(now())}" onchange="setT(this.value)"></div>
- <label>Ubicación del celular <select onchange="S.loc=this.value;render()"><option value="oficina" ${S.loc==='oficina'?'selected':''}>Dentro de la oficina (23 m)</option><option value="fuera" ${S.loc==='fuera'?'selected':''}>Fuera de la geocerca (412 m)</option><option value="casa" ${S.loc==='casa'?'selected':''}>En casa (home office)</option><option value="otra" ${S.loc==='otra'?'selected':''}>En otro domicilio (sin registrar)</option></select></label>
- <label>Celular <select onchange="S.device=this.value;render()"><option value="vinculado">Vinculado (${(ME().cel||{}).modelo||'celular'})</option><option value="otro" ${S.device==='otro'?'selected':''}>Otro celular</option></select></label>
- <label>Trabajador en el celular <select onchange="simTrab(this.value)">${['e1','e5'].map(id=>`<option value="${id}" ${WID()===id?'selected':''}>${E(id).nombre.split(' ').slice(0,2).join(' ')} · ${E(id).puesto}</option>`).join('')}</select></label>
- <label>Cuenta en la app <select onchange="actSim(this.value)"><option value="">Activa (${ME().nombre.split(' ')[0]})</option>${[['em:e29','Activar cuenta creada por RH (Anahí)'],['iv:i3','Alta nueva por invitación (Carla)'],['iv:i1','Alta en revisión (Sofía)'],['iv:i2','Invitación vencida (Héctor)'],['cod','Abrir la app con un código']].map(([k,t])=>`<option value="${k}" ${S.act&&S.act.src===k?'selected':''}>${t}</option>`).join('')}</select></label>
- <label><input type="checkbox" ${S.ayerAbierta?'checked':''} ${S.w.ent?'disabled':''} onchange="simAyer(this.checked)"> Jornada de ayer abierta</label>
- <label><input type="checkbox" ${campoAs(WID())?'checked':''} ${S.w.ent?'disabled':''} onchange="simCampo(this.checked)"> Hoy tiene día en campo (${ME().nombre.split(' ')[0]})</label>
- <label><input type="checkbox" ${isHO(WID())?'checked':''} ${S.w.ent?'disabled':''} onchange="toggleHO('${WID()}',TODAY)"> Hoy es home office (${ME().nombre.split(' ')[0]})</label>
- <div class="row" style="margin-top:8px"><button class="sb" onclick="setT('18:15')">Ir a 18:15</button><button class="sb" onclick="location.reload()">Reiniciar</button></div></div>`;
-}
-function shiftT(m){offset+=m*60000;render()}
-function setT(v){if(!v)return;const[h,m]=v.split(':').map(Number);offset=new Date(2026,11,1,h,m,0)-Date.now();render()}
 function pendJ(o){(S.pendJ=S.pendJ||[]).push(o);setTimeout(openPendJ,0)}
 function openPendJ(){if(S.role!=='trabajador'||S.act||!(S.pendJ&&S.pendJ.length)||document.getElementById('mdl')||!document.querySelector('.screen'))return;const o=S.pendJ[0];justifForm({cat:'exceso',titulo:o.titulo,texto:o.texto,forced:true,onOk:j=>{S.pendJ.shift();crearReq(o.tipo,WID(),{min:o.min,...j});render();push('Justificación enviada','Tu jefe directo la revisará.')}})}
 function render(){const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();geoAlto();calPos();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0);if(window.rjdbGuardar)rjdbGuardar()}
@@ -3433,7 +3390,7 @@ let lastMin=nowMin();
 setInterval(()=>{
  const d=now(),t=document.getElementById('tclk');if(t)t.textContent=hms(d);
  const c=document.getElementById('clk');if(c)c.textContent=hms(d);const pc=document.getElementById('pclk');if(pc)pc.textContent=hm(d);
- const me=ME(),w=S.w;
+ const me=ME(),w=S.w;if(!me)return;
  const rl=document.getElementById('recLeft');if(rl&&w.recActivo){const l=recLeft();rl.textContent=fmtLeft(l);const ar=document.getElementById('recArc');if(ar)ar.setAttribute('stroke-dashoffset',recRingDash(l).toFixed(1));const rg=document.getElementById('recRing');if(rg)rg.className='wring '+recRingSt(l);const rs=document.getElementById('recSt');if(rs)rs.textContent=l<0?'Te pasaste del receso':l<5*60000?'Quedan menos de 5 min':'En curso'}
  {const dn=document.getElementById('dayNow'),x=turnoHoy(me);if(dn&&x){const p=wDayPct(x);dn.style.left=p+'%';const df=document.getElementById('dayFill');if(df)df.style.width=p+'%';const lb=document.querySelector('.wdl span:nth-child(2)');if(lb)lb.textContent='ahora '+hm(d)}}
  const cl=document.getElementById('comLeft');if(cl&&w.ci&&!w.cf){const l=me.comida*60000-(d-w.ci);cl.textContent=fmtLeft(l);cl.style.color=l<0?'var(--red)':'inherit'}
@@ -3445,13 +3402,9 @@ setInterval(()=>{
  if(w.ent&&!w.sal){const sc=w.modo==='campo'?mins(w.ent)+me.jornada*60+me.comida:toMin(me.sal);if(w.modo==='campo'&&nowMin()>=sc)once('sal',()=>push('Ya es tu hora de salida','Registra tu salida.','warn'));if(nowMin()>=sc+S.cfg.margenSalida)once('nosal',()=>push('No has registrado tu salida','Por favor regístrala.','err'))}
  const m=nowMin();if(m!==lastMin){lastMin=m;if(S.role!=='trabajador'&&!document.getElementById('mdl')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))render();else if(S.role!=='trabajador')renderTop()}
 },1000);
-/* vacaciones de ejemplo (datos inventados) */
-(function(){const con=EMPS.filter(e=>e.activo!==false&&vacSaldo(e.id).l>=6);
- [['2026-12-21','2026-12-24','aprobada'],['2026-12-29','2026-12-31','pedida'],['2027-01-04','2027-01-08','aprobada'],['2027-01-11','2027-01-13','pedida']].forEach(([fecha,fin,st],i)=>{const e=con[i];if(!e)return;
-  S.reqs.push({id:'vd'+i,tipo:'Vacaciones',emp:e.id,fecha,fin,min:diasRango(fecha,fin).filter(f=>pYmd(f).getDay()%6).length,ts:now(),cat:'',motivo:'Vacaciones',stage:st==='aprobada'?'aprobada':e.jefe?'jefe':'rh',msgs:[],hist:[{t:now(),quien:e.nombre,acc:'Solicitó vacaciones'}]})})})();
 (function(){const base=S.cortes;delete S.cortes;S.cortesP={sem:{},quin:base,mes:{}};Object.defineProperty(S,'cortes',{configurable:true,get(){const m=S.cortesP[S.cortePer];EMPS.forEach(e=>{if(!m[e.id])m[e.id]={estado:'pendiente',hist:[]}});return m}})})();
-render();setTimeout(()=>{if(S.role==='trabajador')setRole('trabajador')},1500);
-if(window.rjdbIniciar)rjdbIniciar();
+if(EMPS.length){fijarUsuarios();S.w=wInit(WID());render();if(window.rjdbIniciar)rjdbIniciar()}
+else{const dentro=window.parent!==window;document.getElementById('app').innerHTML=`<p style="padding:40px;text-align:center">${dentro?'Cargando a tu equipo…':'Abre Jornadas desde el portal: las personas vienen de Catálogos.'}</p>`;if(dentro)setTimeout(()=>location.reload(),2500)}
 </script>
 </body>
 </html>

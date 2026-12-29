@@ -129,6 +129,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
       const leido=rjdbLeer(d);
       aplicar(leido);
       enBase=new Set(leido.turnos.map(t=>t.id));
+      if(window.fijarUsuarios)fijarUsuarios();
       base=copia(rjdbFilas(estado()));
       /* los turnos que la base no tiene se escriben hasta que alguien los use o los cambie */
       render();
