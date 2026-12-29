@@ -1,5 +1,5 @@
 const test=require('node:test'), assert=require('node:assert');
-const {esFestivo,diaFestivo,medioDia,festivosCargar,festivosFilas,festivosDeFilas}=require('../js/core/festivos.js');
+const {esFestivo,diaFestivo,medioDia,festivosCargar,festivosFilas,festivosDeFilas,cuentaVacacion}=require('../js/core/festivos.js');
 
 test('festivos oficiales de México en 2027',()=>{
   const de2027=[];
@@ -30,5 +30,11 @@ test('lo que se edita en la lista se guarda solo como diferencia',()=>{
   festivosCargar(x);
   assert.strictEqual(esFestivo('2027-09-16'),''); assert.strictEqual(esFestivo('2027-09-17'),'Independencia');
   assert.deepStrictEqual(festivosDeFilas(x,festivosFilas('2027-09-01','2027-09-30'),'2027-09-01','2027-09-30'),x);
+  festivosCargar({});
+});
+
+test('lo que regala la empresa no se descuenta de vacaciones',()=>{
+  festivosCargar({'2027-04-01':{t:'medio',n:'Jueves Santo',sal:'13:00'},'2027-04-02':{t:'libre',n:'Viernes Santo'}});
+  assert.deepStrictEqual(['2027-03-31','2027-04-01','2027-04-02'].map(cuentaVacacion),[1,0.5,0]);
   festivosCargar({});
 });

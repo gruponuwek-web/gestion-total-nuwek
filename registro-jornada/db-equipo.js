@@ -157,7 +157,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
     });
     S.reqs=S.reqs.filter(r=>r.tipo!=='Vacaciones');
     d.vacaciones.forEach(v=>{const e=porPid[v.pid];if(!e)return;
-      S.reqs.push({id:v.id,tipo:'Vacaciones',emp:e.id,fecha:v.fecha,fin:v.fin,min:rjdbDias(v.fecha,v.fin).filter(f=>pYmd(f).getDay()%6&&!esFestivo(f)).length,ts:pYmd(v.fecha)<now()?pYmd(v.fecha):now(),cat:'',motivo:v.motivo||'Vacaciones',stage:v.stage,msgs:[],hist:[]})});
+      S.reqs.push({id:v.id,tipo:'Vacaciones',emp:e.id,fecha:v.fecha,fin:v.fin,min:rjdbDias(v.fecha,v.fin).reduce((n,f)=>n+(pYmd(f).getDay()%6?cuentaVacacion(f):0),0),ts:pYmd(v.fecha)<now()?pYmd(v.fecha):now(),cat:'',motivo:v.motivo||'Vacaciones',stage:v.stage,msgs:[],hist:[]})});
     ligados().forEach(e=>{e.vacUsados=S.reqs.filter(r=>r.tipo==='Vacaciones'&&r.emp===e.id&&r.stage==='aprobada').reduce((n,r)=>n+r.min,0)});
   }
 

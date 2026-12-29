@@ -24,6 +24,8 @@ function diaFestivo(f){
   return base?{nombre:base,tipo:'libre',salida:''}:null;
 }
 function esFestivo(f){ const d=diaFestivo(f); return d&&d.tipo==='libre'?d.nombre:''; }
+/* cuánto descuenta ese día de vacaciones: lo que la empresa regala no se les cuenta */
+function cuentaVacacion(f){ const d=diaFestivo(f); return !d?1:d.tipo==='medio'?0.5:0; }
 function medioDia(f){ const d=diaFestivo(f); return d&&d.tipo==='medio'?d.salida:''; }
 /* la lista editable entre dos fechas */
 function festivosFilas(desde,hasta){
@@ -48,4 +50,4 @@ function festivosDeFilas(extra,filas,desde,hasta){
   });
   return out;
 }
-if(typeof module!=='undefined') module.exports={esFestivo,diaFestivo,medioDia,festivosCargar,festivosFilas,festivosDeFilas};
+if(typeof module!=='undefined') module.exports={esFestivo,diaFestivo,medioDia,festivosCargar,festivosFilas,festivosDeFilas,cuentaVacacion};
