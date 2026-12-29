@@ -891,6 +891,7 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 @media(max-width:760px){.nwk-cols{grid-template-columns:1fr}.nwk-cols>.nwk-nav{position:static;flex-direction:row;flex-wrap:wrap}.nwk-cols>.nwk-nav button{width:auto}}
 .nwk-modo{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.74rem;font-weight:600;background:#eef1ea;color:#223c36}
 .nwk-modo.home{background:#e9f0fe;color:#2b5fc0}.nwk-modo.campo{background:#f1eafc;color:#6b3fb5}.nwk-modo.azul{background:#fff6d6;color:#8a6a00}
+.nwk-modo.home.falta{background:#fdecec;color:#c22f34}
 .nwk-modo.gris{background:none;color:var(--mut)}.nwk-modo.plan{opacity:.5}
 .nwk-falta{color:#c22f34}
 .nwk-horas small.nwk-falta{display:block;font-weight:700}
@@ -962,9 +963,9 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 <div id="toasts"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="../js/core/supabase-config.js"></script>
-<script src="../js/core/festivos.js?v=20261229t"></script>
-<script src="db-equipo.js?v=20261229t"></script>
-<script src="mi-jornada.js?v=20261229t"></script>
+<script src="../js/core/festivos.js?v=20261229u"></script>
+<script src="db-equipo.js?v=20261229u"></script>
+<script src="mi-jornada.js?v=20261229u"></script>
 <script>
 /* ============ utilidades ============ */
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -1198,7 +1199,7 @@ function salidaCalc(id){const e=E(id),h=hoy(id);if(h.ent==null)return null;retur
 function noSalida(id){const h=hoy(id);if(h.ent==null||h.sal!=null)return false;return nowMin()>salidaCalc(id)+S.cfg.margenSalida}
 const scope=()=>(S.role==='jefe'?EMPS.filter(e=>e.jefe===USERS.jefe):EMPS).filter(e=>e.activo!==false);
 const visibleReqs=()=>S.reqs.filter(r=>r.ts<=now()||r.emp===WID());
-function canAct(r){if(S.role==='admin')return r.stage==='jefe'||r.stage==='rh';if(S.role==='jefe')return r.stage==='jefe'&&E(r.emp).jefe===USERS.jefe;if(S.role==='rh')return r.stage==='rh'&&r.emp!==USERS.rh;return false}
+function canAct(r){if(r.tipo==='Home office')return rjApruebaHO(S.role,r.stage,E(r.emp).jefe===USERS.jefe,r.emp===WID());if(S.role==='admin')return r.stage==='jefe'||r.stage==='rh';if(S.role==='jefe')return r.stage==='jefe'&&E(r.emp).jefe===USERS.jefe;if(S.role==='rh')return r.stage==='rh'&&r.emp!==USERS.rh;return false}
 const pendingForMe=()=>visibleReqs().filter(canAct);
 function antig(id){if(!E(id).ingreso)return 0;const i=pYmd(E(id).ingreso),t=pYmd(TODAY);let a=t.getFullYear()-i.getFullYear();if(t<new Date(t.getFullYear(),i.getMonth(),i.getDate()))a--;return a}
 function diasLey(a){if(a<1)return 0;if(a<=5)return 12+(a-1)*2;return 22+Math.floor((a-6)/5)*2}
@@ -1282,7 +1283,7 @@ function wState(){const w=S.w;if(!w.ent)return'sin';if(w.sal)return'fin';if(w.ci
 function nextStep(){return{sin:{k:'ent',t:'Registrar entrada',ic:'in',c:'green'},manana:{k:'ci',t:'Salir a comida',ic:'coffee',c:'amber'},comida:{k:'cf',t:'Regresar de comida',ic:'in',c:'blue'},tarde:{k:'sal',t:'Registrar salida',ic:'door',c:'red'}}[wState()]}
 function zoneNow(){
  const me=ME(),ca=campoAs(WID()),g=window.__rjGps,o=PLACES[0];
- const z=rjZona(g,{campo:(S.w.modo==='campo'||ca)?(S.w.cliente||(ca&&ca.lugar)||''):null,ho:isHO(WID()),hoLocs:me.hoLocs||[],places:PLACES,radioHO:S.cfg.radioHO},rjDistM);
+ const z=rjZona(g,{campo:(S.w.modo==='campo'||ca)?(S.w.cliente||(ca&&ca.lugar)||''):null,ho:checaHO(WID()),hoLocs:me.hoLocs||[],places:PLACES,radioHO:S.cfg.radioHO},rjDistM);
  return Object.assign(z,g?rjLl2Xy(g.lat,g.lng):{x:o.x,y:o.y});
 }
 /* la posición real del celular, en las medidas del mapa */
@@ -1304,7 +1305,7 @@ function doStep(k){
  if(k==='ent'){
   const ca=campoAs(WID()),dd=nowMin()-toMin(me.ent);let modo=S.w.modo;
   if(ca&&!modo){if(dd<-S.cfg.margenCampo){push('Todavía es temprano',`En día de campo puedes registrar tu entrada desde las ${m2h(toMin(me.ent)-S.cfg.margenCampo)}.`,'err');return}modo='campo'}
-  if(!modo)modo=isHO(WID())?'home':'oficina';
+  if(!modo)modo=checaHO(WID())?'home':'oficina';
   const fija=()=>{S.w.modo=modo;if(modo==='campo'&&ca&&!S.w.cliente)S.w.cliente=ca.lugar};
   const lim=modo==='campo'?S.cfg.margenCampo:me.tol;
   if(dd>lim){return justifForm({titulo:`Llegas ${dd} min tarde`,texto:modo==='campo'?`Hoy estás en campo: tu margen de entrada es de ${S.cfg.margenCampo} min (hasta las ${m2h(toMin(me.ent)+S.cfg.margenCampo)}). Para registrar tu entrada necesitas justificar el retardo.`:`Tu horario inicia a las ${me.ent} con ${me.tol} min de tolerancia. Para registrar tu entrada necesitas justificar el retardo.`,okTxt:'Justificar y registrar entrada',onOk:j=>{fija();registrar('ent',z);crearReq('Retardo',WID(),{min:dd,...j});push('Entrada registrada',`${hm(now())} · ${z.lugar}. Tu justificación fue enviada a tu jefe directo.`)}})}
@@ -1321,6 +1322,21 @@ function doStep(k){
  }
 }
 function workedMin(){const w=S.w;if(!w.ent)return 0;let end=w.sal||now();if(w.salTope!=null){const c=new Date(w.ent);c.setHours(0,w.salTope,0,0);if(end>c)end=c}let m=(end-w.ent)/60000;if(w.ci)m-=((w.cf||end)-w.ci)/60000;return Math.max(0,m)}
+const solHO=(id,f=TODAY)=>rjHoSol(S.reqs,id,f);
+/* ¿hoy se checa como home office? programado, avisado sin rechazo, o ya entró así */
+const checaHO=id=>rjEsHO(isHO(id),solHO(id),id===WID()?S.w.modo:null);
+const hoTxt=(id,f)=>{const m=rjHoMarca(isHO(id,f),solHO(id,f));return m?'Home office · '+m:'Home office'};
+/* «Estoy en home office» desde el celular: pide justificación, checa de una vez y queda por autorizar */
+function hoAvisoDlg(){
+ const me=ME();
+ if(diasAbiertos(me).length)return cierreTardio();
+ const z=rjZona(window.__rjGps,{campo:null,ho:true,hoLocs:me.hoLocs||[],places:PLACES,radioHO:S.cfg.radioHO},rjDistM);
+ if(!z.ok)return push('No puedes checar aquí',z.msg,'err');
+ const m=openModal(`<div class="dh">Estoy en home office<button class="btn ghost sm" onclick="closeModal()">${ic('x',16)}</button></div><p class="mut small" style="margin:0 0 14px">Hoy no lo tienes programado. Registras tu entrada ahora y ${me.jefe?'tu jefe directo o RH':'RH'} lo autoriza después.</p><div class="field"><label>Justificación <span style="color:var(--red)">*</span></label><textarea class="inp" id="hoj" placeholder="¿Por qué trabajas hoy desde casa?"></textarea></div><div id="hom" class="small" style="color:var(--red)"></div><button class="btn pri" id="hook" style="width:100%;justify-content:center;margin-top:8px">Enviar y registrar entrada</button>`);
+ $m('#hook').onclick=()=>{const v=$m('#hoj').value.trim();if(v.length<5){$m('#hom').textContent='Escribe la justificación.';return $m('#hoj').focus()}
+  if(!solHO(WID()))crearReq('Home office',WID(),{min:0,motivo:v});
+  closeModal();render();doStep('ent')};
+}
 function campoDlg(){
  const me=ME(),n=nowMin(),d=n-toMin(me.ent);
  if(diasAbiertos(me).length)return cierreTardio();
@@ -1403,10 +1419,10 @@ function wChecar(){
  if(S.sinBase)return wAviso('No se pudo leer tu jornada. Revisa tu conexión y vuelve a abrir.');
  if(!S.cargado)return wAviso('Cargando tu jornada…');
  if(ME().checa==='no')return wAviso('No necesitas checar.');
- const me=ME(),w=S.w,st=wState(),ns=nextStep(),ho=isHO(WID()),z=zoneNow(),d=now();
+ const me=ME(),w=S.w,st=wState(),ns=nextStep(),ho=checaHO(WID()),z=zoneNow(),d=now();
  const zc=S.device!=='vinculado'?`<span class="chip b-red">${ic('phone',13)} Celular no autorizado</span>`:'';
  const caH=campoAs(WID());
- const lc=w.modo==='campo'||caH?`<span class="chip b-purple">${ic('car',13)} En campo</span>`:z.ok?`<span class="chip b-green">${ic('pin',13)} ${z.lugar}${z.dist==null?'':' · '+z.dist+' m'}</span>`:`<span class="chip b-red">${ic('pin',13)} ${z.lugar}${z.dist==null?'':' · '+(z.dist>=1000?(z.dist/1000).toFixed(1)+' km':z.dist+' m')}</span>`;
+ const lc=w.modo==='campo'||caH?`<span class="chip b-purple">${ic('car',13)} En campo</span>`:z.ok?`<span class="chip b-green">${ic('pin',13)} ${z.lugar}${z.dist==null?'':' · '+z.dist+' m'}</span>${rjHoMarca(isHO(WID()),solHO(WID()))?`<span class="chip b-red">${hoTxt(WID(),TODAY)}</span>`:''}`:`<span class="chip b-red">${ic('pin',13)} ${z.lugar}${z.dist==null?'':' · '+(z.dist>=1000?(z.dist/1000).toFixed(1)+' km':z.dist+' m')}</span>`;
  let status='';
  if(st==='sin')status=`Horario ${me.ent} – ${me.sal} · tolerancia ${me.tol} min`;
  else if(st==='fin')status=`Jornada terminada · ${durTxt(workedMin())}`;
@@ -1421,9 +1437,9 @@ function wChecar(){
  <div class="wchips">${lc}${zc}</div>
  ${S.pendJ&&S.pendJ.length?`<div class="alert red small" style="margin-top:10px">${ic('alert',16)}<div>Tienes ${S.pendJ.length===1?'una justificación pendiente':S.pendJ.length+' justificaciones pendientes'}: <b>${esc(S.pendJ[0].titulo)}</b>. <a href="#" onclick="event.preventDefault();openPendJ()">Justificar ahora</a></div></div>`:''}
  ${caH&&!w.ent?`<div class="alert small" style="margin-top:10px;background:#f7f3ff;border-color:#e2d6fb;color:#5b3aa8">${ic('car',16)}<div>Hoy tienes <b>día en campo</b> (asignado por ${caH.origen==='trab'?'ti':'RH'}): <b>${esc(caH.lugar)}</b>${caH.nota?' · '+esc(caH.nota):''}. Puedes registrar tu entrada desde donde estés; se guarda la ubicación donde checas.</div></div>`:''}
- ${ho&&w.modo!=='campo'&&!caH?`<div class="alert blue small" style="margin-top:10px">${ic('laptop',16)}<div>Hoy tienes <b>home office</b> (asignado por RH). Checa desde una de tus ubicaciones registradas.</div></div>`:''}
+ ${ho&&w.modo!=='campo'&&!caH?`<div class="alert blue small" style="margin-top:10px">${ic('laptop',16)}<div>Hoy tienes <b>home office</b>${isHO(WID())?' (asignado por RH)':''}. Checa desde una de tus ubicaciones registradas.</div></div>`:''}
  <div class="pc wclk"><div class="lbl">Hora</div><div class="clock" id="clk">${hms(d)}</div><div class="wstat">${status}</div>${sched}${st!=='fin'?wDayLine(me):''}
- ${ns?`<div class="bbring ${S._okShow?'':'breathe'}"><button class="bigbtn ${ns.c}" onclick="checarAnim('${ns.k}')">${ic(ns.ic,34)}${ns.t}</button>${wOkHtml()}</div>${st==='sin'&&!caH&&!ho?`<button class="btn wcampo" onclick="campoDlg()">${ic('car',17)} Hoy estoy en campo</button>`:''}${st==='manana'?`<button class="btn wcampo" onclick="doStep('sal')">${ic('door',17)} Registrar salida sin comida</button>`:''}`:S._okShow&&Date.now()<S._okShow.until?`<div class="bbring">${wOkHtml()}</div>`:`<div style="padding:26px 0 10px">${ic('check',44)}<div class="b" style="margin-top:6px">¡Listo por hoy!</div></div>`}
+ ${ns?`<div class="bbring ${S._okShow?'':'breathe'}"><button class="bigbtn ${ns.c}" onclick="checarAnim('${ns.k}')">${ic(ns.ic,34)}${ns.t}</button>${wOkHtml()}</div>${st==='sin'&&!caH&&!ho?`<button class="btn wcampo" onclick="campoDlg()">${ic('car',17)} Hoy estoy en campo</button>`:''}${st==='sin'&&!caH&&!ho&&!solHO(WID())?`<button class="btn wcampo" onclick="hoAvisoDlg()">${ic('laptop',17)} Estoy en home office</button>`:''}${st==='manana'?`<button class="btn wcampo" onclick="doStep('sal')">${ic('door',17)} Registrar salida sin comida</button>`:''}`:S._okShow&&Date.now()<S._okShow.until?`<div class="bbring">${wOkHtml()}</div>`:`<div style="padding:26px 0 10px">${ic('check',44)}<div class="b" style="margin-top:6px">¡Listo por hoy!</div></div>`}
  </div>${campo}${comida}${recCard()}`;
 }
 function recCard(){
@@ -1503,7 +1519,9 @@ function vacCheck(){const a=document.getElementById('vi').value,b=document.getEl
 function vacCalc(){const r=vacCheck(),el=document.getElementById('vmsg');el.style.color=r.err?'var(--red)':'#1b7a4c';el.textContent=r.err||`${r.n} días hábiles · quedarían ${vacSaldo(WID()).disp-r.n} disponibles.`}
 function vacSend(){const r=vacCheck();if(r.err)return vacCalc();crearReq('Vacaciones',WID(),{fecha:r.a,fin:r.b,min:r.n,motivo:'Vacaciones',cat:'Vacaciones',expl:''});closeModal();render();push('Solicitud enviada',`${r.n} días de vacaciones. Pasa a tu jefe directo y luego a RH.`)}
 function tracker(r,compact){
- const e=E(r.emp),hasJ=!!e.jefe;const st=r.stage,rej=st==='rechazada',lastRej=rej?(r.hist.some(h=>h.acc.includes('Rechazó (jefe')))?'jefe':'rh':null;
+ const e=E(r.emp),hasJ=!!e.jefe;const st=r.stage,rej=st==='rechazada';
+ if(r.tipo==='Home office')return `<div class="trk"><div class="st ok"><div class="dot">✓</div>Enviada</div><div class="ln ok"></div><div class="st ${st==='aprobada'?'ok':rej?'no':'cur'}"><div class="dot">${st==='aprobada'?'✓':rej?'✕':2}</div>${st==='aprobada'?'Autorizada':rej?'No autorizada':hasJ?'Jefe o RH':'RH'}</div></div>`;
+ const lastRej=rej?(r.hist.some(h=>h.acc.includes('Rechazó (jefe')))?'jefe':'rh':null;
  const s1=hasJ?(st==='jefe'?'cur':rej&&lastRej==='jefe'?'no':'ok'):'skip';
  const s2=st==='rh'?'cur':(st==='aprobada'?'ok':rej&&lastRej==='rh'?'no':'');
  const s3=st==='aprobada'?'ok':rej?'no':'';
@@ -1876,7 +1894,7 @@ function faltaPorTarde(e,f,reg){
  return reg.ent>debia+Math.max(margen,S.cfg.faltaMin)&&!incAprob(e.id,f,'Retardo')&&!incAprob(e.id,f,'Justificación de falta');
 }
 function diaDe(e,f){
- const hhmm=m=>m==null?'—':pad(Math.floor(m/60))+':'+pad(m%60), lugar=(modo,cli)=>modo==='campo'?'En campo'+(cli?' · '+esc(cli):''):modo==='home'?'Home office':'En oficina';
+ const hhmm=m=>m==null?'—':pad(Math.floor(m/60))+':'+pad(m%60), lugar=(modo,cli)=>modo==='campo'?'En campo'+(cli?' · '+esc(cli):''):modo==='home'?hoTxt(e.id,f):'En oficina';
  const t=f===TODAY?turnoHoy(e):turnoDia(e,f), debia=t&&t.ent?t.ent:e.ent, sale=t&&t.sal?t.sal:e.sal;
  const r=(o,c,txt,det,corto)=>({e,o,c,txt,det,corto});
  if(vacEn(e,f))return r(5,'azul','Vacaciones','','Vac');
@@ -1907,7 +1925,7 @@ function modoDe(e,f){
  if(vacEn(e,f))return['Vacaciones','azul'];
  const reg=regDe(e,f);
  const MOD={campo:['En campo','campo'],home:['Home office','home'],oficina:['Oficina','ofi']};
- if(reg&&reg.ent!=null){const m=MOD[reg.modo]||MOD.oficina;return reg.modo==='campo'&&reg.cliente?[m[0]+' · '+esc(reg.cliente),m[1]]:m}
+ if(reg&&reg.ent!=null){const m=reg.modo==='home'?[hoTxt(e.id,f),rjHoMarca(isHO(e.id,f),solHO(e.id,f))?'home falta':'home']:MOD[reg.modo]||MOD.oficina;return reg.modo==='campo'&&reg.cliente?[m[0]+' · '+esc(reg.cliente),m[1]]:m}
  if(!laborable(e,f))return[esFestivo(f)?'Festivo':'Descanso','gris'];
  const m=campoAs(e.id,f)?MOD.campo:isHO(e.id,f)?MOD.home:MOD.oficina;
  return[m[0],m[1]+' plan']; /* aún no checa: se muestra dónde le toca, atenuado */
@@ -1977,7 +1995,7 @@ function vAsis(){
  const fila=e=>{let h,s,a,lugar;
   if(esHoy){h=hoy(e.id);s=estadoHoy(e.id);a=ahora(e.id);lugar=h.ent!=null?h.lugar:null}
   else{const r=S.recs.find(x=>x.emp===e.id&&x.f===dia),b=turnoDia(e,dia);h=r?{ent:r.ent,ci:r.ci,cf:r.cf,sal:r.sal,modo:r.modo,cliente:r.cliente}:{};s=r?(r.ent>toMin(b.ent)+(r.modo==='campo'?S.cfg.margenCampo:e.tol)?(incAprob(e.id,dia,'Retardo')?'justificado':'retardo'):'puntual'):vacEn(e,dia)?'vacaciones':b?(incAprob(e.id,dia,'Justificación de falta')?'fjust':'falta'):'descanso';a=null;lugar=r?(r.modo==='campo'?'Campo':r.modo==='home'?'Home office':'Oficina Nuwek'):null}
-  const hc=asisCeldas(e,h,esHoy?null:dia),mod=h.modo==='campo'?'<span class="badge b-purple">Campo</span>':h.modo==='home'?'<span class="badge b-blue">Home office</span>':h.modo?'<span class="badge b-gray">Oficina</span>':esHoy&&isHO(e.id)?'<span class="badge b-blue">Home office</span>':'—';
+  const hc=asisCeldas(e,h,esHoy?null:dia),mod=h.modo==='campo'?'<span class="badge b-purple">Campo</span>':h.modo==='home'?`<span class="badge ${rjHoMarca(isHO(e.id,dia),solHO(e.id,dia))?'b-red':'b-blue'}">${hoTxt(e.id,dia)}</span>`:h.modo?'<span class="badge b-gray">Oficina</span>':esHoy&&isHO(e.id)?'<span class="badge b-blue">Home office</span>':'—';
   const sal=h.sal!=null?hc.sal:esHoy&&noSalida(e.id)?'<span class="badge b-red">No registrada</span>':!esHoy&&h.ent!=null?'<span class="badge b-red">No registrada</span>':'—';
   const est=s==='descanso'?'<span class="badge b-gray">Descanso</span>':estBadge(s);
   return `<tr class="click" onclick="ficha('${e.id}','asistencias')"><td><div class="row" style="flex-wrap:nowrap">${av(e,34)}<div><b>${e.nombre}</b><div class="small mut">${e.puesto} · ${e.area}</div></div></div></td><td>${mod}</td><td>${hc.ent}</td><td>${hc.ci}</td><td>${hc.cf}</td><td>${sal}</td><td class="small">${lugar?esc(lugar)+(esHoy&&h.dist!=null?' · '+h.dist+' m':''):'—'}${h.modo==='campo'&&h.cliente?'<div class="mut">'+esc(h.cliente)+'</div>':''}</td><td>${est}</td>${esHoy?`<td><span class="badge ${ahoraBadge(a)}">${a}</span></td>`:''}</tr>`};
@@ -2207,8 +2225,8 @@ function caGuardar(id){
 }
 function caQuitar(id){const i=S.campoAsig.findIndex(x=>x.id===id),a=S.campoAsig[i],e=E(a.emp);if(a.origen==='trab'||caEntrada(a))return toast('Ya registró su entrada ese día: el día en campo no se puede quitar.');S.campoAsig.splice(i,1);log('Campo',`Quitó el día en campo de ${e.nombre} · ${fDia(a.f)}`);avisoW(e.id,'Se quitó tu día en campo',`${fDia(a.f)} · ese día checas normal en la oficina.`,'warn','checar');closeModal();render();toast('Día en campo quitado.')}
 function msgDlg(id){const e=E(id);openModal(`<div class="dh">Mensaje a ${e.nombre}<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db"><div class="field"><label>Mensaje (notificación push${' · WhatsApp en fase 3'})</label><textarea class="inp" id="mm">Hola ${e.nombre.split(' ')[0]}, no has registrado tu salida, por favor regístrala.</textarea></div></div><div class="df"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn pri" onclick="const v=document.getElementById('mm').value;log('Mensaje','A '+'${e.nombre}: '+v);closeModal();toast('Notificación enviada a ${e.nombre}')">${ic('send',15)} Enviar</button></div>`)}
-const tipoCol={'Retardo':'b-amber','Exceso de comida':'b-amber','Exceso de receso':'b-blue','Vacaciones':'b-green','Cierre tardío':'b-red','Salida anticipada':'b-purple','Justificación de falta':'b-gray'};
-const ETAPA=r=>({jefe:['Jefe directo','var(--st-late)'],rh:['RH','var(--st-vac)'],aprobada:['Aprobada','var(--st-ok)'],rechazada:['Rechazada','var(--st-abs)']}[r.stage]);
+const tipoCol={'Retardo':'b-amber','Exceso de comida':'b-amber','Exceso de receso':'b-blue','Vacaciones':'b-green','Cierre tardío':'b-red','Salida anticipada':'b-purple','Justificación de falta':'b-gray','Home office':'b-blue'};
+const ETAPA=r=>r.tipo==='Home office'&&(r.stage==='jefe'||r.stage==='rh')?['Por autorizar','var(--st-late)']:({jefe:['Jefe directo','var(--st-late)'],rh:['RH','var(--st-vac)'],aprobada:['Aprobada','var(--st-ok)'],rechazada:['Rechazada','var(--st-abs)']}[r.stage]);
 const esSalida=r=>r.tipo==='Cierre tardío'||r.tipo==='Salida no registrada';
 const lunDe=f=>{const d=pYmd(f),w=(d.getDay()+6)%7;return addD(f,-w)};
 const semCerradaF=f=>!!semFirmas(f).rh;
@@ -2261,7 +2279,7 @@ function incDetalle(r){const e=E(r.emp),lm=msgsV(r).slice(-1)[0]||null;
  ${esSalida(r)?`<div class="salbox"><div><span class="lbl">Original</span>Sin salida</div><div><span class="lbl">Indicada</span>${((r.extra||'').match(/Hora indicada: (\d\d:\d\d)/)||[])[1]||'—'}</div><div style="grid-column:1/-1"><span class="lbl">Hora real (corregida)</span>${r.salReal?`<b style="color:var(--emerald)">${r.salReal}</b><div class="small mut">${esc(r.salQuien)} · ${esc(r.salFuente||'')}</div>`:'<span class="mut">Sin corregir</span>'}</div></div>`:r.extra?`<div class="small" style="margin-top:8px">${ic('clock',13)} ${esc(r.extra)}</div>`:''}${r.comp?`<div class="small" style="margin-top:8px">${ic('file',13)} Comprobante: <u>${esc(r.comp)}</u></div>`:''}
  <div class="small mut" style="margin-top:10px">${esc(e.puesto)} · Jefe: ${e.jefe?esc(E(e.jefe).nombre):'sin jefe directo (va a RH)'}</div>
  ${lm?`<div class="bub ${lm.from===r.emp?'':'me'}" style="margin-top:12px;max-width:100%"><small>Último mensaje · ${esc(lm.quien)} · ${fTs(lm.t)}</small>${esc(lm.texto)}</div>`:''}</div>`;
- const evid=`<div class="icol"><div class="icolh">Evidencia</div>${r.img?`<img class="ievimg" src="${r.img}" onclick="verImg('${r.id}')" alt="Foto de la incidencia" title="Ver foto"><div class="small mut" style="margin-top:6px">${ic('file',13)} ${esc(r.imgName||'Foto de la incidencia')}</div>`:r.tipo==='Vacaciones'?'<div class="ievno">No requiere evidencia</div>':`<div class="ievno" style="color:var(--red)">${ic('alert',16)} Sin foto de evidencia</div>`}</div>`;
+ const evid=`<div class="icol"><div class="icolh">Evidencia</div>${r.img?`<img class="ievimg" src="${r.img}" onclick="verImg('${r.id}')" alt="Foto de la incidencia" title="Ver foto"><div class="small mut" style="margin-top:6px">${ic('file',13)} ${esc(r.imgName||'Foto de la incidencia')}</div>`:r.tipo==='Vacaciones'||r.tipo==='Home office'?'<div class="ievno">No requiere evidencia</div>':`<div class="ievno" style="color:var(--red)">${ic('alert',16)} Sin foto de evidencia</div>`}</div>`;
  const est=`<div class="icol iest"><div class="icolh">Estado</div>${tracker(r,true)}${rechNota(r)}
  <div class="lbl" style="margin-top:10px">Historial de decisiones</div><div class="hist">${r.hist.map(h=>`<div><b>${fTs(h.t)}</b> · ${esc(h.quien)} — ${esc(h.acc)}${h.c?` <i>“${esc(h.c)}”</i>`:''}</div>`).join('')}</div>
  <div class="iacc">${esSalida(r)?salAcc(r):incAcc(r)}</div></div>`;
@@ -2285,7 +2303,7 @@ function vAprob(){
  if(S.incEmp&&!gente.find(e=>e.id===S.incEmp))S.incEmp='';
  const sel=S.incEmp?E(S.incEmp):null,mine=sel?list.filter(r=>r.emp===sel.id):[];
  const fila=r=>{const op=S.incOpen===r.id,x=ETAPA(r),nm=r.msgs.some(m=>mNuevoS(m,r.emp));return `<div class="ii ${op?'op':''}"><div class="iirow" onclick="S.incOpen=S.incOpen==='${r.id}'?null:'${r.id}';render()"><div class="iitop"><span class="chev">${op?'▾':'▸'}</span>${sel?'':`<span class="nwk-quien">${av(E(r.emp),24)}${E(r.emp).nombre}</span>`}<b class="iname"><i class="tdotc ${tipoCol[r.tipo]||'b-gray'}"></i>${r.tipo}</b><span class="ifecha">${fecha(r)}</span>${nm?'<span class="ndot" title="Mensaje nuevo"></span>':''}<span class="ipill" style="--pc:${x[1]}">${x[0]}</span></div></div>${op?`<div class="iidet">${incDetalle(r)}</div>`:''}</div>`};
- return `<div class="head"><div><h1>Incidencias</h1><div class="sub">Retardos, excesos, cierres tardíos y vacaciones. Doble aprobación: primero el jefe directo y después RH. El rechazo exige comentario.</div></div></div>
+ return `<div class="head"><div><h1>Incidencias</h1><div class="sub">Retardos, excesos, cierres tardíos, vacaciones y home office. Doble aprobación (jefe directo y RH); home office solo necesita una. El rechazo exige comentario.</div></div></div>
  <div class="tabs2">${tabs.map(t=>`<button class="${S.aprobTab===t[0]?'on':''}" onclick="S.aprobTab='${t[0]}';S.incOpen=null;render()">${t[1]}</button>`).join('')}</div>
  <div class="row nwk-barra"><span class="small mut">${list.length} incidencia${list.length===1?'':'s'} de ${gente.length} persona${gente.length===1?'':'s'}</span><span class="grow"></span><select class="inp" style="width:auto" onchange="S.incTipo=this.value;render()"><option value="">Todos los tipos</option>${tipos.map(t=>`<option ${S.incTipo===t?'selected':''}>${t}</option>`).join('')}</select><select class="inp" style="width:auto" onchange="S.incEmp=this.value;S.incOpen=null;render()"><option value="">Todas las personas</option>${gente.map(e=>`<option value="${e.id}" ${S.incEmp===e.id?'selected':''}>${esc(e.nombre)} (${list.filter(r=>r.emp===e.id).length})</option>`).join('')}</select></div>
  <div class="card iright">${(sel?mine:list).map(fila).join('')||`<div class="iempty">${ic('check',34)}<b>Sin incidencias</b><div class="small mut">No hay nada en esta sección con los filtros elegidos.</div></div>`}</div>`;
@@ -2342,9 +2360,10 @@ function chatDlg(id){
   if(!isW)avisoW(r.emp,`Mensaje de ${u.nombre.split(' ')[0]} (${ROLN[S.role]})`,v.length>90?v.slice(0,90)+'…':v,'',r.corte?'corte':'just',!r.corte);
   render();chatDlg(id);if(!isW)toast(`Mensaje enviado a ${e.nombre}. Le llega como notificación y puede responder.`)};
 }
-function aprobar(id){const r=S.reqs.find(x=>x.id===id),u=curUser();if(!horaOk(r))return toast('Primero aprueba o rechaza la hora de salida indicada por el trabajador.');if(r.stage==='jefe'){r.stage='rh';r.hist.push({t:now(),quien:u.nombre,acc:'Aprobó (jefe directo)'})}else{r.stage='aprobada';r.hist.push({t:now(),quien:u.nombre,acc:'Aprobó (RH)'});if(r.tipo==='Vacaciones')E(r.emp).vacUsados+=r.min}
+function aprobar(id){const r=S.reqs.find(x=>x.id===id),u=curUser();if(!horaOk(r))return toast('Primero aprueba o rechaza la hora de salida indicada por el trabajador.');if(r.tipo==='Home office'){r.stage='aprobada';r.hist.push({t:now(),quien:u.nombre,acc:'Autorizó'});S.hoDays[r.emp]=[...new Set([...(S.hoDays[r.emp]||[]),r.fecha])].sort()}
+ else if(r.stage==='jefe'){r.stage='rh';r.hist.push({t:now(),quien:u.nombre,acc:'Aprobó (jefe directo)'})}else{r.stage='aprobada';r.hist.push({t:now(),quien:u.nombre,acc:'Aprobó (RH)'});if(r.tipo==='Vacaciones')E(r.emp).vacUsados+=r.min}
  log('Aprobación',`${r.hist[r.hist.length-1].acc}: ${r.tipo} de ${E(r.emp).nombre} · ${fDia(r.fecha)}`);
- {const vac=r.tipo==='Vacaciones',fch=fDia(r.fecha)+(r.fin&&r.fin!==r.fecha?' – '+fDia(r.fin):'');avisoW(r.emp,r.stage==='rh'?`Tu jefe aprobó tu ${vac?'solicitud de vacaciones':r.tipo.toLowerCase()}`:vac?'Vacaciones aprobadas':`${r.tipo} aprobado por RH`,r.stage==='rh'?`${fch}. Ahora la revisa RH.`:vac?`${fch} · ${r.min} días. ¡Disfrútalas!`:`${fch}. Quedó justificada.`,'','just')}
+ {const vac=r.tipo==='Vacaciones',fch=fDia(r.fecha)+(r.fin&&r.fin!==r.fecha?' – '+fDia(r.fin):'');avisoW(r.emp,r.stage==='rh'?`Tu jefe aprobó tu ${vac?'solicitud de vacaciones':r.tipo.toLowerCase()}`:vac?'Vacaciones aprobadas':r.tipo==='Home office'?'Home office autorizado':`${r.tipo} aprobado por RH`,r.stage==='rh'?`${fch}. Ahora la revisa RH.`:r.tipo==='Home office'?`${fch}. Tu día quedó como home office.`:vac?`${fch} · ${r.min} días. ¡Disfrútalas!`:`${fch}. Quedó justificada.`,'','just')}
  render();toast(`${r.tipo} de ${E(r.emp).nombre}: ${r.stage==='rh'?'pasa a RH':'aprobada'}. Se notificó al trabajador.`)}
 function rechazar(id){const r=S.reqs.find(x=>x.id===id);openModal(`<div class="dh">Rechazar ${r.tipo.toLowerCase()}<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db"><p class="mut" style="margin-top:0">${E(r.emp).nombre} · ${fDia(r.fecha)}. El comentario es obligatorio y lo verá el trabajador.</p><textarea class="inp" id="rc" placeholder="Motivo del rechazo"></textarea></div><div class="df"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn red" id="rok">Rechazar</button></div>`);
  $m('#rok').onclick=()=>{const v=$m('#rc').value.trim();if(!v)return $m('#rc').focus();const etapa=r.stage==='jefe'?'jefe directo':'RH';r.stage='rechazada';r.hist.push({t:now(),quien:curUser().nombre,acc:`Rechazó (${etapa})`,c:v});avisoW(r.emp,`Rechazaron tu ${r.tipo==='Vacaciones'?'solicitud de vacaciones':r.tipo.toLowerCase()}`,`${fDia(r.fecha)} · ${etapa}: “${v}”`,'err','just');log('Aprobación',`Rechazó (${etapa}) ${r.tipo} de ${E(r.emp).nombre}: "${v}"`);closeModal();render();toast('Solicitud rechazada. Se notificó al trabajador.')}}

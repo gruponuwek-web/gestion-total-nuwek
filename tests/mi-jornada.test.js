@@ -43,3 +43,27 @@ test('el diseño del celular no esconde la capa de Jornadas',()=>{
   const regla=css.split('\n').find(l=>l.startsWith('body.mv-on>*:not(')&&l.includes('display:none'));
   assert.ok(regla.includes(':not(#mv-jr)'));
 });
+
+const {rjHoSol,rjEsHO,rjHoMarca,rjApruebaHO}=require('../registro-jornada/mi-jornada.js');
+const sol=stage=>({tipo:'Home office',emp:'c_beto',fecha:'2027-01-04',stage});
+test('el aviso de home office es del día y de la persona',()=>{
+  const l=[sol('jefe')];
+  assert.equal(rjHoSol(l,'c_beto','2027-01-04'),l[0]);
+  assert.equal(rjHoSol(l,'c_beto','2027-01-05'),null); assert.equal(rjHoSol(l,'c_eva','2027-01-04'),null);
+});
+test('se checa como home office mientras no lo rechacen, y quien ya entró puede cerrar su día',()=>{
+  assert.equal(rjEsHO(false,null,null),false); assert.equal(rjEsHO(true,null,null),true);
+  assert.equal(rjEsHO(false,sol('jefe'),null),true); assert.equal(rjEsHO(false,sol('rechazada'),null),false);
+  assert.equal(rjEsHO(false,sol('rechazada'),'home'),true);
+});
+test('el día queda por autorizar o no autorizado',()=>{
+  assert.equal(rjHoMarca(false,sol('jefe')),'por autorizar'); assert.equal(rjHoMarca(false,sol('rechazada')),'no autorizado');
+  assert.equal(rjHoMarca(false,sol('aprobada')),''); assert.equal(rjHoMarca(false,null),''); assert.equal(rjHoMarca(true,sol('rechazada')),'');
+});
+test('basta una aprobación: su jefe o RH, nunca la propia persona',()=>{
+  const p=(rol,esJefe,propio,stage)=>rjApruebaHO(rol,stage||'jefe',esJefe,propio);
+  assert.equal(p('jefe',true),true); assert.equal(p('jefe',false),false);
+  assert.equal(p('rh',false),true); assert.equal(p('admin',false),true);
+  assert.equal(p('rh',false,true),false); assert.equal(p('trabajador',false),false);
+  assert.equal(p('admin',false,false,'aprobada'),false);
+});

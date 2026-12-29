@@ -26,7 +26,12 @@ function rjZona(gps,o,dist){
     msg:of?`Estás fuera de la geocerca de ${of.x.nombre}: a ${lejos(of.d)} (radio permitido ${of.x.radio} m).`:'No hay una oficina registrada en Geocercas.'};
 }
 function rjRecesoMin(l){ return Math.round((l||[]).reduce((t,r)=>t+(r.fin?(r.fin-r.ini)/60000:0),0)); }
-if(typeof module!=='undefined') module.exports={rjRol,rjZona,rjRecesoMin};
+/* home office avisado desde el celular: se checa de una vez y se autoriza después (una sola aprobación) */
+function rjHoSol(reqs,emp,f){ return reqs.find(r=>r.tipo==='Home office'&&r.emp===emp&&r.fecha===f)||null; }
+function rjEsHO(programado,sol,modo){ return !!(programado||modo==='home'||(sol&&sol.stage!=='rechazada')); }
+function rjHoMarca(programado,sol){ return programado||!sol||sol.stage==='aprobada'?'':sol.stage==='rechazada'?'no autorizado':'por autorizar'; }
+function rjApruebaHO(rol,stage,esSuJefe,esPropio){ return (stage==='jefe'||stage==='rh')&&!esPropio&&(rol==='admin'||rol==='rh'||(rol==='jefe'&&!!esSuJefe)); }
+if(typeof module!=='undefined') module.exports={rjRol,rjZona,rjRecesoMin,rjHoSol,rjEsHO,rjHoMarca,rjApruebaHO};
 
 /* ---------------- unión con la pantalla ---------------- */
 if(typeof window!=='undefined'&&typeof document!=='undefined'){
