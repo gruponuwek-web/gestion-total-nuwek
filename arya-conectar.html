@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Conectar calendario a Arya</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:420px;margin:60px auto;padding:0 20px;text-align:center}button{font:600 16px system-ui;background:#223c36;color:#fff;border:0;border-radius:12px;padding:14px 22px;cursor:pointer}#msg{margin-top:18px}</style>
+</head><body>
+<h1>Arya y tu calendario</h1>
+<p>Se hace una sola vez. Arya solo puede <b>leer</b> tus eventos.</p>
+<button id="ok">Conectar mi calendario</button>
+<div id="msg" role="status"></div>
+<script>
+const FN='https://wxxuxaodpikkelrjkacs.supabase.co/functions/v1/arya';
+const msg=t=>{document.getElementById('msg').textContent=t};
+document.getElementById('ok').onclick=()=>{
+  if(!window.google) return msg('Google aún no carga. Espera un momento y vuelve a tocar.');
+  google.accounts.oauth2.initCodeClient({
+    client_id:'750897224529-ubbga1c9ioo28s2lh8a30l637c187lcn.apps.googleusercontent.com',
+    scope:'https://www.googleapis.com/auth/calendar.readonly', ux_mode:'popup',
+    callback:async r=>{
+      if(!r.code) return msg('No se dio el permiso.');
+      msg('Conectando…');
+      try{
+        const res=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'conectar',code:r.code})});
+        const d=await res.json();
+        msg(res.ok?'✅ Listo: Arya ya lee '+d.email:'No se pudo: '+(d.error||res.status));
+      }catch(e){ msg('No se pudo llegar a la función «arya». ¿Ya está publicada en Supabase?'); }
+    }
+  }).requestCode();
+};
+</script>
+</body></html>
