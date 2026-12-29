@@ -236,7 +236,7 @@ function cobNotifToast(msg,payId){
     if(typeof document==='undefined'||!document.createElement) return;
     const t=document.createElement('div'); t.className='nf-toast'; t.textContent=msg;
     t.onclick=()=>{ t.remove(); goCobInv(payId); };
-    if(typeof notifRoot==='function') notifRoot().appendChild(t);
+    if(typeof avisoRoot==='function') avisoRoot().appendChild(t);
     setTimeout(()=>t.remove(),6000);
   }catch(_){}
 }

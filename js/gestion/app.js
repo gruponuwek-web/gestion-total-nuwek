@@ -3601,6 +3601,8 @@ setInterval(()=>{ if(session&&!document.hidden){ nextBtnUpdate(); if(nextOpen) n
 /* ================== NOTIFICACIONES (@menciones) ================== */
 let notifOpen=false, notifSeen=null;
 function pendingMentions(){ return (store.d.comments||[]).filter(cm=>(cm.mentions||[]).includes(currentUser)&&!(cm.readBy||[]).includes(currentUser)&&cm.userId!==currentUser&&store.task(cm.taskId)).sort((a,b)=>a.ts<b.ts?1:-1); }
+/* avisos que aparecen y se van: siempre al centro de la pantalla */
+function avisoRoot(){ let r=document.getElementById('aviso-root'); if(!r){ r=document.createElement('div'); r.id='aviso-root'; document.body.appendChild(r); } return r; }
 function notifRoot(){ let r=document.getElementById('notif-root'); if(!r){ r=document.createElement('div'); r.id='notif-root'; document.body.appendChild(r); } return r; }
 function notifAvatar(p){ p=p||{}; return p.photo?`<span class="nf-av" style="background-image:url('${p.photo}')"></span>`:`<span class="nf-av" style="background:${p.color||'#3f7d6e'}">${mdEsc((p.name||'?')[0])}</span>`; }
 /* respuestas del cliente a una sesión: avisan al responsable, a los participantes y al responsable de la tarea */
@@ -3638,7 +3640,7 @@ function notifUpdate(){
     <button class="nf-fab${fresh.length?' pulse':''}" onclick="event.stopPropagation();toggleNotif()" title="${list.length?list.length+' pendiente(s) por atender':'Nada pendiente'} (F9)">${notifAvatar(me)}${list.length?`<span class="nf-badge">${list.length>99?'99+':list.length}</span>`:''}</button>`;
   if(fresh.length){ const f=fresh[0]; if(f.type==='q'){ notifToast('🔑 '+f.p.name+' ('+f.c.name+') pidió recuperar su código',f.tid); } else if(f.type==='r'){ notifToast('🔔 Ya te toca «'+f.s.name+'» (terminó «'+(f.tu.predName||'la anterior')+'»)',f.tid,f.s.id); } else if(f.type==='c'){ notifToast('El cliente '+(f.last.estado==='confirmado'?'confirmó':f.last.estado==='cancelado'?'canceló':'pidió reprogramar')+' «'+f.s.name+'»',f.tid,f.s.id); } else if(f.type==='cob'&&typeof cobNotifToast==='function'){ cobNotifToast('🔔 '+f.x.cliente+': '+f.label+' · '+money(f.x.monto),f.x.payId); } else { const who=store.person(f.type==='m'?f.cm.userId:f.by).name||'Alguien'; notifToast(f.type==='m'?(who+' te mencionó en «'+store.task(f.tid).name+'»'):(who+' te agregó como participante en «'+f.s.name+'»'), f.tid, f.type==='m'?undefined:f.s.id); } }
 }
-function notifToast(msg,tid,sid){ const t=document.createElement('div'); t.className='nf-toast'; t.textContent='👋 '+msg; t.onclick=()=>{ t.remove(); goNotif(tid,sid); }; notifRoot().appendChild(t); setTimeout(()=>t.remove(),6000); }
+function notifToast(msg,tid,sid){ const t=document.createElement('div'); t.className='nf-toast'; t.textContent='👋 '+msg; t.onclick=()=>{ t.remove(); goNotif(tid,sid); }; avisoRoot().appendChild(t); setTimeout(()=>t.remove(),6000); }
 function toggleNotif(){ notifOpen=!notifOpen; if(notifOpen) fabFront('nf'); notifUpdate(); }
 /* F7 (Arya), F8 (minuta) y F9 (pendientes): solo uno abierto a la vez, y el abierto queda al frente de los otros botones */
 function fabFront(k){
@@ -5768,7 +5770,7 @@ function copyTaskLink(id){ const url=taskShareUrl(id);
   const done=()=>shareToast('🔗 Link copiado. Cualquiera puede ver la tarea; para editar debe iniciar sesión.');
   if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done,()=>prompt('Copia el link:',url));
   else prompt('Copia el link:',url); }
-function shareToast(msg){ const t=document.createElement('div'); t.className='nf-toast'; t.textContent=msg; notifRoot().appendChild(t); setTimeout(()=>t.remove(),4500); }
+function shareToast(msg){ const t=document.createElement('div'); t.className='nf-toast'; t.textContent=msg; avisoRoot().appendChild(t); setTimeout(()=>t.remove(),4500); }
 function takeShareHash(){   // lee el id del hash y quita el link de la barra de direcciones
   const m=(location.hash||'').match(/^#\/tarea\/(.+)$/); if(!m) return null;
   let id=m[1]; try{ id=decodeURIComponent(id); }catch(_){} const pr=id.split('/'); id=pr[0]; shareSubHint=pr[1]||null;
