@@ -463,12 +463,12 @@ function chShowRange(rid){
 }
 function chCommand(txt){
   const cmd=txt.trim().split(/\s+/)[0].toLowerCase(); const ts=new Date().toISOString(); let body='';
-  if(cmd==='/equipo'&&isDireccion()&&typeof chPlaticar==='function'){ chPlaticar('/equipo'); return; }
+  if(['/equipo','/midia','/mañana','/manana'].includes(cmd)&&isDireccion()&&typeof chPlaticar==='function'){ chPlaticar(cmd); return; }
   if(cmd==='/now'){ const r=chNow(chNowItems(),Date.now()); body=r.empty?'<b>/now</b><br>Hoy no tienes actividades con hora. Día libre para lo importante.':'<b>/now</b> · '+chHora(ts)+'<br>'+r.lines.map(x=>({prev:'⏮ ',cur:'▶️ ',next:'⏭ ',gap:'☕ ',later:'· '}[x.k]||'')+chEsc(x.text)).join('<br>'); }
   else if(cmd==='/daily'||cmd==='/bt') body=chBriefCmd(cmd);
   else if(cmd==='/encargos') body=chEncargosCmd();
   else if(cmd==='/pendientes') body=chPendientes(txt.trim().slice(cmd.length).trim());
-  else body='No conozco ese comando. Tengo: <b>/daily</b>, <b>/bt</b>, <b>/now</b>, <b>/pendientes nombre</b>, <b>/encargos</b> y <b>/equipo</b>.';
+  else body='No conozco ese comando. Tengo: <b>/daily</b>, <b>/bt</b>, <b>/now</b>, <b>/pendientes nombre</b>, <b>/encargos</b>, <b>/midia</b>, <b>/mañana</b> y <b>/equipo</b>.';
   chS.replies.push({id:'r'+Date.now(),ts,cmd:txt.trim(),html:body});
 }
 /* ---------------- Grupos: crear, miembros, quién lo leyó ---------------- */

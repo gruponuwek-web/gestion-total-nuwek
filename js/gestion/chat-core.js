@@ -122,7 +122,7 @@ function chIsGroup(id){ return /^g_/.test(String(id||'')); }
 /* No leídos: directos (para=yo sin leido_ts) y de grupo (de otro, sin mi marca en leidos). */
 function chUnread(msgs,me){ return (msgs||[]).filter(m=>{ if(m.eliminado) return false; if(chIsGroup(m.para)) return m.de!==me&&!(m.leidos&&m.leidos[me]); return m.para===me&&!m.leido_ts; }).length; }
 /* Menú del «/»: los comandos y, después de /pendientes, las personas. run=false solo completa el texto. */
-const chCmds=[['/daily','Mi día de hoy'],['/bt','Antes de mañana: qué me falta'],['/now','¿Dónde voy en mi día?'],['/pendientes','Lo que tiene alguien'],['/encargos','Lo que encargué y en qué va'],['/equipo','Arya: reporte de ayer y a quién avisar']];
+const chCmds=[['/daily','Mi día de hoy'],['/bt','Antes de mañana: qué me falta'],['/now','¿Dónde voy en mi día?'],['/pendientes','Lo que tiene alguien'],['/encargos','Lo que encargué y en qué va'],['/midia','Arya: tu día de hoy'],['/mañana','Arya: tu día de mañana'],['/equipo','Arya: reporte de ayer y a quién avisar']];
 function chCmdSuggest(value,people,me){
   const v=String(value||''); if(v[0]!=='/'||v.includes('\n')) return [];
   const m=v.match(/^\/pendientes\s+(.*)$/i);

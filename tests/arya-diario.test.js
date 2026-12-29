@@ -151,3 +151,9 @@ test('/equipo devuelve el reporte de ayer tal cual, sin IA, y pregunta a quién 
   assert.match(r.body.respuesta,/Equipo — ayer lunes 11 ene[\s\S]*Alertas[\s\S]*¿A quién le mando mensaje/);
   assert.strictEqual(p.aIA.length,0);
 });
+
+test('/midia y /mañana devuelven el brief de Dirección de hoy y de mañana',async()=>{
+  const p=arya({key:'x'}); const pide=texto=>p.llamar({action:'platicar',texto,ahora:'2027-01-12T09:00:00-06:00'},'clave');
+  assert.match((await pide('/midia')).body.respuesta,/Tu día — martes 12 ene[\s\S]*Junta Acme/);
+  for(const c of ['/mañana','/Manana']) assert.match((await pide(c)).body.respuesta,/Tu día de mañana — miércoles 13 ene/);
+});

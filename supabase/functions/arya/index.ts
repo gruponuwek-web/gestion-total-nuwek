@@ -208,8 +208,12 @@ function nombre(x) { return String(x.p.name || '').split(' ')[0]; }
 
 /* ---------- platicar ---------- */
 async function platicar(b, ahora) {
-  if (String(b.texto || '').trim().toLowerCase() === '/equipo')   // el reporte sale exacto, sin gastar IA
-    return { respuesta: textoEquipo(await gestor(), ahora) + '\n\n¿A quién le mando mensaje de Arya y sobre qué?', mensaje: '', regla: '', paraId: '', para: '' };
+  var cmd = String(b.texto || '').trim().toLowerCase().replace('ñ', 'n');
+  var fijo = function (t) { return { respuesta: t, mensaje: '', regla: '', paraId: '', para: '' }; };
+  if (cmd === '/equipo')   // el reporte sale exacto, sin gastar IA
+    return fijo(textoEquipo(await gestor(), ahora) + '\n\n¿A quién le mando mensaje de Arya y sobre qué?');
+  if (cmd === '/midia') return fijo(await textoDia(await gestor(), PARA, iso(ahora), false));
+  if (cmd === '/manana') return fijo(await textoDia(await gestor(), PARA, sumar(iso(ahora), 1), true));
   if (!openaiKey()) throw falla('Falta el secreto OPENAI_API_KEY en Supabase (Edge Functions → Secrets).', 500);
   var g = await gestor(), hoy = iso(ahora), ayer = sumar(hoy, -1), memoria = [];
   try { memoria = await db('arya_memoria?select=texto&order=id.desc&limit=200'); } catch (e) { console.warn('memoria: ' + e.message); }
