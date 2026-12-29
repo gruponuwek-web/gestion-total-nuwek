@@ -934,6 +934,7 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 <div id="toasts"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="../js/core/supabase-config.js"></script>
+<script src="db-equipo.js?v=20261229g"></script>
 <script>
 /* ============ utilidades ============ */
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -1204,7 +1205,7 @@ function sinCerrarDlg(){
  const filas=scope().map(e=>({e,d:diasAbiertos(e),n:vecesSinCerrar(e)})).filter(x=>x.d.length||x.n>=VECES_AVISO);
  openModal(`<div class="dh">Días sin cerrar<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db">${filas.map(x=>`<div class="list-item">${av(x.e,30)}<div><b>${esc(x.e.nombre)}</b><div class="small mut">${x.d.map(d=>fDia(d.f)+(d.tipo==='comida'?' · sin regreso de comida':' · sin salida')).join('<br>')||'Ya los cerró'}</div><div class="small ${x.n>=VECES_AVISO?'b':'mut'}">${x.n} en la quincena${x.n>=VECES_AVISO?' · puede perder el home office':''}</div></div></div>`).join('')}</div>`,{desk:true});
 }
-function crearReq(tipo,emp,o){const e=E(emp),c=mot(o.motivo)||{};const r=Object.assign({id:'r'+(S.reqs.length+100),tipo,emp,fecha:TODAY,ts:now(),cat:c.cat||'',stage:e.jefe?'jefe':'rh',msgs:[],hist:[{t:now(),quien:e.nombre,acc:tipo==='Vacaciones'?'Solicitó vacaciones':'Envió justificación'}]},o);if(!e.jefe)r.hist.push({t:now(),quien:'Sistema',acc:'Sin jefe directo: pasa directo a RH'});S.reqs.push(r);log('Solicitud',`${tipo}${r.min&&tipo!=='Vacaciones'?' ('+r.min+' min)':''} · ${r.motivo}`,e.nombre);return r}
+function crearReq(tipo,emp,o){const e=E(emp),c=mot(o.motivo)||{};const r=Object.assign({id:'r'+Date.now().toString(36)+S.reqs.length,tipo,emp,fecha:TODAY,ts:now(),cat:c.cat||'',stage:e.jefe?'jefe':'rh',msgs:[],hist:[{t:now(),quien:e.nombre,acc:tipo==='Vacaciones'?'Solicitó vacaciones':'Envió justificación'}]},o);if(!e.jefe)r.hist.push({t:now(),quien:'Sistema',acc:'Sin jefe directo: pasa directo a RH'});S.reqs.push(r);log('Solicitud',`${tipo}${r.min&&tipo!=='Vacaciones'?' ('+r.min+' min)':''} · ${r.motivo}`,e.nombre);return r}
 
 /* ============ notificaciones ============ */
 function toast(m){const t=document.createElement('div');t.className='toast';t.innerHTML=m;document.getElementById('toasts').appendChild(t);setTimeout(()=>t.remove(),4200)}
@@ -3425,7 +3426,7 @@ function shiftT(m){offset+=m*60000;render()}
 function setT(v){if(!v)return;const[h,m]=v.split(':').map(Number);offset=new Date(2026,11,1,h,m,0)-Date.now();render()}
 function pendJ(o){(S.pendJ=S.pendJ||[]).push(o);setTimeout(openPendJ,0)}
 function openPendJ(){if(S.role!=='trabajador'||S.act||!(S.pendJ&&S.pendJ.length)||document.getElementById('mdl')||!document.querySelector('.screen'))return;const o=S.pendJ[0];justifForm({cat:'exceso',titulo:o.titulo,texto:o.texto,forced:true,onOk:j=>{S.pendJ.shift();crearReq(o.tipo,WID(),{min:o.min,...j});render();push('Justificación enviada','Tu jefe directo la revisará.')}})}
-function render(){const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();geoAlto();calPos();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0)}
+function render(){const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();geoAlto();calPos();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0);if(window.rjdbGuardar)rjdbGuardar()}
 
 /* ============ reloj y avisos automáticos ============ */
 let lastMin=nowMin();
@@ -3450,6 +3451,7 @@ setInterval(()=>{
   S.reqs.push({id:'vd'+i,tipo:'Vacaciones',emp:e.id,fecha,fin,min:diasRango(fecha,fin).filter(f=>pYmd(f).getDay()%6).length,ts:now(),cat:'',motivo:'Vacaciones',stage:st==='aprobada'?'aprobada':e.jefe?'jefe':'rh',msgs:[],hist:[{t:now(),quien:e.nombre,acc:'Solicitó vacaciones'}]})})})();
 (function(){const base=S.cortes;delete S.cortes;S.cortesP={sem:{},quin:base,mes:{}};Object.defineProperty(S,'cortes',{configurable:true,get(){const m=S.cortesP[S.cortePer];EMPS.forEach(e=>{if(!m[e.id])m[e.id]={estado:'pendiente',hist:[]}});return m}})})();
 render();setTimeout(()=>{if(S.role==='trabajador')setRole('trabajador')},1500);
+if(window.rjdbIniciar)rjdbIniciar();
 </script>
 </body>
 </html>
