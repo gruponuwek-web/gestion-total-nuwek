@@ -3,7 +3,9 @@
 //  La configuración (plan, reglas, marcar lo comprado) se queda en computadora.
 // ============================================================
 const mvLz={tab:'hoy',filtro:'',mes:'',dia:'',sheet:null};
-const mvLzPaint=()=>{ if(typeof mvRender==='function') mvRender(); };
+const mvLzPaint=()=>{ if(typeof mvRender!=='function') return;
+  const q=()=>document.querySelector('#mv .mvlz-hoja'), top=q()?q().scrollTop:0; mvRender(); if(top&&q()) q().scrollTop=top;   // marcar no regresa la lista al inicio
+};
 /* para saber si hay que redibujar cuando alguien más cambia algo */
 const mvLzSig=()=>LZ?JSON.stringify([LZ.cal,LZ.falt,LZ.cambios,LZ.aus,lzHoy()]):'';
 
@@ -23,14 +25,24 @@ function mvLzPedidos(){
   return lzPedidosAMi().map(c=>'<div class="mvlz-card mvlz-ped"><b>'+lzE(lzFirst(lzNom(c.a.uid)))+' te pide cambiar</b><p>Tú harías el <b>'+lzE(lzLarga(c.a.f))+'</b> y '+lzE(lzFirst(lzNom(c.a.uid)))+' tu <b>'+lzE(lzLarga(c.b.f))+'</b>.</p><div class="mvlz-row">'
     +mvLzBtn('rechazar:'+c.id,'No, gracias','mvlz-btn g')+mvLzBtn('aceptar:'+c.id,'✓ Aceptar')+'</div></div>').join('');
 }
+function mvLzFoto(uid){
+  const u=(store.person&&store.person(uid))||{};
+  return u.photo?'<span class="mvlz-foto" style="background-image:url(\''+lzE(u.photo)+'\')"></span>':'<span class="mvlz-foto">'+lzE(lzIni(lzNom(uid)))+'</span>';
+}
 function mvLzVistaHoy(){
   const h=lzHoy(), a=lzAsig(h);
   if(!a) return '<div class="mvlz-card mvlz-vacio">Hoy no hay turno de limpieza.</div>';
-  const mio=a.uid===lzYo(), edit=lzEditable(a), p=lzPct(a), falta=lzAus(a.uid,h,'falta');
-  return '<div class="mvlz-card mvlz-hoy'+(mio?' mio':'')+'"><div><b class="mvlz-tit">'+(mio?'★ Hoy me toca':'Hoy le toca a <b>'+lzE(lzFirst(lzNm(a)))+'</b>')+'</b><small>'+lzE(lzLarga(h))+(lzCerrado(a)?' · ya cerró':' · cierra '+lzHhmm(lzCierreDe(h)))+'</small></div><span class="mvlz-pct">'+p+'%</span></div>'
+  const mio=a.uid===lzYo(), falta=lzAus(a.uid,h,'falta');
+  return '<div class="mvlz-card mvlz-hoy'+(mio?' mio':'')+'">'+mvLzFoto(a.uid)+'<b class="mvlz-tit">'+(mio?'★ Hoy me toca':'Hoy le toca a <b>'+lzE(lzFirst(lzNm(a)))+'</b>')+'</b><small>'+lzE(lzLarga(h))+(lzCerrado(a)?' · ya cerró':' · cierra '+lzHhmm(lzCierreDe(h)))+'</small><span class="mvlz-pct">'+lzPct(a)+'%</span></div>'
     +(lzPuedeCubrir(h)?'<div class="mvlz-card"><b>'+lzE(lzFirst(lzNm(a)))+' no vino hoy</b>'+mvLzBtn('cubrir','🤝 Te cubro')+'</div>':(falta&&!mio?'<div class="mvlz-card">'+lzE(lzFirst(lzNm(a)))+' no vino hoy.</div>':''))
-    +a.t.map((t,i)=>{ const c='<span class="bx">'+(t.h?'✓':'')+'</span><span>'+lzE(t.n)+'</span>';
-      return edit?mvLzBtn('tog:'+i,c,'mvlz-task'+(t.h?' on':'')):'<div class="mvlz-task solo'+(t.h?' on':'')+'">'+c+'</div>'; }).join('');
+    +(lzEditable(a)?mvLzBtn('tareas','Marcar mis tareas'):'');
+}
+/* las tareas de hoy, en su propia hoja: la vista de Hoy queda limpia */
+function mvLzTareas(){
+  const a=lzAsig(lzHoy()); if(!a) return '';
+  const edit=lzEditable(a);
+  return '<h3>Mis tareas de hoy · '+lzPct(a)+'%</h3>'+a.t.map((t,i)=>{ const c='<span class="bx">'+(t.h?'✓':'')+'</span><span>'+lzE(t.n)+'</span>';
+    return edit?mvLzBtn('tog:'+i,c,'mvlz-task'+(t.h?' on':'')):'<div class="mvlz-task solo'+(t.h?' on':'')+'">'+c+'</div>'; }).join('');
 }
 function mvLzVistaMis(){
   const yo=lzYo(), h=lzHoy(), mios=lzOrden(LZ.cal).filter(a=>a.uid===yo&&a.f>=h), quedan=lzRestantes(yo);
@@ -56,7 +68,8 @@ function mvLzVistaPlan(){
     cells+=cols.map(i=>{ const x=lzAdD(d,i), k=lzKey(x), a=lzAsig(k);
       if(x.getMonth()!==m-1) return '<div class="mvlz-cel vacia"></div>';
       if(!a) return '<div class="mvlz-cel vacia">'+x.getDate()+'</div>';
-      const cls='mvlz-cel'+(a.uid===yo?' mio':'')+(k===h?' hoy':'')+(mvLz.filtro&&a.uid!==mvLz.filtro?' mvlz-dim':'')+(mvLz.dia===k?' sel':'');
+      const p=lzPct(a), est=lzCerrado(a)?(p===100?'done':'miss'):k===h?(p===100?'done':p?'prog':'start'):'fut';   // los mismos estados que en computadora
+      const cls='mvlz-cel '+est+(a.uid===yo?' me':'')+(k===h?' hoy':'')+(mvLz.filtro&&a.uid!==mvLz.filtro?' mvlz-dim':'')+(mvLz.dia===k?' sel':'');
       return mvLzBtn('dia:'+k,'<small>'+x.getDate()+'</small><b>'+lzE(lzFirst(lzNm(a)))+'</b>',cls);
     }).join('');
   }
@@ -64,12 +77,14 @@ function mvLzVistaPlan(){
   return '<div class="mvlz-chips">'+mvLzBtn('fil:','Todos','mvlz-chip'+(mvLz.filtro?'':' on'))+personas.map(u=>mvLzBtn('fil:'+u,lzE(lzFirst(lzNom(u))),'mvlz-chip'+(mvLz.filtro===u?' on':''))).join('')+'</div>'
     +'<div class="mvlz-mes">'+mvLzBtn('mes:-1','‹','mvlz-mini')+'<b>'+LP_MES[m-1]+' '+y+'</b>'+mvLzBtn('mes:1','›','mvlz-mini')+'</div>'
     +'<div class="mvlz-cal" style="grid-template-columns:repeat('+cols.length+',minmax(0,1fr))">'+cols.map(i=>'<div class="hd">'+LP_DC[i]+'</div>').join('')+cells+'</div>'
+    +'<div class="limpieza-legend">'+[['me','Te toca a ti'],['fut','Por venir'],['start','Hoy, sin empezar'],['prog','Hoy, en avance'],['done','Completo 100%'],['miss','Incompleto']].map(x=>'<span><i class="lg '+x[0]+'"></i>'+x[1]+'</span>').join('')+'</div>'
     +(det?'<div class="mvlz-card"><b>'+lzE(lzNm(det))+'</b><p>'+lzE(lzLarga(det.f))+' · '+lzPct(det)+'%</p></div>':'');
 }
 function mvLzHoja(){
   const s=mvLz.sheet; if(!s) return '';
   let cuerpo;
-  if(s==='falt'){
+  if(s==='tareas') cuerpo=mvLzTareas();
+  else if(s==='falt'){
     const pend=(LZ.falt||[]).filter(x=>!x.c), yo=lzYo();
     cuerpo='<h3>Reportar faltante</h3><input id="mvlz-fn" type="text" placeholder="¿Qué hace falta? Ej. jabón, papel…"><div class="mvlz-chips">'+LP_CATS.map(c=>'<button class="mvlz-chip'+(lzCat===c?' on':'')+'" data-m="lzcat" data-v="'+c+'">'+c+'</button>').join('')+'</div>'
       +'<div class="mvlz-err" id="mvlz-err"></div>'+mvLzBtn('anotar','Anotar')
@@ -84,7 +99,7 @@ function mvLzHtml(){
   const cab='<div class="mv-wh"><button data-m="go" data-v="home" aria-label="Regresar">‹</button><span><b>Kankyo</b><small>'+(LZ?lzE(lzNom(lzYo())):'')+'</small></span></div>';
   if(!LZ) return cab+'<div class="mv-body"><p class="mv-mut">Cargando el rol de limpieza…</p></div>';
   const n=lzPedidosAMi().length, faltan=lzFaltPend();
-  const tabs='<div class="mvlz-tabs">'+[['hoy','Hoy'],['mis','Mis turnos'],['plan','Plan']].map(([k,l])=>mvLzBtn('tab:'+k,l+(k==='mis'&&n?' <i>'+n+'</i>':''),mvLz.tab===k?'on':'off')).join('')+'</div>';
+  const tabs='<div class="mvlz-tabs">'+[['plan','Plan'],['hoy','Hoy'],['mis','Mis turnos']].map(([k,l])=>mvLzBtn('tab:'+k,l+(k==='mis'&&n?' <i>'+n+'</i>':''),mvLz.tab===k?'on':'off')).join('')+'</div>';
   const cuerpo=!LZ.plan||!LZ.cal.length?'<div class="mvlz-card mvlz-vacio">Todavía no hay plan de limpieza. Se genera desde la computadora.</div>':mvLz.tab==='mis'?mvLzVistaMis():mvLz.tab==='plan'?mvLzVistaPlan():mvLzVistaHoy();
   return cab+tabs+'<div class="mv-body">'+mvLzPedidos()+cuerpo+'</div><div class="mvlz-pie">'+mvLzBtn('faltantes','⚠ Reportar faltante'+(faltan?' <i>'+faltan+'</i>':''))+'</div>'+mvLzHoja();
 }
@@ -108,6 +123,7 @@ function mvLzAct(v){
     const s=mvLz.sheet, mio=s&&lzAsig(s.cambio), otro=lzAsig(a);
     if(mio&&otro&&confirm('Le pides a '+lzFirst(lzNm(otro))+':\n\ntú harías el '+lzLarga(otro.f)+' y '+lzFirst(lzNm(otro))+' tu '+lzLarga(mio.f)+'.\n\n¿Enviar la solicitud?')){ lzCambio={de:mio.f,con:otro.f,q:''}; lzPedir(); lzCambio=null; mvLz.sheet=null; }
   }
+  else if(k==='tareas'){ mvLz.sheet='tareas'; }
   else if(k==='faltantes'){ mvLz.sheet='falt'; lzCat=''; }
   else if(k==='cerrar'){ mvLz.sheet=null; lzCat=''; }
   else if(k==='anotar'){ const n=(LZ.falt||[]).length; lzFaltAdd('mvlz'); if((LZ.falt||[]).length===n) return; }   // si algo falta, se queda lo escrito

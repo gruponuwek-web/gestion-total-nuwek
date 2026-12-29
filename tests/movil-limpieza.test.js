@@ -18,9 +18,19 @@ function portal(){
   return {run, campos, html:()=>run('mvLzHtml()'), act:a=>run(`mvLzAct(${JSON.stringify(a)})`), como:u=>{ ctx.currentUser=u; }};
 }
 
-test('Hoy: si me toca, veo «Hoy me toca» y marco mis tareas sin mover la pantalla de escritorio',()=>{
-  const p=portal(); assert.match(p.html(),/Hoy me toca/); assert.match(p.html(),/data-v="tog:0"/);
-  p.act('tog:0'); assert.equal(p.run('LZ.cal[0].t[0].h'),true); assert.equal(p.run('lzDia'),null); assert.match(p.html(),/50%/);
+test('Hoy: foto, fecha, cierre y avance, sin la lista de actividades; las marco al tocar «Marcar mis tareas»',()=>{
+  const p=portal(); p.run(`store.person=id=>({photo:'foto-'+id+'.jpg'})`); const h=p.html();
+  assert.match(h,/Hoy me toca/); assert.match(h,/foto-ana\.jpg/); assert.match(h,/4 de enero/); assert.match(h,/cierra 18:15/); assert.match(h,/0%/);
+  assert.doesNotMatch(h,/Tirar la basura/);
+  p.act('tareas'); assert.match(p.html(),/Tirar la basura/); p.act('tog:0');
+  assert.equal(p.run('LZ.cal[0].t[0].h'),true); assert.equal(p.run('lzDia'),null); assert.match(p.html(),/50%/); assert.match(p.html(),/data-v="tog:1"/);
+});
+test('Las pestañas van Plan, Hoy y Mis turnos, y abre en Hoy',()=>{
+  const p=portal(); const h=p.html(); assert.ok(h.indexOf('tab:plan')<h.indexOf('tab:hoy')&&h.indexOf('tab:hoy')<h.indexOf('tab:mis')); assert.match(h,/class="on" data-m="lz" data-v="tab:hoy"/);
+});
+test('Plan: el calendario usa los mismos colores que la computadora',()=>{
+  const p=portal(); p.run(`LZ.cal[0].t.forEach(t=>t.h=true)`); p.act('tab:plan'); const h=p.html();
+  assert.match(h,/mvlz-cel done me/); assert.match(h,/mvlz-cel fut/); assert.match(h,/limpieza-legend/);
 });
 test('Hoy: si no me toca, digo de quién es y no puedo marcar',()=>{
   const p=portal(); p.como('beto'); assert.match(p.html(),/Hoy le toca a <b>ana<\/b>/); assert.doesNotMatch(p.html(),/data-v="tog:/);
