@@ -59,3 +59,21 @@ test('Alguien del equipo usa su pase (nunca la contraseña de Dirección) y su a
   p.run(`chPlatSalir()`); assert.strictEqual(p.guardado.nuwekAryaPase,undefined); assert.strictEqual(p.ctx.chS.replies.length,0);
   await p.run(`chPlaticar('hola')`); assert.match(p.ctx.chS.replies[0].html,/vuelve a entrar/);
 });
+
+const PLAN={tareaId:'n',tarea:'Procesos',cliente:'Acme',items:[{nombre:'Uno',personaId:'b',persona:'Beto',fecha:'2027-01-20',madreId:'',madre:'',madreNueva:-1},{nombre:'Hija',personaId:'',persona:'',fecha:'',madreId:'',madre:'Uno',madreNueva:0}]};
+function conTienda(p,pmIds){
+  const puestas=[]; let n=0;
+  p.ctx.store={task:id=>id==='n'?{id:'n',projectId:'p',dueDate:'2027-01-31',subtasks:[]}:null,project:()=>({pmIds}),addSubtask:(tid,st)=>{st.id='s'+(++n); puestas.push([tid,st.name,st.personId,st.date,st.parentId||''])}};
+  return puestas;
+}
+test('Las subtareas solo entran al gestor al tocar Agregar, una vez, con su jerarquía',async()=>{
+  const p=portal(b=>({status:200,body:{respuesta:'Propongo',subtareas:PLAN}})); const puestas=conTienda(p,[]);
+  await p.run(`chPlaticar('propón')`); const r=p.ctx.chS.replies[0]; assert.match(r.html,/pl-add[\s\S]*/); assert.strictEqual(puestas.length,0);
+  await p.run(`chPlatAgregar('${r.id}')`); await p.run(`chPlatAgregar('${r.id}')`);
+  assert.deepStrictEqual(puestas,[['n','Uno','b','2027-01-20',''],['n','Hija','','2027-01-20','s1']]); assert.match(r.html,/Agregadas/);
+});
+test('Alguien que no es PM de ese proyecto no puede agregar aunque vea la tarjeta',async()=>{
+  const p=portal(b=>b.action==='entrar'?{status:200,body:{pase:'x'}}:{status:200,body:{respuesta:'P',subtareas:PLAN}}); const puestas=conTienda(p,['c']);
+  p.ctx.currentUser='a'; await p.run(`chAryaEntrar('a','1')`); await p.run(`chPlaticar('propón')`); const r=p.ctx.chS.replies[0];
+  await p.run(`chPlatAgregar('${r.id}')`); assert.strictEqual(puestas.length,0); assert.match(r.html,/PM/);
+});

@@ -28,7 +28,7 @@ async function chPlatLlamar(body){
   if(!res.ok) throw new Error((d&&d.error)||('Error '+res.status));
   return d;
 }
-const CH_PLAT_CAMPOS=['cmd','texto','para','paraId','mensaje','regla','enviado','guardado','reglaOk'];
+const CH_PLAT_CAMPOS=['cmd','texto','para','paraId','mensaje','regla','enviado','guardado','reglaOk','subtareas','subOk','subErr'];
 function chPlatGrabar(r){
   if(!chPlatListo()) return;   // guardar nunca pide la contraseña
   const datos={}; CH_PLAT_CAMPOS.forEach(k=>{ if(r[k]!==undefined) datos[k]=r[k]; });
@@ -59,14 +59,20 @@ function chPlatPinta(r,soloPintar){
   if(r.regla){
     h+='<div class="ch-borrador">'+(r.reglaOk?'<small>✓ Regla guardada: '+chEsc(r.regla)+'</small>':'<b>¿Guardo esta regla?</b><p>'+chEsc(r.regla)+'</p><div><button type="button" class="ch-ok" data-a="pl-rule" data-id="'+r.id+'">Guardar</button> <button type="button" data-a="pl-norule" data-id="'+r.id+'">No</button></div>')+'</div>';
   }
+  if(r.subtareas){
+    const s=r.subtareas;
+    h+='<div class="ch-borrador"><b>'+chEsc(s.cliente+' · '+s.tarea)+'</b><p>'+s.items.map(i=>(i.madre?'\u00a0\u00a0\u00a0· ':'– ')+chEsc([i.nombre,i.persona,i.fecha].filter(Boolean).join(' · '))+(i.madre&&i.madreId?' <small>(en «'+chEsc(i.madre)+'»)</small>':'')).join('<br>')+'</p>';
+    h+=r.subOk?'<small>✓ Agregadas al gestor</small>':(r.subErr?'<small>'+chEsc(r.subErr)+'</small>':'<div><button type="button" class="ch-ok" data-a="pl-add" data-id="'+r.id+'">Agregar al gestor</button><small> o dime qué cambio</small></div>');
+    h+='</div>';
+  }
   r.html=h; chRenderLog(true); if(typeof mvLog==='function') mvLog(true);   // en el celular el chat se pinta aparte
   if(!soloPintar) chPlatGrabar(r);
 }
 async function chPlaticar(texto){
   const historial=[];
-  chPlatMsgs().sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).slice(-6).forEach(r=>{ historial.push({role:'user',content:r.cmd}); if(r.texto||r.mensaje) historial.push({role:'assistant',content:[r.texto,r.mensaje?'Borrador para '+r.para+': '+r.mensaje:''].filter(Boolean).join('\n')}); });
+  chPlatMsgs().sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).slice(-6).forEach(r=>{ historial.push({role:'user',content:r.cmd}); if(r.texto||r.mensaje) historial.push({role:'assistant',content:[r.texto,r.mensaje?'Borrador para '+r.para+': '+r.mensaje:'',r.subtareas?'Subtareas propuestas'+(r.subOk?' y ya agregadas':'')+' en «'+r.subtareas.tarea+'» ('+r.subtareas.cliente+'): '+JSON.stringify(r.subtareas.items.map(i=>[i.nombre,i.persona,i.fecha,i.madre])):''].filter(Boolean).join('\n')}); });
   const r={id:'p'+Date.now()+Math.random().toString(36).slice(2,6),ts:new Date().toISOString(),cmd:texto,charla:true,html:'Pensando…'}; chS.replies.push(r); chRenderLog(true);
-  try{ const d=await chPlatLlamar({action:'platicar',texto,historial}); Object.assign(r,{texto:d.respuesta,para:d.para,paraId:d.paraId,mensaje:d.mensaje,regla:d.regla}); }
+  try{ const d=await chPlatLlamar({action:'platicar',texto,historial}); Object.assign(r,{texto:d.respuesta,para:d.para,paraId:d.paraId,mensaje:d.mensaje,regla:d.regla,subtareas:d.subtareas}); }
   catch(e){ r.texto=e.message; }
   chPlatPinta(r); chPlatCargar();
 }
@@ -91,6 +97,22 @@ async function chPlatRegla(id,si){
   r.guardando=false; chPlatPinta(r);
 }
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&chS.platCargada){ chS.platCargada=false; chPlatCargar(); } });
+/* agrega con las mismas funciones que usa el portal al capturarlas a mano; solo agrega */
+function chPlatAgregar(id){
+  const r=chS.replies.find(x=>x.id===id); if(!r||!r.subtareas||r.subOk) return;
+  const s=r.subtareas, t=store.task(s.tareaId), pr=t&&store.project(t.projectId);
+  if(!t){ r.subErr='No encontré la tarea. Recarga la página y vuelve a pedirlo.'; return chPlatPinta(r); }
+  if(!chPlatDueno()&&!((pr&&pr.pmIds)||[]).includes(chPlatYo())){ r.subErr='Solo Dirección o el PM de este proyecto puede agregarlas.'; return chPlatPinta(r); }
+  const fechas=typeof can!=='function'||can('fechas'), hechas=[]; r.subOk=true;
+  s.items.forEach(i=>{
+    const madre=i.madreId?(t.subtasks||[]).find(x=>x.id===i.madreId):hechas[i.madreNueva];
+    const st={name:i.nombre,personId:i.personaId,date:(fechas&&i.fecha)||(madre&&madre.date)||t.dueDate||'',time:'',durMin:null,invitados:[]};
+    if(madre) st.parentId=madre.id;
+    store.addSubtask(s.tareaId,st); hechas.push(st);
+  });
+  if(typeof render==='function') render();
+  chPlatPinta(r);
+}
 /* interruptor Anotar / Platicar, arriba del cuadro de texto (computadora y celular) */
 const chPlatBotones=()=>'<button type="button" data-a="pl-mode" data-id="" class="'+(chS.platicar?'':'on')+'">Anotar</button><button type="button" data-a="pl-mode" data-id="1" class="'+(chS.platicar?'on':'')+'">Platicar</button>';
 function chPlatModo(){
@@ -105,6 +127,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('[data-a^="pl-"]'); if(!b) return;
   if(b.dataset.a==='pl-send') chPlatEnviar(b.dataset.id);
   else if(b.dataset.a==='pl-like') chPlatGuardar(b.dataset.id);
+  else if(b.dataset.a==='pl-add') chPlatAgregar(b.dataset.id);
   else if(b.dataset.a==='pl-rule'||b.dataset.a==='pl-norule') chPlatRegla(b.dataset.id,b.dataset.a==='pl-rule');
   else { chS.platicar=!!b.dataset.id; chRenderAll(); if(typeof mvRender==='function') mvRender(); const t=document.getElementById('mv-txt')||document.getElementById('ch-txt'); if(t) t.focus(); }
 });

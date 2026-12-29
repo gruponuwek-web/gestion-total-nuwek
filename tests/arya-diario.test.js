@@ -2,7 +2,7 @@ const test=require('node:test'), assert=require('node:assert'), fs=require('fs')
 const src=fs.readFileSync(path.join(__dirname,'../supabase/functions/arya/index.ts'),'utf8');
 
 const DB={
-  personal:[{id:'u_car',password:'999999',name:'Dir Uno',team:'Directivo',active:true},{id:'a',password:'111111',name:'Ana López',team:'Marketing',active:true},{id:'b',name:'Beto Ruiz',team:'Marketing',active:true},{id:'c',name:'Cleo Paz',team:'Consulting',active:true},{id:'z',name:'Baja Vieja',team:'Marketing',active:false}],
+  personal:[{id:'u_car',password:'999999',name:'Dir Uno',team:'Directivo',active:true},{id:'a',password:'111111',name:'Ana López',team:'Marketing',active:true},{id:'b',name:'Beto Ruiz',team:'Marketing',active:true},{id:'c',password:'333333',name:'Cleo Paz',team:'Consulting',active:true},{id:'z',name:'Baja Vieja',team:'Marketing',active:false}],
   clientes:[{id:'k',name:'Acme'}], proyectos:[{id:'p',cliente_id:'k'}],
   tareas:[{id:'t',proyecto_id:'p',subtasks:[
     {id:'1',personId:'a',date:'2027-01-11',done:true,durMin:60,timeSpent:45},
@@ -35,6 +35,7 @@ function arya(o={}){
       if(url.includes('chat_mensajes')){ enviados.push(JSON.parse(opt.body)); return res(201,null); }
       if(o.sinPortal) return res(500,{message:'caído'});
       if(o.extra&&url.includes('/tareas')) return res(200,url.includes('offset=0')?DB.tareas.concat({id:'t2',proyecto_id:'p',subtasks:o.extra}):[]);
+      if(o.proyectos&&url.includes('/proyectos')) return res(200,url.includes('offset=0')?o.proyectos:[]);
       if(o.tareas&&url.includes('offset=0')&&url.includes('/proyectos')) return res(200,DB.proyectos.concat({id:'viejo',cliente_id:'k',status:'concluded'}));
       if(o.tareas&&url.includes('/tareas')) return res(200,url.includes('offset=0')?DB.tareas.concat(o.tareas):[]);
       return res(200,url.includes('offset=0')?DB[url.match(/rest\/v1\/(\w+)/)[1]]:[]);
@@ -150,7 +151,7 @@ test('Al platicar, Arya ve lo que viene (60 días), por fecha, sin lo de despué
   const s=p.aIA[0].messages[0].content;
   assert.match(s,/LO QUE VIENE[^\n]*sábado 13 mar/);
   assert.match(s,/viernes 15 ene\n  Beto: Entrega · Acme\nmiércoles 20 ene\n  Ana: 11:00–12:00 · Expo cliente · Acme/);
-  assert.doesNotMatch(s,/Muy lejos/);
+  assert.doesNotMatch(s.slice(s.indexOf('LO QUE VIENE')),/Muy lejos/);
 });
 
 test('/equipo devuelve el reporte de ayer tal cual, sin IA, y pregunta a quién avisar',async()=>{
@@ -240,4 +241,19 @@ test('Alguien del equipo solo puede sacar su propio detalle',async()=>{
   const p=arya({key:'x',tareas:ARBOL,ia:JSON.stringify({respuesta:'Va:',detalle:{cliente:'Acme',persona:'Beto'}})}); const pase=await entrar(p);
   const r=(await p.llamar({action:'platicar',texto:'detalle de Beto',pase})).body.respuesta;
   assert.match(r,/Mapear compras/); assert.doesNotMatch(r,/De Beto/);
+});
+
+const PROP=(o={})=>JSON.stringify({respuesta:'Propongo:',subtareas:{cliente:'Acme',tarea:'procesos',items:[{nombre:'Definir perfil',persona:'Beto',fecha:'2027-01-20'},{nombre:'Validar',madre:'mapear compras'},{nombre:'Nueva madre'},{nombre:'Su hija',madre:'Nueva madre',persona:'Nadie'}]},...o});
+test('Arya propone subtareas resueltas contra el gestor, sin escribir nada',async()=>{
+  const p=arya({key:'x',tareas:ARBOL,ia:PROP()}); const r=(await p.llamar({action:'platicar',texto:'propón',ahora:AHORA},'clave')).body;
+  assert.strictEqual(r.subtareas.tareaId,'n'); const i=r.subtareas.items;
+  assert.deepStrictEqual([i[0].personaId,i[0].fecha,i[1].madreId,i[3].madreNueva,i[3].personaId],['b','2027-01-20','m',2,'']);
+  assert.match(p.aIA[0].messages[0].content,/Acme · Procesos/);
+});
+test('Solo Dirección y el PM del proyecto pueden proponer; el resto del equipo no',async()=>{
+  const pms=[{id:'p',cliente_id:'k',pm_ids:['c'],name:'Proy'}];
+  const otro=arya({key:'x',tareas:ARBOL,proyectos:pms,ia:PROP()}); const a=(await otro.llamar({action:'platicar',texto:'propón',pase:await entrar(otro)})).body;
+  assert.strictEqual(a.subtareas,null); assert.doesNotMatch(otro.aIA[0].messages[0].content,/"subtareas"/);
+  const pm=arya({key:'x',tareas:ARBOL,proyectos:pms,ia:PROP()}); const c=(await pm.llamar({action:'platicar',texto:'propón',pase:await entrar(pm,'c','333333')})).body;
+  assert.strictEqual(c.subtareas.tareaId,'n'); assert.match(pm.aIA[0].messages[0].content,/"subtareas"/);
 });

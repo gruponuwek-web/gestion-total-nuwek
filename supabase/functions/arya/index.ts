@@ -32,13 +32,13 @@ async function noche(d) {
 
 /* ---------- actividades del gestor ---------- */
 async function gestor() {
-  var staff = (await leer('personal', 'id,name,team,active')).filter(function (p) { return p.active !== false; });
-  var clientes = mapa(await leer('clientes', 'id,name')), proyectos = mapa(await leer('proyectos', 'id,cliente_id,status,name'));
+  var staff = (await leer('personal', 'id,name,team,active,perm')).filter(function (p) { return p.active !== false; });
+  var clientes = mapa(await leer('clientes', 'id,name')), proyectos = mapa(await leer('proyectos', 'id,cliente_id,status,name,pm_ids'));
   var acts = [], entregas = [], arbol = [];
   (await leer('tareas', 'id,proyecto_id,name,status,due_date,responsible_id,subtasks')).forEach(function (t) {
     var pr = proyectos[t.proyecto_id], c = pr && clientes[pr.cliente_id];
     var vigente = !(pr && (pr.status === 'concluded' || pr.status === 'cancelled'));
-    if (vigente) arbol.push({ cliente: c ? c.name : 'Interno', nom: t.name || '(sin nombre)', due: String(t.due_date || '').slice(0, 10), hecha: t.status === 'done', pausa: t.status === 'on-hold', de: t.responsible_id, subs: (t.subtasks || []).filter(function (s) { return !s.unida; }) });
+    if (vigente) arbol.push({ id: t.id, pms: (pr && pr.pm_ids) || [], cliente: c ? c.name : 'Interno', nom: t.name || '(sin nombre)', due: String(t.due_date || '').slice(0, 10), hecha: t.status === 'done', pausa: t.status === 'on-hold', de: t.responsible_id, subs: (t.subtasks || []).filter(function (s) { return !s.unida; }) });
     if (t.due_date && t.status !== 'done' && vigente)
       entregas.push({ de: t.responsible_id, dia: String(t.due_date).slice(0, 10), nom: t.name || '(sin nombre)', cliente: c ? c.name : 'Interno', pausa: t.status === 'on-hold' });
     (t.subtasks || []).forEach(function (s) {
@@ -186,6 +186,39 @@ var conDetalle = function (j, g, hoy, quien) {
   return String(j.respuesta || '') + (extra ? '\n\n' + extra : '');
 };
 
+/* ---------- proponer subtareas (Dirección, o el PM en sus proyectos). Aquí no se escribe nada ---------- */
+function tareasQuePuede(g, uid) {
+  return g.arbol.filter(function (t) { return !t.hecha && (uid === PARA || t.pms.indexOf(uid) >= 0); });
+}
+function textoParaProponer(g, uid) {
+  var l = tareasQuePuede(g, uid);
+  if (!l.length) return '';
+  return 'Puedes PROPONER subtareas (y sub-subtareas) en las tareas de la lista de abajo. No las creas tú: aparece un botón «Agregar al gestor» y la persona decide. No puedes editar, borrar ni marcar nada.\n'
+    + 'Para proponer, llena "subtareas" con {"cliente":"","tarea":"nombre exacto de la lista","items":[{"nombre":"","persona":"","fecha":"AAAA-MM-DD o vacío","madre":"subtarea bajo la que cuelga, o vacío"}]}. Si piden cambios, manda la lista completa otra vez. No inventes personas ni fechas: déjalas vacías.\n'
+    + 'PERSONAS: ' + g.staff.map(function (p) { return p.name.split(' ')[0]; }).join(', ') + '\n'
+    + 'TAREAS:\n' + l.map(function (t) {
+      var madres = t.subs.filter(function (s) { return !s.parentId && !s.done; }).map(function (s) { return s.name; }).slice(0, 8);
+      return t.cliente + ' · ' + t.nom + (madres.length ? ' (subtareas: ' + madres.join(' | ') + ')' : '');
+    }).slice(0, 250).join('\n') + '\n';
+}
+function propuesta(j, g, uid) {
+  var s = j.subtareas;
+  if (!s || !Array.isArray(s.items) || !s.items.length) return null;
+  var junto = function (x) { return llano(x).replace(/\s+/g, ''); };
+  var c = junto(s.cliente), n = junto(s.tarea);
+  var l = tareasQuePuede(g, uid).filter(function (t) { return junto(t.nom) === n && (!c || junto(t.cliente) === c); });
+  if (l.length !== 1) return null;
+  var t = l[0], nuevas = [];
+  var items = s.items.slice(0, 20).filter(function (i) { return i && String(i.nombre || '').trim(); }).map(function (i) {
+    var p = buscaPersona(g, i.persona), m = junto(i.madre), vieja = m ? t.subs.filter(function (x) { return !x.parentId && junto(x.name) === m; })[0] : null;
+    var nueva = m && !vieja ? nuevas.map(junto).indexOf(m) : -1, madre = vieja ? vieja.name : nueva >= 0 ? nuevas[nueva] : '';
+    nuevas.push(madre ? '' : String(i.nombre).trim());   // solo las de primer nivel pueden tener hijas
+    return { nombre: String(i.nombre).trim().slice(0, 200), personaId: p ? p.id : '', persona: p ? p.name.split(' ')[0] : '',
+      fecha: /^\d{4}-\d\d-\d\d$/.test(i.fecha || '') ? i.fecha : '', madreId: vieja ? vieja.id : '', madre: madre, madreNueva: nueva };
+  });
+  return items.length ? { tareaId: t.id, tarea: t.nom, cliente: t.cliente, items: items } : null;
+}
+
 /* ---------- reporte del equipo (solo ayer) ---------- */
 function textoEquipo(g, ahora) {
   var ayer = sumar(iso(ahora), -1), finde = [0, 6].indexOf(diaSemana(ayer)) >= 0;
@@ -316,7 +349,7 @@ async function conversar(sistema, b) {
   var previos = (Array.isArray(b.historial) ? b.historial : []).slice(-12).map(function (m) { return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 3000) }; });
   var r = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + openaiKey() },
-    body: JSON.stringify({ model: env('OPENAI_MODEL') || 'gpt-6.1-terra', reasoning_effort: 'none', max_completion_tokens: 900, response_format: { type: 'json_object' },
+    body: JSON.stringify({ model: env('OPENAI_MODEL') || 'gpt-6.1-terra', reasoning_effort: 'none', max_completion_tokens: 1800, response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: sistema }].concat(previos, [{ role: 'user', content: String(b.texto || '').slice(0, 3000) }]) })
   });
   if (!r.ok) throw falla('OpenAI respondió ' + r.status + ': ' + (await r.text()).slice(0, 300), 502);
@@ -346,13 +379,14 @@ async function platicarPersona(b, ahora, uid) {
   var sistema = 'Eres Arya, asistente de Grupo Nuwek. Español, directa y sin relleno. Hoy es ' + fecha(hoy) + '.\n'
     + (manual ? '\nTU PERSONALIDAD (las reglas de abajo mandan sobre ella):\n' + manual + '\n\nREGLAS:\n' : '')
     + 'Quien te habla es ' + yo.name + ', integrante del equipo (no es Dirección): aplica el trato operativo.\n'
-    + 'Solo tienes SUS actividades, tiempos y entregas. Si pregunta por otra persona o por análisis del equipo, di que eso lo ve Dirección. No opines de compañeros. Nada de finanzas ni contraseñas; no puedes cambiar datos.\n'
+    + 'Solo tienes SUS actividades, tiempos y entregas. Si pregunta por otra persona o por análisis del equipo, di que eso lo ve Dirección. No opines de compañeros. Nada de finanzas ni contraseñas.\n'
+    + (textoParaProponer(todo, uid) || 'No puedes cambiar datos ni agregar tareas.\n')
     + 'Si quiere avisarle algo a ' + (jefe ? jefe.name.split(' ')[0] : 'Dirección') + ', pon en "mensaje" el aviso tal como lo diría esa persona y explica que al tocar Enviar le llega. Tú no envías nada.\n'
-    + PIDE_DETALLE + 'Contesta en JSON: {"respuesta":"lo que le dices","mensaje":"aviso para Dirección o vacío","detalle":null}.\n'
+    + PIDE_DETALLE + 'Contesta en JSON: {"respuesta":"lo que le dices","mensaje":"aviso para Dirección o vacío","detalle":null' + (tareasQuePuede(todo, uid).length ? ',"subtareas":null' : '') + '}.\n'
     + '\n' + textoHoyEquipo(g, hoy, true).replace('El equipo hoy', 'Tu día de hoy') + '\n\nAyer:\n' + (deAyer || 'Sin actividades.')
     + '\n\n' + textoProximo(g, hoy, 60) + '\n\n' + textoEntregas(g, hoy);
   var j = await conversar(sistema, b), aviso = String(j.mensaje || '');
-  return { respuesta: conDetalle(j, todo, hoy, yo), mensaje: aviso, regla: '', paraId: aviso ? PARA : '', para: aviso ? (jefe ? jefe.name : 'Dirección') : '' };
+  return { subtareas: propuesta(j, todo, uid), respuesta: conDetalle(j, todo, hoy, yo), mensaje: aviso, regla: '', paraId: aviso ? PARA : '', para: aviso ? (jefe ? jefe.name : 'Dirección') : '' };
 }
 
 async function platicar(b, ahora) {
@@ -375,10 +409,11 @@ async function platicar(b, ahora) {
   var sistema = 'Eres Arya, asistente de Dirección de Grupo Nuwek. Español, directa y sin relleno. Hoy es ' + fecha(hoy) + '.\n'
     + (manual ? '\nTU PERSONALIDAD (síguela al hablar y al redactar; las reglas de abajo mandan sobre ella):\n' + manual + '\n\nREGLAS:\n' : '')
     + 'Quien te habla es ' + (g.staff.filter(function (p) { return p.id === PARA; })[0] || { name: 'Dirección' }).name + ' (Dirección): «yo» y «mi día» se refieren a esa persona.\n'
-    + 'Puedes ayudar a planear (días más libres, quién está cargado), pero no creas ni mueves actividades.\n'
+    + 'Puedes ayudar a planear (días más libres, quién está cargado). No creas ni mueves actividades por tu cuenta.\n'
+    + textoParaProponer(g, PARA)
     + 'Solo hablas de actividades, tiempos, pendientes, clientes y proyectos, y SOLO con los datos de abajo; si no están, dilo. No das finanzas ni contraseñas y no puedes cambiar datos.\n'
     + 'Cuando te pidan un mensaje para alguien, redáctalo en voz de Arya (saluda diciendo «soy Arya»), amable, con el párrafo de acción al final separado por una línea en blanco. Tú no envías nada: Dirección revisa y envía.\n'
-    + 'Contesta en JSON: {"respuesta":"lo que le dices a Dirección","para":"nombre de la persona o vacío","mensaje":"borrador del mensaje o vacío","regla":"preferencia nueva o vacío","detalle":null}.\n'
+    + 'Contesta en JSON: {"respuesta":"lo que le dices a Dirección","para":"nombre de la persona o vacío","mensaje":"borrador del mensaje o vacío","regla":"preferencia nueva o vacío","detalle":null,"subtareas":null}.\n'
     + PIDE_DETALLE
     + 'Si Dirección pide algo sobre cómo quiere que respondas o redactes de aquí en adelante, cúmplelo y ponlo en "regla" como una instrucción corta (sin nombres de clientes ni datos). No la repitas si ya está abajo. Tú no la guardas: Dirección confirma.\n'
     + (reglas.length ? '\nREGLAS QUE DIRECCIÓN TE HA PUESTO (cúmplelas; si dos se contradicen, gana la de más abajo):\n' + reglas.join('\n') + '\n' : '')
@@ -387,7 +422,7 @@ async function platicar(b, ahora) {
     + '\n\n' + textoEquipo(g, ahora) + '\n\nDetalle de actividades de ayer:\n' + detalle + '\n\n' + textoHoyEquipo(g, hoy, true) + '\n\n' + textoProximo(g, hoy, 60) + '\n\n' + textoEntregas(g, hoy);
   var j = await conversar(sistema, b);
   var cand = buscaPersona(g, j.para);
-  return { respuesta: conDetalle(j, g, hoy), mensaje: String(j.mensaje || ''), regla: String(j.regla || ''), paraId: cand ? cand.id : '', para: cand ? cand.name : String(j.para || '') };
+  return { subtareas: propuesta(j, g, PARA), respuesta: conDetalle(j, g, hoy), mensaje: String(j.mensaje || ''), regla: String(j.regla || ''), paraId: cand ? cand.id : '', para: cand ? cand.name : String(j.para || '') };
 }
 
 /* ---------- entrada ---------- */
