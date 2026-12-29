@@ -15,7 +15,7 @@ function mvLzAbrir(){
 }
 function mvLzTile(){
   const a=LZ?lzAsig(lzHoy()):null, n=LZ?lzPedidosAMi().length:0, mio=!!a&&a.uid===lzYo();
-  return '<span class="mv-ic">🧹'+(n?'<i>'+n+'</i>':'')+'</span><b>Kankyo</b><span>'+(mio?'Hoy te toca · '+lzPct(a)+'%':'Turnos y faltantes')+'</span>';
+  return '<span class="mv-ic"><em class="mv-kanji" lang="ja">環<br>境</em>'+(n?'<i>'+n+'</i>':'')+'</span><b>Kankyo</b><span>'+(mio?'Hoy te toca · '+lzPct(a)+'%':'Turnos y faltantes')+'</span>';
 }
 
 const mvLzBtn=(v,txt,cls,off)=>'<button class="'+(cls||'mvlz-btn')+'" data-m="lz" data-v="'+v+'"'+(off?' disabled':'')+'>'+txt+'</button>';

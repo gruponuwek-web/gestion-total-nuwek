@@ -1913,3 +1913,4 @@ body:not(.mv-on)[data-top=nf] #notif-root,body[data-top=pp] #pp-root,body[data-t
 .mvlz-pie{flex:none;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:#efeae0}#mv .mvlz-pie button{width:100%}
 .mvlz-hoja{background:#fff;border-radius:20px 20px 0 0;padding:10px 14px calc(18px + env(safe-area-inset-bottom));max-height:85%;overflow:auto;display:flex;flex-direction:column;gap:10px}.mvlz-hoja>*{flex:none}.mvlz-hoja h3,.mvlz-hoja h4{margin:0}#mv .mvlz-x{align-self:flex-end}.mvlz-err{color:#a3392b;font-size:13px}.mvlz-falt{border-bottom:1px solid #eee;padding:6px 0}
 #mv .mvlz-op{display:flex;justify-content:space-between;gap:10px;border:0;background:#f4f1e8;border-radius:12px;padding:14px;font-size:14px}
+.mv-kanji{font:600 19px/1.05 'Hiragino Mincho ProN','Noto Serif CJK JP','Noto Serif JP',serif;font-style:normal;color:#fff;text-align:center}
