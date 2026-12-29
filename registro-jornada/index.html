@@ -846,7 +846,7 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-bit time{font-weight:700;font-size:13px;color:var(--mut,#667);white-space:nowrap}
 .nwk-cols>section:has(.nwk-geo){padding-bottom:0!important}
 .nwk-geo .head{margin:0}
-.nwk-glista{max-height:200px;overflow:auto;padding:0;margin-top:14px}
+.nwk-glista{max-height:152px;overflow:auto;padding:0;margin-top:14px}
 .nwk-gfila{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);cursor:pointer}
 .nwk-gfila:last-child{border-bottom:0}
 .nwk-gfila.on{background:#f4faf0}
@@ -3265,7 +3265,7 @@ function geoGuardar(){const d=S.geoEd;if(!d)return;const nombre=d.nombre.trim();
  S.selPlace=p.id;S.geoEd=null;delete window.__rjViews.geo;render();toast('Lugar guardado.')}
 /* el mapa ocupa justo lo que queda de pantalla, para que no haya que desplazarse */
 function geoAlto(){const c=document.querySelector('.nwk-geo');if(!c)return;const m=c.querySelector('.rjmap');if(!m)return;
- const h=Math.max(220,innerHeight-m.getBoundingClientRect().top-34-(m.nextElementSibling?m.nextElementSibling.offsetHeight+8:0));m.style.height=h+'px';
+ const h=Math.max(220,innerHeight-m.getBoundingClientRect().top-90-(m.nextElementSibling?m.nextElementSibling.offsetHeight+8:0));m.style.height=h+'px';
  const g=c.querySelector('.nwk-ggente');if(g){g.style.height=Math.max(100,m.getBoundingClientRect().top+h-g.getBoundingClientRect().top)+'px'}}
 function vGeo(){
  const d=S.geoEd;
