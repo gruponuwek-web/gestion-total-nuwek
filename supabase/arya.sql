@@ -37,3 +37,14 @@ create table if not exists public.arya_manual (
 alter table public.arya_manual enable row level security;
 revoke all on public.arya_manual from anon, authenticated;
 grant all on public.arya_manual to service_role;
+
+-- Lo platicado con Arya (privado: solo la función lo lee y lo escribe).
+create table if not exists public.arya_platica (
+  id      text primary key,
+  persona text not null,
+  ts      timestamptz not null default now(),
+  datos   jsonb not null
+);
+alter table public.arya_platica enable row level security;
+revoke all on public.arya_platica from anon, authenticated;
+grant all on public.arya_platica to service_role;

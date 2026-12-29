@@ -284,6 +284,15 @@ Deno.serve(async function (req) {
       await db('arya_memoria', { method: 'POST', prefer: 'return=minimal', body: { texto: (b.tipo === 'regla' ? 'REGLA: ' : '') + texto } });
       return json({ ok: true });
     }
+    if (b.action === 'platica_leer') {   // lo platicado, para verlo en cualquier pestaña o equipo
+      var filas = await db('arya_platica?select=id,ts,datos&persona=eq.' + PARA + '&order=ts.desc&limit=30');
+      return json({ platicas: filas.sort(function (x, y) { return String(x.ts).localeCompare(String(y.ts)); }) });
+    }
+    if (b.action === 'platica_guardar') {
+      if (!b.id || !b.datos || JSON.stringify(b.datos).length > 20000) throw falla('Plática no válida.');
+      await db('arya_platica?on_conflict=id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { id: String(b.id), persona: PARA, ts: b.ts, datos: b.datos } });
+      return json({ ok: true });
+    }
     if (b.momento === 'manana') await manana(ahora);
     else if (b.momento === 'noche') await noche(ahora);
     else throw falla('momento debe ser manana o noche');

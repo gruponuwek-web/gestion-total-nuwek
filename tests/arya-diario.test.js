@@ -16,7 +16,7 @@ const DB={
     {id:'9',personId:'a',date:'2027-01-12',time:'10:00',durMin:30,name:'Diseño'}]}],
 };
 function arya(o={}){
-  const enviados=[], aIA=[], memoria=[];
+  const enviados=[], aIA=[], memoria=[], platicas=[];
   const env={SUPABASE_URL:'https://x.test',SUPABASE_SERVICE_ROLE_KEY:'srv',ARYA_KEY:'clave',ARYA_EQUIPO:o.equipo||'',OPENAI_API_KEY:o.key||''};
   if(o.nombreClave){ env[o.nombreClave]=env.OPENAI_API_KEY; delete env.OPENAI_API_KEY; }
   const res=(c,b)=>({ok:c<300,status:c,json:async()=>b,text:async()=>JSON.stringify(b)});
@@ -25,6 +25,7 @@ function arya(o={}){
     Deno:{env:{get:k=>env[k]},serve:f=>{handler=f}},
     fetch:async(url,opt={})=>{
       if(url.includes('openai')){ aIA.push(JSON.parse(opt.body)); return o.iaFalla?res(500,{}):res(200,{choices:[{message:{content:o.ia||'Preparar la propuesta'}}]}); }
+      if(url.includes('arya_platica')){ if(opt.method==='POST'){platicas.push(JSON.parse(opt.body));return res(201,null)} return res(200,o.platicas||[]); }
       if(url.includes('arya_manual')) return res(200,o.manual?[{texto:o.manual}]:[]);
       if(url.includes('arya_memoria')){ if(opt.method==='POST'){memoria.push(JSON.parse(opt.body));return res(201,null)} return res(200,o.memoria||[]); }
       if(url.includes('chat_mensajes')){ enviados.push(JSON.parse(opt.body)); return res(201,null); }
@@ -36,7 +37,7 @@ function arya(o={}){
     }};
   vm.createContext(ctx); vm.runInContext(src,ctx);
   const llamar=async(body,key)=>{const r=await handler({method:'POST',json:async()=>body,headers:{get:()=>key||null}});return {status:r.status,body:await r.json()}};
-  return {enviados,aIA,memoria,llamar,run:x=>vm.runInContext(x,ctx)};
+  return {enviados,aIA,memoria,platicas,llamar,run:x=>vm.runInContext(x,ctx)};
 }
 const MARTES='new Date("2027-01-12T05:50:00-06:00")';
 const dia=(p,id='u_car',noche=false)=>p.run(`gestor().then(g=>textoDia(g,"${id}","2027-01-12",${noche}))`);
@@ -169,4 +170,12 @@ test('Al platicar, Arya ve entregas vencidas, de hoy y próximas, sin lo hecho n
   assert.match(s,/ENTREGAS DE TAREAS[^\n]*: 1 vencidas, 1 vencen hoy, 1 próximas/);
   assert.match(s,/Vencidas:\n• mar 5 ene · Ana · Atrasada · Acme/); assert.match(s,/Vencen hoy:\n• mar 12 ene · Ana · De hoy/); assert.match(s,/Próximas:\n• lun 1 feb · Ana · Próxima/);
   assert.doesNotMatch(s,/Ya hecha|De proyecto cerrado/);
+});
+
+test('La función guarda y devuelve las pláticas de Dirección, en orden y solo con contraseña',async()=>{
+  const p=arya({key:'x',platicas:[{id:'p2',ts:'2027-01-12T10:00:00Z',datos:{cmd:'b'}},{id:'p1',ts:'2027-01-12T09:00:00Z',datos:{cmd:'a'}}]});
+  assert.strictEqual((await p.llamar({action:'platica_leer'})).status,401);
+  const r=await p.llamar({action:'platica_leer'},'clave'); assert.deepStrictEqual(r.body.platicas.map(x=>x.id),['p1','p2']);
+  assert.strictEqual((await p.llamar({action:'platica_guardar',id:'p3',ts:'2027-01-12T11:00:00Z',datos:{cmd:'c'}},'clave')).status,200);
+  assert.deepStrictEqual([p.platicas[0].id,p.platicas[0].persona,p.platicas[0].datos.cmd],['p3','u_car','c']);
 });

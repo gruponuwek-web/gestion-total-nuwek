@@ -1,5 +1,5 @@
 /* Platicar con Arya (solo Dirección): ella contesta y arma borradores en la función «arya» de Supabase.
-   Nada se envía solo: el mensaje sale únicamente al tocar «Enviar». La plática vive en esta pestaña. */
+   Nada se envía solo: el mensaje sale únicamente al tocar «Enviar». La plática se guarda en la base (privada) y se ve en cualquier pestaña. */
 const CH_PLAT_K='nuwekAryaKey';
 const chPlatMsgs=()=>chS.replies.filter(r=>r.charla);
 async function chPlatLlamar(body){
@@ -12,7 +12,25 @@ async function chPlatLlamar(body){
   if(!res.ok) throw new Error((d&&d.error)||('Error '+res.status));
   return d;
 }
-function chPlatPinta(r){
+const CH_PLAT_CAMPOS=['cmd','texto','para','paraId','mensaje','regla','enviado','guardado','reglaOk'];
+function chPlatGrabar(r){
+  const datos={}; CH_PLAT_CAMPOS.forEach(k=>{ if(r[k]!==undefined) datos[k]=r[k]; });
+  chPlatLlamar({action:'platica_guardar',id:r.id,ts:r.ts,datos}).catch(e=>console.warn('Plática sin guardar: '+e.message));
+}
+/* trae lo platicado (una vez por página y al volver a la pestaña); nunca pide la contraseña por su cuenta */
+async function chPlatCargar(){
+  if(chS.platCargada||!localStorage.getItem(CH_PLAT_K)||!isDireccion()) return;
+  chS.platCargada=true;
+  try{
+    const d=await chPlatLlamar({action:'platica_leer'});
+    (d.platicas||[]).forEach(p=>{
+      let r=chS.replies.find(x=>x.id===p.id);
+      if(!r){ r={id:p.id,ts:p.ts,charla:true}; chS.replies.push(r); } else if(r.enviando||r.guardando) return;
+      Object.assign(r,p.datos); chPlatPinta(r,true);
+    });
+  }catch(e){ chS.platCargada=false; console.warn('Plática: '+e.message); }
+}
+function chPlatPinta(r,soloPintar){
   let h=chEsc(r.texto||'').replace(/\n/g,'<br>');
   if(r.mensaje){
     h+='<div class="ch-borrador"><b>Para '+chEsc(r.para||'—')+'</b><p>'+chEsc(r.mensaje).replace(/\n/g,'<br>')+'</p>';
@@ -25,14 +43,15 @@ function chPlatPinta(r){
     h+='<div class="ch-borrador">'+(r.reglaOk?'<small>✓ Regla guardada: '+chEsc(r.regla)+'</small>':'<b>¿Guardo esta regla?</b><p>'+chEsc(r.regla)+'</p><div><button type="button" class="ch-ok" data-a="pl-rule" data-id="'+r.id+'">Guardar</button> <button type="button" data-a="pl-norule" data-id="'+r.id+'">No</button></div>')+'</div>';
   }
   r.html=h; chRenderLog(true); if(typeof mvLog==='function') mvLog(true);   // en el celular el chat se pinta aparte
+  if(!soloPintar) chPlatGrabar(r);
 }
 async function chPlaticar(texto){
   const historial=[];
-  chPlatMsgs().slice(-6).forEach(r=>{ historial.push({role:'user',content:r.cmd}); if(r.texto||r.mensaje) historial.push({role:'assistant',content:[r.texto,r.mensaje?'Borrador para '+r.para+': '+r.mensaje:''].filter(Boolean).join('\n')}); });
+  chPlatMsgs().sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).slice(-6).forEach(r=>{ historial.push({role:'user',content:r.cmd}); if(r.texto||r.mensaje) historial.push({role:'assistant',content:[r.texto,r.mensaje?'Borrador para '+r.para+': '+r.mensaje:''].filter(Boolean).join('\n')}); });
   const r={id:'p'+Date.now()+Math.random().toString(36).slice(2,6),ts:new Date().toISOString(),cmd:texto,charla:true,html:'Pensando…'}; chS.replies.push(r); chRenderLog(true);
   try{ const d=await chPlatLlamar({action:'platicar',texto,historial}); Object.assign(r,{texto:d.respuesta,para:d.para,paraId:d.paraId,mensaje:d.mensaje,regla:d.regla}); }
   catch(e){ r.texto=e.message; }
-  chPlatPinta(r);
+  chPlatPinta(r); chPlatCargar();
 }
 async function chPlatEnviar(id){
   const r=chS.replies.find(x=>x.id===id); if(!r||r.enviado||r.enviando||!r.paraId) return;
@@ -51,10 +70,12 @@ async function chPlatRegla(id,si){
   try{ await chPlatLlamar({action:'recordar',tipo:'regla',texto:r.regla}); r.reglaOk=true; }catch(e){ r.texto=e.message; }
   r.guardando=false; chPlatPinta(r);
 }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&chS.platCargada){ chS.platCargada=false; chPlatCargar(); } });
 /* interruptor Anotar / Platicar, arriba del cuadro de texto */
 function chPlatModo(){
   const ft=document.getElementById('ch-ft'); if(!ft) return;
   let m=document.getElementById('ch-modo');
+  if(chS.cur==='arya') chPlatCargar();
   if(chS.cur!=='arya'||!isDireccion()){ if(m) m.remove(); return; }
   if(!m){ m=document.createElement('div'); m.id='ch-modo'; ft.insertBefore(m,ft.firstChild); }
   m.innerHTML='<button type="button" data-a="pl-mode" data-id="" class="'+(chS.platicar?'':'on')+'">Anotar</button><button type="button" data-a="pl-mode" data-id="1" class="'+(chS.platicar?'on':'')+'">Platicar</button>';

@@ -1,13 +1,13 @@
 const test=require('node:test'), assert=require('node:assert'), fs=require('fs'), path=require('path'), vm=require('vm');
 const src=fs.readFileSync(path.join(__dirname,'../js/gestion/arya-platicar.js'),'utf8');
 function portal(resp){
-  const llamadas=[], enviados=[], guardado={};
+  const llamadas=[], enviados=[], guardado={}, guardadas=[];
   const ctx={console,JSON,Date,Promise,SUPABASE_URL:'https://x.test',chS:{replies:[],cur:'arya'},
     document:{addEventListener(){}}, localStorage:{getItem:k=>guardado[k]||null,setItem:(k,v)=>{guardado[k]=v},removeItem:k=>{delete guardado[k]}},
     prompt:()=>'clave', chEsc:s=>String(s), chRenderLog(){}, isDireccion:()=>true,
     chAryaEnvia:async(para,texto)=>{enviados.push([para,texto]);return {id:'m'}},
-    fetch:async(u,o)=>{llamadas.push({u,key:o.headers['x-arya-key'],body:JSON.parse(o.body)}); const r=resp(JSON.parse(o.body)); return {ok:r.status<300,status:r.status,json:async()=>r.body}}};
-  vm.createContext(ctx); vm.runInContext(src,ctx); return {ctx,llamadas,enviados,guardado,run:s=>vm.runInContext(s,ctx)};
+    fetch:async(u,o)=>{const cuerpo=JSON.parse(o.body); if(cuerpo.action==='platica_guardar'){guardadas.push(cuerpo); return {ok:true,status:200,json:async()=>({ok:true})}} if(cuerpo.action!=='platica_leer') llamadas.push({u,key:o.headers['x-arya-key'],body:JSON.parse(o.body)}); const r=resp(JSON.parse(o.body)); return {ok:r.status<300,status:r.status,json:async()=>r.body}}};
+  vm.createContext(ctx); vm.runInContext(src,ctx); return {ctx,llamadas,enviados,guardado,guardadas,run:s=>vm.runInContext(s,ctx)};
 }
 const borrador=b=>b.action==='platicar'?{status:200,body:{respuesta:'Va',para:'Ana López',paraId:'a',mensaje:'Hola Ana'}}:{status:200,body:{ok:true}};
 
@@ -34,4 +34,17 @@ test('Una regla propuesta solo se guarda al tocar Guardar; «No» la descarta',a
   assert.deepStrictEqual(p.llamadas.slice(1).map(l=>l.body),[{action:'recordar',tipo:'regla',texto:'Frases cortas'}]); assert.match(r.html,/Regla guardada/);
   await p.run(`chPlaticar('otra')`); const s=p.ctx.chS.replies[1]; await p.run(`chPlatRegla('${s.id}',false)`);
   assert.doesNotMatch(s.html,/pl-rule/); assert.strictEqual(p.llamadas.length,3);
+});
+
+test('La plática se guarda en la base y vuelve al abrir otra página, sin duplicarse ni pedir contraseña',async()=>{
+  const base=[], resp=b=>b.action==='platica_leer'?{status:200,body:{platicas:base}}:borrador(b);
+  const a=portal(resp); a.guardado.nuwekAryaKey='clave';
+  await a.run(`chPlaticar('dile a Ana')`); await a.run(`chPlatEnviar(chS.replies[0].id)`);
+  const ult=a.guardadas.at(-1); assert.deepStrictEqual([ult.action,ult.datos.cmd,ult.datos.mensaje,ult.datos.enviado],['platica_guardar','dile a Ana','Hola Ana',true]);
+  base.push({id:ult.id,ts:ult.ts,datos:ult.datos});
+  const b=portal(resp); b.guardado.nuwekAryaKey='clave';
+  await b.run(`chPlatCargar()`); await b.run(`chPlatCargar()`);
+  assert.strictEqual(b.ctx.chS.replies.length,1); assert.match(b.ctx.chS.replies[0].html,/Hola Ana[\s\S]*Enviado/);
+  assert.strictEqual(b.guardadas.length,0);                       // cargar no vuelve a guardar
+  const sin=portal(resp); await sin.run(`chPlatCargar()`); assert.strictEqual(sin.ctx.chS.replies.length,0); assert.strictEqual(sin.llamadas.length,0);
 });
