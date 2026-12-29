@@ -127,6 +127,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;font-size:13px;m
 @keyframes up{from{transform:translateY(10px);opacity:0}}
 /* worker phone */
 .wk{display:flex;gap:40px;justify-content:center;align-items:flex-start;padding:30px 20px 90px}
+@media(max-width:600px){.wk{padding:0;display:block}.wk .phone{width:100%;height:100vh;height:100dvh;padding:0;border-radius:0;box-shadow:none;position:static}.wk .screen{border-radius:0}.wk .notch,.wk .sbar{display:none}}
 .phone{width:392px;height:812px;border-radius:50px;background:#0f1418;padding:12px;box-shadow:0 30px 70px rgba(20,30,40,.35),inset 0 0 0 2px #2a333b;flex:none;position:sticky;top:70px}
 .screen{background:#f3f6f9;height:100%;border-radius:39px;overflow:hidden;display:flex;flex-direction:column;position:relative}
 .notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:118px;height:32px;background:#0f1418;border-radius:20px;z-index:5}
@@ -961,8 +962,9 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 <div id="toasts"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="../js/core/supabase-config.js"></script>
-<script src="../js/core/festivos.js?v=20261229n"></script>
-<script src="db-equipo.js?v=20261229n"></script>
+<script src="../js/core/festivos.js?v=20261229q"></script>
+<script src="db-equipo.js?v=20261229q"></script>
+<script src="mi-jornada.js?v=20261229q"></script>
 <script>
 /* ============ utilidades ============ */
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -1137,11 +1139,13 @@ const USERS={trabajador:null,jefe:null,rh:null};
 /* "Ver como": mientras no haya inicio de sesión por persona, cada rol toma a alguien real */
 function fijarUsuarios(){const l=EMPS.filter(e=>e.activo!==false);if(!l.length)return;
  USERS.trabajador=l[0].id;USERS.jefe=(l.find(e=>l.some(x=>x.jefe===e.id))||l[0]).id;USERS.rh=(l.find(e=>e.rol==='RH')||l[0]).id;
- if(!E(S.selHO))S.selHO=l[0].id}
+ if(!E(S.selHO))S.selHO=l[0].id;rjEntrar()}
+/* cada quien entra con su persona y con lo que le toca */
+function rjEntrar(){const yo=window.rjYo&&rjYo();if(!yo)return;const r=rjRol(yo,EMPS.filter(e=>e.activo!==false),RJ_SOLO_MIO);S.role=r.role;S.sinFicha=!r.id;if(r.id)USERS.trabajador=USERS.jefe=USERS.rh=r.id}
 const WID=()=>USERS.trabajador;
 function wInit(id){return {ent:null,ci:null,cf:null,sal:null,modo:null,cliente:'',ubic:null,recesos:[],recActivo:false,notif:{}};}
 S.wAvisos=[];
-const curUser=()=>S.role==='admin'?{nombre:'Administrador del sistema',id:'adm'}:E(USERS[S.role]);
+const curUser=()=>S.role==='admin'?{nombre:(!S.sinFicha&&window.rjYo&&rjYo()&&E(WID())&&E(WID()).nombre)||'Administrador del sistema',id:'adm'}:E(USERS[S.role]);
 function log(tipo,det,quien){S.log.unshift({ts:now(),quien:quien||curUser().nombre,tipo,det})}
 const isHO=(id,f=TODAY)=>(S.hoDays[id]||[]).includes(f);
 function hoy(id){
@@ -1153,7 +1157,7 @@ function hoy(id){
 async function rjLoadFromSupabase(){
  try{
   const client=typeof sb!=='undefined'?sb:null;
-  if(!CON_CATALOGO||!client) return;
+  if(!CON_CATALOGO||!client){S.cargado=true;return}
   const desde=ymd(new Date(Date.now()-31*86400000));
   const [jRes,lRes]=await Promise.all([
    client.from('jornadas').select('*').gte('fecha',desde).order('fecha',{ascending:false}),
@@ -1180,8 +1184,9 @@ async function rjLoadFromSupabase(){
   if(lRes&&Array.isArray(lRes.data)){
    S.supabaseLugares=lRes.data;
   }
+  S.cargado=!(jRes&&jRes.error);S.sinBase=!S.cargado;
   if(typeof render==='function') render();
- }catch(err){ console.warn('rjLoadFromSupabase:', err&&err.message||err); }
+ }catch(err){ S.sinBase=true; console.warn('rjLoadFromSupabase:', err&&err.message||err); }
 }
 setTimeout(rjLoadFromSupabase, 50);
 const incAprob=(id,f,tp)=>S.reqs.some(q=>q.emp===id&&q.fecha===f&&q.tipo===tp&&q.stage==='aprobada');
@@ -1274,21 +1279,21 @@ const ME=()=>E(WID());
 function wState(){const w=S.w;if(!w.ent)return'sin';if(w.sal)return'fin';if(w.ci&&!w.cf)return'comida';return w.cf?'tarde':'manana'}
 function nextStep(){return{sin:{k:'ent',t:'Registrar entrada',ic:'in',c:'green'},manana:{k:'ci',t:'Salir a comida',ic:'coffee',c:'amber'},comida:{k:'cf',t:'Regresar de comida',ic:'in',c:'blue'},tarde:{k:'sal',t:'Registrar salida',ic:'door',c:'red'}}[wState()]}
 function zoneNow(){
- const ho=isHO(WID()),base={oficina:{l:'Oficina Nuwek',d:23,x:312,y:196},fuera:{l:'Fuera de zona',d:412,x:420,y:300},casa:{l:'Casa',d:2100,x:174,y:116},otra:{l:'Otro domicilio',d:1750,x:160,y:372}}[S.loc];
- const pGps=window.__rjGps||POSCEL[S.loc];
- const o=PLACES[0],dOfi=Math.round(rjDistM(pGps,o));
- const ca=campoAs(WID());if(S.w.modo==='campo'||ca){const g=GPSREAL[S.loc];return{ok:true,lugar:'Campo · '+(S.w.cliente||ca.lugar),real:g.l,gps:g.g,dist:null,x:base.x,y:base.y}}
- if(ho){const me=ME(),ls=(me.hoLocs||[]).map(l=>({l,d:Math.round(rjDistM(pGps,l))})).sort((x,y)=>x.d-y.d),hl=ls[0];if(hl&&hl.d<=S.cfg.radioHO)return{ok:true,lugar:'Home office · '+hl.l.n,dist:hl.d,x:base.x,y:base.y};return{ok:false,tipo:'Fuera de zona',lugar:base.l,dist:hl?hl.d:dOfi,det:'Día de home office: fuera de sus ubicaciones registradas',msg:hl?`Hoy es tu día de home office: solo puedes checar dentro de una de tus ubicaciones registradas (radio ${S.cfg.radioHO} m). Estás a ${km(hl.d)} de “${hl.l.n}”.`:'Hoy es tu día de home office, pero no tienes ubicaciones aprobadas. Registra una en Solicitudes y espera a que RH la apruebe.'}}
- if(S.loc==='oficina')return{ok:true,lugar:'Oficina Nuwek',dist:23,x:base.x,y:base.y};
- return{ok:false,tipo:'Fuera de zona',lugar:base.l,dist:base.d,det:`${base.d} m de Oficina Nuwek (radio ${PLACES[0].radio} m)`,msg:`Estás fuera de la geocerca de Oficina Nuwek: a ${base.d>=1000?(base.d/1000).toFixed(1)+' km':base.d+' m'} (radio permitido ${PLACES[0].radio} m).`};
+ const me=ME(),ca=campoAs(WID()),g=window.__rjGps,o=PLACES[0];
+ const z=rjZona(g,{campo:(S.w.modo==='campo'||ca)?(S.w.cliente||(ca&&ca.lugar)||''):null,ho:isHO(WID()),hoLocs:me.hoLocs||[],places:PLACES,radioHO:S.cfg.radioHO},rjDistM);
+ return Object.assign(z,g?rjLl2Xy(g.lat,g.lng):{x:o.x,y:o.y});
 }
+/* la posición real del celular, en las medidas del mapa */
+function posCel(){const g=window.__rjGps;return g?Object.assign(rjLl2Xy(g.lat,g.lng),{lat:g.lat,lng:g.lng}):null}
+const SIN_GPS='Activa la ubicación de tu celular para hacer esto.';
+function rjGpsTxt(){const g=window.__rjGps;return g?{l:'Mi ubicación GPS',g:g.lat.toFixed(5)+', '+g.lng.toFixed(5)}:null}
 function guard(){
  if(S.device!=='vinculado'){S.intentos.unshift({emp:WID(),ts:now(),tipo:'Celular no autorizado',det:'Motorola Edge 40 (no vinculado)'});log('Intento rechazado','Celular no autorizado · Motorola Edge 40',ME().nombre);push('Registro bloqueado','Este celular no está vinculado a tu cuenta. Pide a RH el cambio de celular.','err');return null}
  const z=zoneNow();if(!z.ok){S.intentos.unshift({emp:WID(),ts:now(),tipo:'Fuera de zona',det:z.det});log('Intento rechazado',`Fuera de zona · ${z.det}`,ME().nombre);push('No puedes checar aquí',z.msg,'err');return null}
  return z;
 }
 const STEPN={ent:'Entrada',ci:'Salida a comida',cf:'Regreso de comida',sal:'Salida'};
-function registrar(k,z){const t=now();S.w[k]=t;S.w.ubic=z;if(k==='ent')S.w.ubicEnt=z;if(S.role==='trabajador'){S._okShow={k,t,until:Date.now()+(RMOT()?1100:2500),drawn:false};setTimeout(wOkEnd,RMOT()?1100:2500)}log('Checada',`${STEPN[k]} · ${z.lugar}${z.real?' · checó en '+z.real+' (GPS '+z.gps+')':''}${z.dist!=null?' · '+z.dist+' m':''} · hora servidor ${hms(t)} · celular A7F2-91C4${S.cfg.metodo!=='geo'&&!(S.cfg.metodo==='face'&&k!=='ent')?' · '+METODOS[S.cfg.metodo].log:''}`,ME().nombre);render();return t}
+function registrar(k,z){const t=now();S.w[k]=t;S.w.ubic=z;if(k==='ent')S.w.ubicEnt=z;if(S.role==='trabajador'){S._okShow={k,t,until:Date.now()+(RMOT()?1100:2500),drawn:false};setTimeout(wOkEnd,RMOT()?1100:2500)}log('Checada',`${STEPN[k]} · ${z.lugar}${z.real?' · checó en '+z.real+' (GPS '+z.gps+')':''}${z.dist!=null?' · '+z.dist+' m':''} · hora servidor ${hms(t)}${S.cfg.metodo!=='geo'&&!(S.cfg.metodo==='face'&&k!=='ent')?' · '+METODOS[S.cfg.metodo].log:''}`,ME().nombre);render();rjChecada(k);return t}
 function doStep(k){
  const me=ME();
  if(k==='ent'&&diasAbiertos(me).length)return cierreTardio();
@@ -1327,11 +1332,12 @@ function campoDlg(){
  <div id="cmsg" class="small" style="color:var(--red);margin-bottom:8px"></div>
  <div class="row" style="justify-content:flex-end"><button class="btn pri" id="cok">Registrar entrada en campo</button></div>`);
  setTimeout(()=>$m('#cc')?.focus(),50);
- $m('#cgps').onclick=()=>{const b=$m('#cgps');b.disabled=true;b.innerHTML='Obteniendo ubicación…';setTimeout(()=>{if(!$m('#cgps'))return;const g=GPSREAL[S.loc];$m('#cc').value=g.l;b.disabled=false;b.innerHTML=ic('pin',14)+' Actualizar ubicación';$m('#cgeo').innerHTML=`<span style="color:var(--green)">${ic('check',13)}</span> Ubicación del GPS de tu celular · <span class="mut">${g.g}</span>`;$m('#cmsg').textContent=''},700)};
+ $m('#cgps').onclick=()=>{const b=$m('#cgps');b.disabled=true;b.innerHTML='Obteniendo ubicación…';setTimeout(()=>{if(!$m('#cgps'))return;const g=rjGpsTxt();if(!g){b.disabled=false;b.innerHTML=ic('pin',14)+' Usar mi ubicación';return toast(SIN_GPS)}$m('#cc').value=g.l;b.disabled=false;b.innerHTML=ic('pin',14)+' Actualizar ubicación';$m('#cgeo').innerHTML=`<span style="color:var(--green)">${ic('check',13)}</span> Ubicación del GPS de tu celular · <span class="mut">${g.g}</span>`;$m('#cmsg').textContent=''},700)};
  $m('#cok').onclick=()=>{const c=$m('#cc').value.trim(),nt=$m('#cn').value.trim();if(!c){$m('#cmsg').textContent='Indica dónde vas a estar.';$m('#cc').focus();return}
   if(S.device!=='vinculado'){closeModal();guard();return}
+  if(!window.__rjGps){closeModal();return push('No puedes checar aquí',SIN_GPS,'err')}
   closeModal();const tarde=d>S.cfg.margenCampo;
-  const reg=j=>{const g=GPSREAL[S.loc];
+  const reg=j=>{const g=rjGpsTxt();
    S.campoAsig.push({id:'cat'+Date.now(),emp:WID(),f:TODAY,lugar:c,nota:nt,por:me.nombre,origen:'trab',visto:false,ts:now(),real:g.l,gps:g.g});
    S.w.modo='campo';S.w.cliente=c;registrar('ent',zoneNow());if(j)crearReq('Retardo',WID(),{min:d,...j});
    log('Campo',`Indicó desde su celular que hoy está en campo · ${c}${nt?' · '+nt:''} · checó su entrada en ${g.l} (GPS ${g.g}) · se avisó a RH y al administrador`,me.nombre);
@@ -1390,11 +1396,15 @@ function wDayLine(me){const x=turnoHoy(me);if(!x)return'';const a=toMin(x.ent),b
 function recRingSt(l){return l<0?'over':l<5*60000?'warn':''}
 function recRingDash(l){const C=2*Math.PI*40;return C*(1-Math.max(0,Math.min(1,l/recBudget())))}
 /* ============ vistas del trabajador ============ */
+function wAviso(t){return `<div class="pc" style="margin-top:60px;text-align:center"><div class="b">${t}</div></div>`}
 function wChecar(){
+ if(S.sinBase)return wAviso('No se pudo leer tu jornada. Revisa tu conexión y vuelve a abrir.');
+ if(!S.cargado)return wAviso('Cargando tu jornada…');
+ if(ME().checa==='no')return wAviso('No necesitas checar.');
  const me=ME(),w=S.w,st=wState(),ns=nextStep(),ho=isHO(WID()),z=zoneNow(),d=now();
- const zc=S.device!=='vinculado'?`<span class="chip b-red">${ic('phone',13)} Celular no autorizado</span>`:`<span class="chip b-green">${ic('phone',13)} Celular vinculado</span>`;
+ const zc=S.device!=='vinculado'?`<span class="chip b-red">${ic('phone',13)} Celular no autorizado</span>`:'';
  const caH=campoAs(WID());
- const lc=w.modo==='campo'||caH?`<span class="chip b-purple">${ic('car',13)} En campo</span>`:z.ok?`<span class="chip b-green">${ic('pin',13)} ${z.lugar} · ${z.dist} m</span>`:`<span class="chip b-red">${ic('pin',13)} ${z.lugar} · ${z.dist>=1000?(z.dist/1000).toFixed(1)+' km':z.dist+' m'}</span>`;
+ const lc=w.modo==='campo'||caH?`<span class="chip b-purple">${ic('car',13)} En campo</span>`:z.ok?`<span class="chip b-green">${ic('pin',13)} ${z.lugar}${z.dist==null?'':' · '+z.dist+' m'}</span>`:`<span class="chip b-red">${ic('pin',13)} ${z.lugar}${z.dist==null?'':' · '+(z.dist>=1000?(z.dist/1000).toFixed(1)+' km':z.dist+' m')}</span>`;
  let status='';
  if(st==='sin')status=`Horario ${me.ent} – ${me.sal} · tolerancia ${me.tol} min`;
  else if(st==='fin')status=`Jornada terminada · ${durTxt(workedMin())}`;
@@ -1410,7 +1420,7 @@ function wChecar(){
  ${S.pendJ&&S.pendJ.length?`<div class="alert red small" style="margin-top:10px">${ic('alert',16)}<div>Tienes ${S.pendJ.length===1?'una justificación pendiente':S.pendJ.length+' justificaciones pendientes'}: <b>${esc(S.pendJ[0].titulo)}</b>. <a href="#" onclick="event.preventDefault();openPendJ()">Justificar ahora</a></div></div>`:''}
  ${caH&&!w.ent?`<div class="alert small" style="margin-top:10px;background:#f7f3ff;border-color:#e2d6fb;color:#5b3aa8">${ic('car',16)}<div>Hoy tienes <b>día en campo</b> (asignado por ${caH.origen==='trab'?'ti':'RH'}): <b>${esc(caH.lugar)}</b>${caH.nota?' · '+esc(caH.nota):''}. Puedes registrar tu entrada desde donde estés; se guarda la ubicación donde checas.</div></div>`:''}
  ${ho&&w.modo!=='campo'&&!caH?`<div class="alert blue small" style="margin-top:10px">${ic('laptop',16)}<div>Hoy tienes <b>home office</b> (asignado por RH). Checa desde una de tus ubicaciones registradas.</div></div>`:''}
- <div class="pc wclk"><div class="lbl">Hora del servidor</div><div class="clock" id="clk">${hms(d)}</div><div class="wstat">${status}</div>${sched}${st!=='fin'?wDayLine(me):''}
+ <div class="pc wclk"><div class="lbl">Hora</div><div class="clock" id="clk">${hms(d)}</div><div class="wstat">${status}</div>${sched}${st!=='fin'?wDayLine(me):''}
  ${ns?`<div class="bbring ${S._okShow?'':'breathe'}"><button class="bigbtn ${ns.c}" onclick="checarAnim('${ns.k}')">${ic(ns.ic,34)}${ns.t}</button>${wOkHtml()}</div>${st==='sin'&&!caH&&!ho?`<button class="btn wcampo" onclick="campoDlg()">${ic('car',17)} Hoy estoy en campo</button>`:''}${st==='manana'?`<button class="btn wcampo" onclick="doStep('sal')">${ic('door',17)} Registrar salida sin comida</button>`:''}`:S._okShow&&Date.now()<S._okShow.until?`<div class="bbring">${wOkHtml()}</div>`:`<div style="padding:26px 0 10px">${ic('check',44)}<div class="b" style="margin-top:6px">¡Listo por hoy!</div></div>`}
  </div>${campo}${comida}${recCard()}`;
 }
@@ -1750,11 +1760,11 @@ function setWTheme(t){S.wTheme=t;try{localStorage.setItem('nwk_wtheme',t)}catch(
 function workerView(){
  if(!S.wTheme){try{S.wTheme=localStorage.getItem('nwk_wtheme')}catch(e){}S.wTheme=S.wTheme==='lt'?'lt':'dk'}
  const tabs=[['checar','Checar','clock'],['hist','Historial','list'],['sol','Solicitudes','file'],['corte','Mi corte','check']];
+ if(S.sinFicha)return `<div class="pad card" style="margin:30px auto;max-width:420px">Tu usuario no está en Catálogos como personal interno. Pide a Dirección que lo revise.</div>`;
  return `<div class="wk"><div class="phone"><div class="screen ${S.wTheme==='lt'?'lt':'dk'}"><div class="notch"></div><div class="sbar"><span id="pclk">${hm(now())}</span><span style="font-size:12px">5G ▮▮▮</span></div>
  <div class="pbody ${S._tabAnim?'tabin':''}">${(S.act?actView():({checar:wChecar,hist:wHist,sol:wSol,corte:wCorte})[S.wView]())}</div>${(S._tabAnim=0,'')}
  ${S.act?'':`<div class="ptabs">${tabs.map(t=>`<button class="${S.wView===t[0]?'on':''}" onclick="if(S.wView!=='${t[0]}'){S._tabAnim=1;S.vacOpen=false;S.hoOpen=false;S.hoForm=null}S.wView='${t[0]}';render()">${ic(t[2],21)}${t[1]}${t[0]==='hist'&&unreadW().length+unreadCorte()?`<span class="tdot">${unreadW().length+unreadCorte()}</span>`:''}</button>`).join('')}</div>`}</div></div>
- <div class="guide card"><h2>App del trabajador</h2><p class="mut" style="margin:6px 0 12px">El trabajador registra su entrada, comida, receso y salida con la hora del servidor y su ubicación autorizada. La configuración de horarios, geocercas y autorizaciones se gestiona desde el panel de Jefe directo, RH y Administrador.</p>
- <div class="alert amber small" style="margin-top:14px">${ic('alert',16)}<div>Cambia de rol arriba (Jefe directo, RH, Administrador) para revisar asistencias, incidencias, firmas y reportes.</div></div></div></div>`;
+</div>`;
 }
 
 /* ============ panel (jefe / RH / admin) ============ */
@@ -3153,7 +3163,8 @@ function hoRechDlg(id){const r=S.hoReqs.find(x=>x.id===id);openModal(`<div class
 /* Trabajador: registrar la ubicación donde está */
 const POSCEL={oficina:{x:312,y:196},fuera:{x:420,y:300},casa:{x:174,y:116},otra:{x:160,y:372}};
 function hoMias(){const id=USERS.trabajador;return{e:E(id),pend:S.hoReqs.filter(r=>r.emp===id&&r.estado==='pendiente'),resp:S.hoReqs.filter(r=>r.emp===id&&r.estado!=='pendiente')}}
-function hoRegDlg(){const {e,pend}=hoMias(),p=POSCEL[S.loc],o=PLACES[0];
+function hoRegDlg(){const {e,pend}=hoMias(),p=posCel(),o=PLACES[0];
+ if(!p)return toast(SIN_GPS);
  if(e.hoLocs.length+pend.length>=5)return toast('Ya tienes 5 ubicaciones (contando las que están en revisión).');
  if(S.device==='otro')return toast('Solo puedes registrar ubicaciones desde tu celular vinculado.');
  const dist=Math.hypot(p.x-o.x,p.y-o.y);
@@ -3161,19 +3172,20 @@ function hoRegDlg(){const {e,pend}=hoMias(),p=POSCEL[S.loc],o=PLACES[0];
  const err=dist<o.radio+S.cfg.radioHO?'Estás en la oficina. Registra la ubicación cuando estés en el lugar donde harás home office.':ya?`Ya estás dentro de “${ya.n}”, que ${ya.estado?'está en revisión':'ya está registrada'}.`:'';
  openModal(`<div class="dh">Registrar esta ubicación<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db">
  ${mapSvg({pins:[{x:p.x,y:p.y,c:'#e07b00',l:'Estás aquí'}],circles:[{x:p.x,y:p.y,r:S.cfg.radioHO,fill:'rgba(224,123,0,.12)',stroke:'#e07b00'}]})}
- <div class="small mut" style="margin:8px 0 10px">${ic('pin',13)} GPS del celular · precisión ± 8 m · ${fTs(now())}</div>
+ <div class="small mut" style="margin:8px 0 10px">${ic('pin',13)} GPS del celular · precisión ± ${(window.__rjGps||{}).acc||'—'} m · ${fTs(now())}</div>
  ${err?`<div class="alert amber small">${ic('alert',16)}<div>${err}</div></div>`:`<div class="field"><label>¿Cómo se llama este lugar?</label><input class="inp" id="hrn" placeholder="Ej. Casa, Casa de mis papás"></div><div class="small mut">RH revisa el punto y lo aprueba. Mientras tanto no podrás checar aquí.</div>`}</div>
  <div class="df"><button class="btn" onclick="closeModal()">${err?'Entendido':'Cancelar'}</button>${err?'':`<button class="btn pri" onclick="hoRegSend()">${ic('check',15)} Enviar a RH</button>`}</div>`)}
 function hoRegSend(){const {e,pend}=hoMias(),n=(document.getElementById('hrn').value||'').trim();
  if((S.hoModo||'gps')==='dir'){hoGuardaDir();const d=S.hoDir||{},dir=(d.dir||'').trim();if(!dir)return toast('Escribe la dirección.');if(d.x==null)return toast('Toca el mapa para marcar el punto.');if(!n)return toast('Escribe un nombre para la ubicación.');if(hoDirErr())return toast(hoDirErr());
   S.hoReqs.push({id:'h'+(S.hoReqs.length+1)+'-'+Date.now()%1000,emp:e.id,n,x:d.x,y:d.y,acc:null,fuente:'dir',dir,estado:'pendiente',ts:now()});log('Configuración',`Propuso la ubicación de home office "${n}" por dirección (${dir}), sin estar en el lugar`,e.nombre);S.hoDir=null;S.hoModo='gps';hoRefresh();return toast('Enviada a RH. Te avisaremos cuando la revisen.')}
- const p=POSCEL[S.loc];if(!n)return toast('Escribe un nombre para la ubicación.');
- S.hoReqs.push({id:'h'+(S.hoReqs.length+1)+'-'+Date.now()%1000,emp:e.id,n,x:p.x,y:p.y,acc:8,fuente:'gps',estado:'pendiente',ts:now()});log('Configuración',`Propuso la ubicación de home office "${n}" desde su celular`,e.nombre);hoRefresh();toast('Enviada a RH. Te avisaremos cuando la revisen.')}
-function hoErr(skip){const {e,pend}=hoMias(),p=POSCEL[S.loc],o=PLACES[0];
+ const p=posCel();if(!p)return toast(SIN_GPS);if(!n)return toast('Escribe un nombre para la ubicación.');
+ S.hoReqs.push({id:'h'+(S.hoReqs.length+1)+'-'+Date.now()%1000,emp:e.id,n,x:p.x,y:p.y,lat:p.lat,lng:p.lng,acc:window.__rjGps.acc,fuente:'gps',estado:'pendiente',ts:now()});log('Configuración',`Propuso la ubicación de home office "${n}" desde su celular`,e.nombre);hoRefresh();toast('Enviada a RH. Te avisaremos cuando la revisen.')}
+function hoErr(skip){const {e,pend}=hoMias(),p=posCel(),o=PLACES[0];
+ if(!p)return SIN_GPS;
  if(Math.hypot(p.x-o.x,p.y-o.y)<o.radio+S.cfg.radioHO)return 'Estás en la oficina. Hazlo cuando estés en el lugar donde harás home office.';
  const ya=e.hoLocs.map(l=>({...l,ap:1})).concat(pend).find(l=>l!==skip&&l.n!==(skip&&skip.n)&&Math.hypot(p.x-l.x,p.y-l.y)<=S.cfg.radioHO);
  return ya?`Ya estás dentro de “${ya.n}”, que ${ya.ap?'ya está registrada':'está en revisión'}.`:''}
-function hoMapa(){const p=POSCEL[S.loc];return `${mapSvg({pins:[{x:p.x,y:p.y,c:'#e07b00',l:'Estás aquí'}],circles:[{x:p.x,y:p.y,r:S.cfg.radioHO,fill:'rgba(224,123,0,.12)',stroke:'#e07b00'}]})}<div class="small mut" style="margin:6px 0 10px">${ic('pin',13)} GPS del celular · precisión ± 8 m · ${fTs(now())}</div>`}
+function hoMapa(){const p=posCel()||PLACES[0];return `${mapSvg({pins:[{x:p.x,y:p.y,c:'#e07b00',l:'Estás aquí'}],circles:[{x:p.x,y:p.y,r:S.cfg.radioHO,fill:'rgba(224,123,0,.12)',stroke:'#e07b00'}]})}<div class="small mut" style="margin:6px 0 10px">${ic('pin',13)} GPS del celular · precisión ± ${(window.__rjGps||{}).acc||'—'} m · ${fTs(now())}</div>`}
 function wHoCard(o){const {e,pend,resp}=hoMias(),usadas=e.hoLocs.length+pend.length,rech=resp.filter(r=>r.estado==='rechazada'&&!r.oculta);
  const fila=(n,badge,btn,extra='')=>`<div class="hol" style="align-items:flex-start">${ic('pin',14)}<span class="grow">${esc(n)}${extra}</span>${badge}${btn||''}</div>`;
  if(!o)return `<div class="pc" style="cursor:pointer" onclick="hoDlg()" title="Registrar o editar ubicaciones">${iluBox('ho')}<div class="rowb"><div><div class="lbl">Ubicaciones de home office</div><b>${e.hoLocs.length} de 5 registradas</b></div>${ic('laptop',28)}</div>
@@ -3212,9 +3224,10 @@ function hoDirForm(){const d=S.hoDir||{},err=hoDirErr();
  <button class="btn pri" style="width:100%;justify-content:center" ${err?'disabled':''} onclick="hoRegSend()">${ic('check',15)} Enviar a RH</button>`}
 function hoDlg(){openModal(wHoCard(true))}
 function hoRefresh(){S.hoForm=null;render();hoDlg()}
-function hoEditSave(){const {e,pend}=hoMias(),f=S.hoForm,n=(document.getElementById('hen').value||'').trim(),mv=document.getElementById('hemv').checked,p=POSCEL[S.loc];if(!n)return toast('Escribe un nombre para la ubicación.');
+function hoEditSave(){const {e,pend}=hoMias(),f=S.hoForm,n=(document.getElementById('hen').value||'').trim(),mv=document.getElementById('hemv').checked,p=posCel()||{x:f.x,y:f.y};if(!n)return toast('Escribe un nombre para la ubicación.');
  if(S.device==='otro')return toast('Solo puedes editar tus ubicaciones desde tu celular vinculado.');
  if(f.mode==='edit'){const l=e.hoLocs[f.i],ant=l.n;
+  if(mv&&!posCel())return toast(SIN_GPS);
   if(mv){if(pend.some(r=>r.rep===ant))return toast(`Ya hay un cambio de punto de “${ant}” en revisión.`);
    S.hoReqs.push({id:'h'+(S.hoReqs.length+1)+'-'+Date.now()%1000,emp:e.id,n,rep:ant,x:p.x,y:p.y,acc:8,estado:'pendiente',ts:now()});
    log('Configuración',`Pidió cambiar el punto de su ubicación de home office "${ant}"${n!==ant?' (nuevo nombre "'+n+'")':''} a su ubicación actual`,e.nombre);hoRefresh();return toast('Cambio enviado a RH. Mientras lo revisan sigues checando en el punto actual.')}
@@ -3447,7 +3460,7 @@ function togMot(id,k){const m=CATALOGO.find(x=>x.id===id);m[k]=!m[k];log('Config
 function addMot(){const c=document.getElementById('nc').value.trim(),m=document.getElementById('nm').value.trim();if(!c||!m)return toast('Escribe categoría y motivo');const tp=S.motTipo||'entrada',io=CATALOGO.findIndex(x=>x.tipo===tp&&x.cat==='Otro');CATALOGO.splice(io<0?CATALOGO.length:io,0,{id:'m'+Date.now(),cat:c,motivo:m,comp:false,tipo:tp,activo:true});log('Configuración',`Catálogo (${MOTT[tp][0]}): agregó "${m}" (${c})`);render()}
 
 /* ============ barra superior y simulador ============ */
-function renderTop(){
+function renderTop(){const t=document.getElementById('topbar');t.innerHTML='';t.style.display='none';return;
  const roles=[['trabajador','Trabajador (celular)'],['jefe','Jefe directo'],['rh','RH'],['admin','Administrador']];
  const quien=S.role==='trabajador'?'':S.role==='admin'?'Administrador del sistema':E(USERS[S.role]).nombre.split(' ').slice(0,2).join(' ');
  document.getElementById('topbar').innerHTML=`<span class="nwk-lbl">Ver como</span><div class="seg">${roles.map(r=>`<button class="${S.role===r[0]?'on':''}" onclick="setRole('${r[0]}')">${r[1]}</button>`).join('')}</div>${quien?`<span class="nwk-quien">Viendo como <b>${esc(quien)}</b></span>`:''}`;
@@ -3457,7 +3470,7 @@ function setRole(r){closeModal();S.role=r;if(r==='jefe'&&S.aView==='campo')S.aVi
   avisosW().filter(a=>!a.pushed).reverse().forEach(a=>{a.pushed=true;push(esc(a.titulo),esc(a.msg),a.kind)})}}
 function pendJ(o){(S.pendJ=S.pendJ||[]).push(o);setTimeout(openPendJ,0)}
 function openPendJ(){if(S.role!=='trabajador'||S.act||!(S.pendJ&&S.pendJ.length)||document.getElementById('mdl')||!document.querySelector('.screen'))return;const o=S.pendJ[0];justifForm({cat:'exceso',titulo:o.titulo,texto:o.texto,forced:true,onOk:j=>{S.pendJ.shift();crearReq(o.tipo,WID(),{min:o.min,...j});render();push('Justificación enviada','Tu jefe directo la revisará.')}})}
-function render(){festivosCargar(S.cfg.festivos);const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();geoAlto();calPos();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0);if(window.rjdbGuardar)rjdbGuardar()}
+function render(){festivosCargar(S.cfg.festivos);if(EMPS.length){rjEntrar();rjJuntarDias();if(S.role==='trabajador')rjGpsIniciar()}const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();geoAlto();calPos();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0);if(window.rjdbGuardar)rjdbGuardar()}
 
 /* ============ reloj y avisos automáticos ============ */
 let lastMin=nowMin();

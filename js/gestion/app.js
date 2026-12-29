@@ -849,12 +849,14 @@ function rjStaff(){
   const L=(typeof store!=='undefined'&&store.d&&store.d.staff)||[];
   return L.filter(u=>u.active!==false&&(u.tipo||'Interno')==='Interno').map(u=>({id:u.id,nombre:u.name||'',pila:u.firstName||u.name||'',segundo:u.secondName||'',apellidos:u.lastName||'',puesto:u.role||'',equipo:u.team||'',ingreso:u.joinDate||'',cumple:u.birthday||'',tel:u.phonePersonal||'',telTrab:u.phoneWork||'',gmail:u.gmail||'',correo:u.emailWork||'',col:u.color||'',foto:u.photo||''}));
 }
+/* quién está usando Jornadas y qué puede hacer ahí (Dirección tiene todo) */
+function rjYo(){ return session?{id:currentUser,admin:can('jornadaAdmin'),rh:can('jornadaRH')}:null; }
 function rjSync(){
   const active=(typeof view!=='undefined'&&view==='registro_jornada');
   try{ document.body.classList.toggle('rj-on', active); }catch(_){}
   let f=document.getElementById('rj-frame');
   if(!active){ if(f) f.style.display='none'; return; }
-  if(!f){ f=document.createElement('iframe'); f.id='rj-frame'; f.title='Jornadas'; document.body.appendChild(f); }
+  if(!f){ f=document.createElement('iframe'); f.id='rj-frame'; f.title='Jornadas'; f.allow='geolocation; camera'; document.body.appendChild(f); }
   const ver=((document.querySelector('meta[name="app-version"]')||{}).content||'1');
   const src='registro-jornada/index.html?embed=1&v='+encodeURIComponent(ver);
   if(f.getAttribute('src')!==src) f.src=src;
@@ -4870,6 +4872,8 @@ const PERM_KEYS=[
   ['finanzas','Finanzas y KPIs','Ver KPIs de los proyectos y las finanzas por cliente.'],
   ['catalogos','Catálogos','Entrar a Catálogos (servicios, personal, etiquetas, accesos…).'],
   ['ui.theme.manage','Administrar apariencia','Implementar o revertir Liquid Glass Pro en todo el sistema.'],
+  ['jornadaRH','Jornadas: RH','Ver y gestionar al personal en Jornadas: empleados, turnos, vacaciones, home office e incidencias.'],
+  ['jornadaAdmin','Jornadas: Administrador','Todo Jornadas, incluidas reglas de horario, geocercas y sistema.'],
   ['minuta','Tomar minutas','Iniciar una minuta con su código y tomar notas.'],
   ['minutaEditar','Editar minutas cerradas','Editar una minuta ya cerrada o tomar una que otra persona dejó abierta.'],
   ['minutaEliminar','Eliminar minutas','Borrar minutas.'],

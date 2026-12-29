@@ -104,6 +104,8 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
       if((e.cel&&e.cel.modelo!=='Pendiente')||enDocs.has('celular|'+pid))pon('celular',pid,e.cel,e.id);
       const acc=(S.inv||{})[e.id]; if(acc&&(acc.est!=='activo'||(acc.hist||[]).length)||enDocs.has('acceso|'+pid))pon('acceso',pid,acc,e.id);
     });
+    /* mi día: recesos y lugar (las horas van en la tabla de checadas) */
+    if(S.role==='trabajador'&&!S.sinFicha&&S.w&&((S.w.recesos||[]).length||S.w.ubic)){const pid=pidEmp(WID());if(pid)pon('dia',pid+'_'+TODAY,{recesos:S.w.recesos,recActivo:S.w.recActivo,cliente:S.w.cliente,ubic:S.w.ubic,ubicEnt:S.w.ubicEnt},WID())}
     pon('config','cfg',S.cfg);
     return d;
   }
@@ -122,6 +124,8 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
     S.reqs.forEach(r=>{const x=de('vacaciones_detalle')[r.id];if(r.tipo==='Vacaciones'&&x){r.hist=x.hist||[];r.msgs=x.msgs||[];if(x.ts)r.ts=x.ts}});
     const geo=Object.values(de('geocerca'));
     if(geo.length)PLACES.splice(0,PLACES.length,...geo.sort((a,b)=>(a.tipo==='Oficina'?0:1)-(b.tipo==='Oficina'?0:1)));
+    S.dias={};
+    Object.entries(de('dia')).forEach(([id,d])=>{const f=id.slice(-10),e=ligados().find(x=>x.cat.id===id.slice(0,-11));if(e)S.dias[e.id+'|'+f]=d});
     ligados().forEach(e=>{const pid=e.cat.id,p=de('persona')[pid];
       if(p){e.rol=p.rol||e.rol;e.lugares=p.lugares||e.lugares}
       if(de('domicilio')[pid])e.hoLocs=de('domicilio')[pid];

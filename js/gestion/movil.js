@@ -23,11 +23,23 @@ const mvCovers=()=>!!session&&!mv.out&&mvAllowed()&&mvPhone();
 function mvCheck(){
   const should=!!session&&mvAllowed()&&mvPhone();
   if(should&&!mv.on){ mv.on=true; mv.out=false; mv.screen='home'; mv.text=mvLoadText(); const av=document.getElementById('notion-aviso'); if(av) av.remove(); chEnsure(); mvRender(); render(); }
-  else if(!should&&mv.on){ mv.on=false; const r=document.getElementById('mv'); if(r) r.remove(); document.body.classList.remove('mv-on'); const b=document.getElementById('mv-back'); if(b) b.remove(); if(session) render(); return; }
+  else if(!should&&mv.on){ mv.on=false; mvJornada(false); const r=document.getElementById('mv'); if(r) r.remove(); document.body.classList.remove('mv-on'); const b=document.getElementById('mv-back'); if(b) b.remove(); if(session) render(); return; }
   if(!mv.on) return;
   if(!mv.out&&mv.screen==='chat'&&!mv.w){ const sig=chS.items.map(x=>x.id+x.tipo).join()+chS.replies.length+chEncSig()+chS.err; if(sig!==mv.sig){ mv.sig=sig; mvLog(); } }
   else if(!mv.out&&(mv.screen==='home'||mv.screen==='list')&&!mv.w){ const sig=mvListSig(), s=document.getElementById('mv-sheet'); if(sig!==mv.sig&&!(s&&s.innerHTML)){ mv.sig=sig; mvRender(); } }
   else if(!mv.out&&mv.screen==='conv'&&!mv.w){ const sig=mvConvSig(); if(sig!==mv.sig){ mv.sig=sig; mvConvLog(); } mvRead(); }
+}
+/* Mi jornada: la misma pantalla de Jornadas, siempre con mi usuario. Va en su propia capa para que no se recargue al redibujar */
+function mvJornada(abrir){
+  let c=document.getElementById('mv-jr');
+  if(!abrir){ if(c) c.remove(); return; }
+  if(c) return;
+  const ver=((document.querySelector('meta[name="app-version"]')||{}).content||'1');
+  c=document.createElement('div'); c.id='mv-jr';
+  c.style.cssText='position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;background:#223c36';
+  c.innerHTML='<button style="border:0;background:none;color:#fff;text-align:left;font:600 15px inherit;padding:calc(10px + env(safe-area-inset-top)) 16px 10px">‹ Módulos</button><iframe title="Mi jornada" allow="geolocation; camera" style="flex:1;border:0;width:100%;background:#fff" src="registro-jornada/index.html?embed=1&yo=1&v='+encodeURIComponent(ver)+'"></iframe>';
+  c.querySelector('button').onclick=()=>mvJornada(false);
+  document.body.appendChild(c);
 }
 /* Salir un momento al portal completo; queda un botón para volver */
 function mvLeave(){
@@ -51,7 +63,8 @@ function mvScreen(r){
     r.innerHTML=bar+'<div class="mv-body"><h2>Hola, '+mvEsc(first)+'</h2><p class="mv-mut">Elige un módulo</p><div class="mv-grid">'
       +'<button class="mv-tile" data-m="voice">'+face+'<b>Asistente Arya</b><span>Habla y anota</span></button>'
       +'<button class="mv-tile" data-m="go" data-v="list"><span class="mv-ic">💬'+(n?'<i>'+n+'</i>':'')+'</span><b>Mensajes</b><span>Arya, equipo y grupos</span></button>'
-      +'<button class="mv-tile mv-soon" disabled><span class="mv-ic">☑</span><b>Minutas</b><span>Pronto</span></button></div>'
+      +'<button class="mv-tile mv-soon" disabled><span class="mv-ic">☑</span><b>Minutas</b><span>Pronto</span></button>'
+      +'<button class="mv-tile" data-m="jornada"><span class="mv-ic">🕘</span><b>Jornadas</b><span>Checa tu día</span></button></div>'
       +'<button class="mv-full" data-m="leave">Ver el portal completo</button></div>';
   }else if(mv.screen==='list') r.innerHTML=mvListScreen(bar);
   else if(mv.screen==='people') r.innerHTML=mvPeopleScreen();
@@ -214,6 +227,7 @@ async function mvDone(){
 /* ---------------- Toques ---------------- */
 document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('#mv [data-m]'); if(!b||b.disabled) return; const a=b.dataset.m, v=b.dataset.v, w=mv.w;
+  if(a==='jornada'){ mvJornada(true); return; }
   if(a==='go'){ mv.screen=v; mv.ask=false; mv.sent=false; mvRender(); }
   else if(a==='voice'){ mv.screen='voice'; mv.ask=false; mv.sent=false; mv.wipe=false; mv.resume=!!mvNotes().length; mvRender(); if(!mv.resume) mvDictate(); }
   else if(a==='fresh') mvFresh();
