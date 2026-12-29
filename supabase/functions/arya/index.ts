@@ -194,11 +194,14 @@ async function platicar(b, ahora) {
   if (!env('OPENAI_API_KEY')) throw falla('Falta el secreto OPENAI_API_KEY en Supabase (Edge Functions → Secrets).', 500);
   var g = await gestor(), hoy = iso(ahora), ayer = sumar(hoy, -1), memoria = [];
   try { memoria = await db('arya_memoria?select=texto&order=id.desc&limit=15'); } catch (e) { console.warn('memoria: ' + e.message); }
+  var manual = '';
+  try { var m0 = (await db('arya_manual?select=texto&limit=1'))[0]; manual = m0 ? String(m0.texto) : ''; } catch (e) { console.warn('manual: ' + e.message); }
   var detalle = g.staff.map(function (p) {
     var l = delDia(g, p.id, ayer);
     return l.length ? p.name + ' (ayer): ' + l.map(function (a) { return a.nom + ' · ' + a.cliente + (a.hecha ? ' [hecha, ' + a.reg + ' min]' : ' [pendiente]'); }).join('; ') : '';
   }).filter(Boolean).join('\n');
   var sistema = 'Eres Arya, asistente de Dirección de Grupo Nuwek. Español, directa y sin relleno. Hoy es ' + fecha(hoy) + '.\n'
+    + (manual ? '\nTU PERSONALIDAD (síguela al hablar y al redactar; las reglas de abajo mandan sobre ella):\n' + manual + '\n\nREGLAS:\n' : '')
     + 'Solo hablas de actividades, tiempos, pendientes, clientes y proyectos, y SOLO con los datos de abajo; si no están, dilo. No das finanzas ni contraseñas y no puedes cambiar datos.\n'
     + 'Cuando te pidan un mensaje para alguien, redáctalo en voz de Arya (saluda diciendo «soy Arya»), amable, con el párrafo de acción al final separado por una línea en blanco. Tú no envías nada: Dirección revisa y envía.\n'
     + 'Contesta en JSON: {"respuesta":"lo que le dices a Dirección","para":"nombre de la persona o vacío","mensaje":"borrador del mensaje o vacío"}.\n'

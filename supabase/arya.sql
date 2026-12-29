@@ -28,3 +28,12 @@ create table if not exists public.arya_memoria (
 alter table public.arya_memoria enable row level security;
 revoke all on public.arya_memoria from anon, authenticated;
 grant all on public.arya_memoria to service_role;
+
+-- Personalidad de Arya (el texto se guarda solo en la base, no en este repositorio). Se edita en Table Editor → arya_manual.
+create table if not exists public.arya_manual (
+  id    int primary key default 1,
+  texto text not null default ''
+);
+alter table public.arya_manual enable row level security;
+revoke all on public.arya_manual from anon, authenticated;
+grant all on public.arya_manual to service_role;

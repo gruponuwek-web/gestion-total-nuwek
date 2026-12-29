@@ -24,6 +24,7 @@ function arya(o={}){
     Deno:{env:{get:k=>env[k]},serve:f=>{handler=f}},
     fetch:async(url,opt={})=>{
       if(url.includes('openai')){ aIA.push(JSON.parse(opt.body)); return o.iaFalla?res(500,{}):res(200,{choices:[{message:{content:o.ia||'Preparar la propuesta'}}]}); }
+      if(url.includes('arya_manual')) return res(200,o.manual?[{texto:o.manual}]:[]);
       if(url.includes('arya_memoria')){ if(opt.method==='POST'){memoria.push(JSON.parse(opt.body));return res(201,null)} return res(200,o.memoria||[]); }
       if(url.includes('chat_mensajes')){ enviados.push(JSON.parse(opt.body)); return res(201,null); }
       if(o.sinPortal) return res(500,{message:'caído'});
@@ -98,4 +99,11 @@ test('Platicar: pide la contraseña y explica qué falta si la IA no puede',asyn
 test('«Así me gusta» guarda el ejemplo',async()=>{
   const p=arya(); assert.strictEqual((await p.llamar({action:'recordar',texto:'Hola, corto y claro'},'clave')).status,200);
   assert.strictEqual(p.memoria[0].texto,'Hola, corto y claro');
+});
+
+test('Platicar usa la personalidad guardada en la base, sin cambiar las reglas de seguridad',async()=>{
+  const p=arya({key:'x',manual:'Manual de prueba: cortesía con carácter'}); await p.llamar({action:'platicar',texto:'hola'},'clave');
+  const s=p.aIA[0].messages[0].content;
+  assert.match(s,/cortesía con carácter/); assert.match(s,/Tú no envías nada/);
+  assert.ok(s.indexOf('Manual de prueba')<s.indexOf('Tú no envías nada'));
 });
