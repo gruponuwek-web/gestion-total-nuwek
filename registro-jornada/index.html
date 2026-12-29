@@ -1775,7 +1775,7 @@ const PER_DEF={dashboard:'dia',aprob:'todas',bitacora:'todas',firmas:'semana',re
 const perModo=(v=S.aView)=>v==='firmas'||v==='home'?'semana':(S.perV||{})[v]||PER_DEF[v]||'semana';
 const perFirma=()=>S.aView==='firmas'||S.aView==='reportes';
 const perRef=()=>perModo()!=='semana'?(S.ref||TODAY):S.aView==='firmas'?(S.quinSel||PER.quin[0]):S.aView==='reportes'&&S.semSel?S.semSel:(S.ref||TODAY);
-function perRango(){const r=perRef();if(perModo()==='dia')return[r,r];if(S.aView==='firmas'){const i=quinIni(r);return[i,quinFin(i)]}const l=lunDe(r);return[l,addD(l,6)]}
+function perRango(){const r=perRef();if(perModo()==='dia')return[r,r];if(perModo()==='anio')return[r.slice(0,4)+'-01-01',r.slice(0,4)+'-12-31'];if(S.aView==='firmas'){const i=quinIni(r);return[i,quinFin(i)]}const l=lunDe(r);return[l,addD(l,6)]}
 const enPer=(a,b)=>{if(perModo()==='todas')return true;const[x,y]=perRango();return a<=y&&(b||a)>=x};
 const DOS_COLUMNAS=['aprob','firmas','reportes'];
 /* en las pantallas de dos columnas, el título y su explicación van arriba de los botones */
@@ -1791,9 +1791,9 @@ function tituloALaIzquierda(){
  if(semanas)nav.append(semanas);
 }
 function perPoner(m){(S.perV||(S.perV={}))[S.aView]=m;if(m==='semana'&&perFirma()){S.semSel=lunDe(S.ref||TODAY);if(S.ref)S.quinSel=quinIni(S.ref)}render()}
-function perIr(n){S.firEmp='';const quin=S.aView==='firmas'&&perModo()==='semana';S.ref=!n?TODAY:quin?(n>0?addD(perRango()[1],1):quinIni(addD(perRango()[0],-1))):addD(perRef(),n*(perModo()==='semana'?7:1));if(quin&&S.ref<'2026-11-01')S.ref='2026-11-01';if(quin&&S.ref>TODAY)S.ref=TODAY;if(perFirma()){S.semSel=lunDe(S.ref);S.quinSel=quinIni(S.ref)}render()}
+function perIr(n){S.firEmp='';const quin=S.aView==='firmas'&&perModo()==='semana';S.ref=!n?TODAY:quin?(n>0?addD(perRango()[1],1):quinIni(addD(perRango()[0],-1))):perModo()==='anio'?(+perRef().slice(0,4)+n)+'-01-01':addD(perRef(),n*(perModo()==='semana'?7:1));if(quin&&S.ref<'2026-11-01')S.ref='2026-11-01';if(quin&&S.ref>TODAY)S.ref=TODAY;if(perFirma()){S.semSel=lunDe(S.ref);S.quinSel=quinIni(S.ref)}render()}
 function perTitulo(){
- const[a,b]=perRango();if(perModo()==='dia')return fDia(a);
+ const[a,b]=perRango();if(perModo()==='dia')return fDia(a);if(perModo()==='anio')return a.slice(0,4);
  const x=pYmd(a),y=pYmd(b);return x.getDate()+(x.getMonth()===y.getMonth()?'':' '+MCORTO[x.getMonth()])+' – '+y.getDate()+' '+MCORTO[y.getMonth()];
 }
 const vacMes=()=>S.vacMes||TODAY.slice(0,7), cap=t=>t[0].toUpperCase()+t.slice(1);
@@ -1821,7 +1821,7 @@ function perBar(){if(S.aView==='home')return hoBar();if(S.aView==='vacaciones')r
  const firmas=S.aView==='firmas'||S.aView==='reportes';
  if(firmas&&!['sem','firsem'].includes(S.repCat))return'';
  if(firmas&&S.repOut)return'';
- const m=perModo(), ops=S.aView==='firmas'?[['semana','Quincena']]:[['dia','Día'],['semana','Semana']]; if(PER_DEF[S.aView]==='todas')ops.push(['todas','Todas']);
+ const m=perModo(), ops=S.aView==='firmas'?[['semana','Quincena']]:[['dia','Día'],['semana','Semana']]; if(S.aView==='bitacora')ops.push(['anio','Año']);if(PER_DEF[S.aView]==='todas')ops.push(['todas','Todas']);
  return `<div class="nwk-per noprint">${S.aView==='firmas'||S.aView==='home'?'':`<div class="nwk-per-modo">${ops.map(([k,l])=>`<button class="${m===k?'on':''}" onclick="perPoner('${k}')">${l}</button>`).join('')}</div>`}${m==='todas'?'':`<div class="nwk-per-nav"><button onclick="perIr(-1)" aria-label="Anterior">‹</button><b>${perTitulo()}</b><button onclick="perIr(1)" aria-label="Siguiente">›</button></div>${TODAY<perRango()[0]||TODAY>perRango()[1]?'<button class="nwk-per-hoy" onclick="perIr(0)">Ir a hoy</button>':''}`}</div>`;
 }
 /* cómo le fue (o qué tiene programado) a una persona en una fecha */
