@@ -30,6 +30,8 @@ function arya(o={}){
       if(url.includes('chat_mensajes')){ enviados.push(JSON.parse(opt.body)); return res(201,null); }
       if(o.sinPortal) return res(500,{message:'caído'});
       if(o.extra&&url.includes('/tareas')) return res(200,url.includes('offset=0')?DB.tareas.concat({id:'t2',proyecto_id:'p',subtasks:o.extra}):[]);
+      if(o.tareas&&url.includes('offset=0')&&url.includes('/proyectos')) return res(200,DB.proyectos.concat({id:'viejo',cliente_id:'k',status:'concluded'}));
+      if(o.tareas&&url.includes('/tareas')) return res(200,url.includes('offset=0')?DB.tareas.concat(o.tareas):[]);
       return res(200,url.includes('offset=0')?DB[url.match(/rest\/v1\/(\w+)/)[1]]:[]);
     }};
   vm.createContext(ctx); vm.runInContext(src,ctx);
@@ -156,4 +158,15 @@ test('/midia y /mañana devuelven el brief de Dirección de hoy y de mañana',as
   const p=arya({key:'x'}); const pide=texto=>p.llamar({action:'platicar',texto,ahora:'2027-01-12T09:00:00-06:00'},'clave');
   assert.match((await pide('/midia')).body.respuesta,/Tu día — martes 12 ene[\s\S]*Junta Acme/);
   for(const c of ['/mañana','/Manana']) assert.match((await pide(c)).body.respuesta,/Tu día de mañana — miércoles 13 ene/);
+});
+
+test('Al platicar, Arya ve entregas vencidas, de hoy y próximas, sin lo hecho ni proyectos cerrados',async()=>{
+  const t=(id,name,due,o={})=>({id,proyecto_id:'p',name,due_date:due,status:'to-do',responsible_id:'a',subtasks:[],...o});
+  const tareas=[t('v','Atrasada','2027-01-05'),t('h','De hoy','2027-01-12'),t('f','Próxima','2027-02-01',{status:'in-progress'}),
+    t('x','Ya hecha','2027-01-05',{status:'done'}),t('y','De proyecto cerrado','2027-01-05',{proyecto_id:'viejo'})];
+  const p=arya({key:'x',tareas}); await p.llamar({action:'platicar',texto:'qué vence',ahora:'2027-01-12T09:00:00-06:00'},'clave');
+  const s=p.aIA[0].messages[0].content;
+  assert.match(s,/ENTREGAS DE TAREAS[^\n]*: 1 vencidas, 1 vencen hoy, 1 próximas/);
+  assert.match(s,/Vencidas:\n• mar 5 ene · Ana · Atrasada · Acme/); assert.match(s,/Vencen hoy:\n• mar 12 ene · Ana · De hoy/); assert.match(s,/Próximas:\n• lun 1 feb · Ana · Próxima/);
+  assert.doesNotMatch(s,/Ya hecha|De proyecto cerrado/);
 });

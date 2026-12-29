@@ -33,17 +33,19 @@ async function noche(d) {
 /* ---------- actividades del gestor ---------- */
 async function gestor() {
   var staff = (await leer('personal', 'id,name,team,active')).filter(function (p) { return p.active !== false; });
-  var clientes = mapa(await leer('clientes', 'id,name')), proyectos = mapa(await leer('proyectos', 'id,cliente_id'));
-  var acts = [];
-  (await leer('tareas', 'id,proyecto_id,subtasks')).forEach(function (t) {
+  var clientes = mapa(await leer('clientes', 'id,name')), proyectos = mapa(await leer('proyectos', 'id,cliente_id,status'));
+  var acts = [], entregas = [];
+  (await leer('tareas', 'id,proyecto_id,name,status,due_date,responsible_id,subtasks')).forEach(function (t) {
     var pr = proyectos[t.proyecto_id], c = pr && clientes[pr.cliente_id];
+    if (t.due_date && t.status !== 'done' && !(pr && (pr.status === 'concluded' || pr.status === 'cancelled')))
+      entregas.push({ de: t.responsible_id, dia: String(t.due_date).slice(0, 10), nom: t.name || '(sin nombre)', cliente: c ? c.name : 'Interno', pausa: t.status === 'on-hold' });
     (t.subtasks || []).forEach(function (s) {
       if (s.unida) return;
       acts.push({ de: s.personId, dia: String(s.date || '').slice(0, 10), hora: /^\d\d:\d\d/.test(s.time || '') ? s.time.slice(0, 5) : '',
         nom: s.name || '(sin nombre)', cliente: c ? c.name : 'Interno', dur: Number(s.durMin) || 0, reg: Number(s.timeSpent) || 0, hecha: !!s.done });
     });
   });
-  return { staff: staff, acts: acts };
+  return { staff: staff, acts: acts, entregas: entregas };
 }
 function delDia(g, id, dia) {
   return g.acts.filter(function (a) { return a.de === id && a.dia === dia; })
@@ -117,6 +119,19 @@ function textoProximo(g, hoy, dias) {
     largo += bloque.length; t.push(bloque);
   }
   return 'LO QUE VIENE (actividades ya planeadas hasta el ' + fecha(fin) + '; después de esa fecha no tienes datos):\n' + (t.join('\n') || 'Nada planeado todavía.');
+}
+
+/* fechas de entrega de las tareas abiertas (la misma regla de «vencida» del portal) */
+function textoEntregas(g, hoy) {
+  var nom = {};
+  g.staff.forEach(function (p) { nom[p.id] = p.name.split(' ')[0]; });
+  var l = g.entregas.slice().sort(function (a, b) { return a.dia.localeCompare(b.dia); });
+  var ven = l.filter(function (e) { return e.dia < hoy; }), deHoy = l.filter(function (e) { return e.dia === hoy; }), pro = l.filter(function (e) { return e.dia > hoy; });
+  var fila = function (e) { return '• ' + fecha(e.dia).replace(/^(\S{3})\S*/, '$1') + (e.dia.slice(0, 4) === hoy.slice(0, 4) ? '' : ' ' + e.dia.slice(0, 4)) + ' · ' + (nom[e.de] || 'sin responsable') + ' · ' + e.nom + ' · ' + e.cliente + (e.pausa ? ' (en pausa)' : ''); };
+  var bloque = function (titulo, x, max) { return x.length ? '\n' + titulo + ':\n' + x.slice(0, max).map(fila).join('\n') + (x.length > max ? '\n(y ' + (x.length - max) + ' más)' : '') : ''; };
+  return 'ENTREGAS DE TAREAS (fecha límite, solo tareas sin terminar de proyectos vigentes): ' + ven.length + ' vencidas, ' + deHoy.length + ' vencen hoy, ' + pro.length + ' próximas.'
+    + bloque('Vencidas', ven.slice().reverse(), 120) + bloque('Vencen hoy', deHoy, 60) + bloque('Próximas', pro, 80)
+    + '\nActividades agendadas hoy en total: ' + g.acts.filter(function (a) { return a.dia === hoy && nom[a.de]; }).length + '.';
 }
 
 /* ---------- reporte del equipo (solo ayer) ---------- */
@@ -237,7 +252,7 @@ async function platicar(b, ahora) {
     + (reglas.length ? '\nREGLAS QUE DIRECCIÓN TE HA PUESTO (cúmplelas; si dos se contradicen, gana la de más abajo):\n' + reglas.join('\n') + '\n' : '')
     + (ejemplos.length ? '\nMensajes que a Dirección le gustaron (imita su estilo):\n' + ejemplos.map(function (m) { return '---\n' + m.texto; }).join('\n') + '\n' : '')
     + '\nEQUIPO: ' + g.staff.map(function (p) { return p.name; }).join(', ')
-    + '\n\n' + textoEquipo(g, ahora) + '\n\nDetalle de actividades de ayer:\n' + detalle + '\n\n' + textoHoyEquipo(g, hoy, true) + '\n\n' + textoProximo(g, hoy, 60);
+    + '\n\n' + textoEquipo(g, ahora) + '\n\nDetalle de actividades de ayer:\n' + detalle + '\n\n' + textoHoyEquipo(g, hoy, true) + '\n\n' + textoProximo(g, hoy, 60) + '\n\n' + textoEntregas(g, hoy);
   var previos = (Array.isArray(b.historial) ? b.historial : []).slice(-12).map(function (m) { return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 3000) }; });
   var r = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + openaiKey() },
