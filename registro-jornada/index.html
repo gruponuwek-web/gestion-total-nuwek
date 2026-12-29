@@ -941,8 +941,8 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 <div id="toasts"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="../js/core/supabase-config.js"></script>
-<script src="../js/core/festivos.js?v=20261229m"></script>
-<script src="db-equipo.js?v=20261229m"></script>
+<script src="../js/core/festivos.js?v=20261229n"></script>
+<script src="db-equipo.js?v=20261229n"></script>
 <script>
 /* ============ utilidades ============ */
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -3368,7 +3368,7 @@ const festRango=()=>[TODAY.slice(0,4)+'-01-01',(+TODAY.slice(0,4)+1)+'-12-31'];
 function vFestivos(){
  const d=S.festEdit, filas=d||festivosFilas(...festRango()).filter(r=>r.f>=TODAY), TIPO={libre:'Libre',medio:'Medio día',normal:'Se trabaja'};
  const cuando=f=>`${DSEM[(pYmd(f).getDay()+6)%7][1]} ${pYmd(f).getDate()} ${MCORTO[pYmd(f).getMonth()]} ${f.slice(0,4)}`;
- return `<div class="head"><div><h1>Días festivos</h1><div class="sub">En día libre no hay falta ni limpieza. En medio día cambia la hora de salida. Lo regalado no descuenta vacaciones.</div></div>
+ return `<div class="head"><div><h1>Días festivos</h1><div class="sub">En día libre no hay falta ni limpieza. En medio día cambia la hora de salida. De vacaciones, el medio día cuenta completo.</div></div>
  ${d?`<div class="row"><button class="btn" onclick="S.festEdit=null;render()">Cancelar</button><button class="btn pri" onclick="festGuardar()">Guardar</button></div>`:`<button class="btn" onclick="festEditar()">✎ Editar</button>`}</div>
  <div class="card nwk-reglas">${filas.map((r,i)=>d?`<div class="nwk-regla nwk-fest"><input type="date" value="${r.f}" min="${TODAY}" onchange="S.festEdit[${i}].f=this.value"><input type="text" value="${esc(r.n)}" placeholder="Nombre del día" oninput="S.festEdit[${i}].n=this.value"><select onchange="S.festEdit[${i}].t=this.value;render()">${Object.entries(TIPO).map(([k,v])=>`<option value="${k}" ${r.t===k?'selected':''}>${v}</option>`).join('')}</select>${r.t==='medio'?`<span>sale <input type="time" value="${r.sal}" onchange="S.festEdit[${i}].sal=this.value"></span>`:'<span></span>'}${r.orig?'<span></span>':`<button class="btn ghost sm" title="Quitar" onclick="S.festEdit.splice(${i},1);render()">✕</button>`}</div>`
   :`<div class="nwk-regla"><div><b>${esc(r.n)}</b><small>${cuando(r.f)}</small></div><span class="nwk-fest-tipo"><strong>${TIPO[r.t]}</strong>${r.t==='medio'?'<small>sale '+r.sal+'</small>':''}</span></div>`).join('')}

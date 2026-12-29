@@ -33,8 +33,8 @@ test('lo que se edita en la lista se guarda solo como diferencia',()=>{
   festivosCargar({});
 });
 
-test('lo que regala la empresa no se descuenta de vacaciones',()=>{
+test('en vacaciones el medio día cuenta completo y el día libre no cuenta',()=>{
   festivosCargar({'2027-04-01':{t:'medio',n:'Jueves Santo',sal:'13:00'},'2027-04-02':{t:'libre',n:'Viernes Santo'}});
-  assert.deepStrictEqual(['2027-03-31','2027-04-01','2027-04-02'].map(cuentaVacacion),[1,0.5,0]);
+  assert.deepStrictEqual(['2027-03-31','2027-04-01','2027-04-02'].map(cuentaVacacion),[1,1,0]);
   festivosCargar({});
 });

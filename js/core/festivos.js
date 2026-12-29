@@ -24,8 +24,8 @@ function diaFestivo(f){
   return base?{nombre:base,tipo:'libre',salida:''}:null;
 }
 function esFestivo(f){ const d=diaFestivo(f); return d&&d.tipo==='libre'?d.nombre:''; }
-/* cuánto descuenta ese día de vacaciones: lo que la empresa regala no se les cuenta */
-function cuentaVacacion(f){ const d=diaFestivo(f); return !d?1:d.tipo==='medio'?0.5:0; }
+/* cuánto descuenta ese día de vacaciones: el libre no cuenta; quien pide un medio día usa un día completo */
+function cuentaVacacion(f){ return esFestivo(f)?0:1; }
 function medioDia(f){ const d=diaFestivo(f); return d&&d.tipo==='medio'?d.salida:''; }
 /* la lista editable entre dos fechas */
 function festivosFilas(desde,hasta){
