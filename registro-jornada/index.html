@@ -820,9 +820,8 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-ubed .paso span{width:24px;height:24px;border-radius:50%;background:#223c36;color:#fff;display:grid;place-items:center;font-size:12px}
 .nwk-ubed .donde{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--mut,#667)}
 .nwk-ubed .donde.si{color:inherit;font-weight:700}
-.nwk-ubed .rjmap{height:max(220px,calc(100vh - 690px))}
+.nwk-ubed .rjmap{height:max(220px,calc(100vh - 660px))}
 .nwk-ubed .paso:first-of-type{margin-top:12px}
-.nwk-ubed .pie{position:sticky;bottom:0;background:#fff;z-index:1100;padding-bottom:4px;display:flex;justify-content:flex-end;gap:8px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
 .nwk-cel{display:flex;gap:18px;align-items:flex-start}
 .nwk-cel .ico{flex:0 0 72px;height:112px;border-radius:14px;background:#223c36;color:#fff;display:grid;place-items:center}
 .nwk-cel .kv{margin-top:14px}
@@ -2222,8 +2221,8 @@ function vAprob(){
  <div class="row nwk-barra"><span class="small mut">${list.length} incidencia${list.length===1?'':'s'} de ${gente.length} persona${gente.length===1?'':'s'}</span><span class="grow"></span><select class="inp" style="width:auto" onchange="S.incTipo=this.value;render()"><option value="">Todos los tipos</option>${tipos.map(t=>`<option ${S.incTipo===t?'selected':''}>${t}</option>`).join('')}</select><select class="inp" style="width:auto" onchange="S.incEmp=this.value;S.incOpen=null;render()"><option value="">Todas las personas</option>${gente.map(e=>`<option value="${e.id}" ${S.incEmp===e.id?'selected':''}>${esc(e.nombre)} (${list.filter(r=>r.emp===e.id).length})</option>`).join('')}</select></div>
  <div class="card iright">${(sel?mine:list).map(fila).join('')||`<div class="iempty">${ic('check',34)}<b>Sin incidencias</b><div class="small mut">No hay nada en esta sección con los filtros elegidos.</div></div>`}</div>`;
 }
-function reqCard(r){
- const e=E(r.emp);
+function reqCard(r,extra){
+ const e=E(r.emp); extra=typeof extra==='string'?extra:'';
  return `<div class="card req"><div class="rowb"><div class="row">${av(e)}<div><b>${e.nombre}</b><div class="small mut">${e.puesto} · ${e.area} · Jefe: ${e.jefe?E(e.jefe).nombre:'sin jefe directo (va a RH)'}</div></div></div><span class="badge ${tipoCol[r.tipo]||'b-gray'}">${r.tipo}</span></div>
  <div class="reqgrid"><div><span class="lbl">Fecha</span>${fDia(r.fecha)}${r.fin?' – '+fDia(r.fin):''}${r.tipo!=='Vacaciones'?' · '+hm(r.ts):''}</div><div><span class="lbl">${r.tipo==='Vacaciones'?'Días hábiles':'Minutos'}</span>${r.min}${r.tipo==='Vacaciones'?' · saldo '+vacSaldo(r.emp).disp:''}</div><div><span class="lbl">Motivo (catálogo)</span><div>${r.cat?`<span class="badge b-gray">${r.cat}</span> `:''}${esc(r.motivo)}</div></div></div>
  ${r.expl?`<div class="expl">“${esc(r.expl)}”</div>`:''}${r.extra?`<div class="small" style="margin-top:8px">${ic('clock',13)} ${esc(r.extra)}</div>`:''}${r.comp?`<div class="small" style="margin-top:6px">${ic('file',13)} Comprobante: <u>${esc(r.comp)}</u></div>`:''}
@@ -2231,7 +2230,7 @@ function reqCard(r){
  ${(()=>{const lm=msgsV(r).slice(-1)[0];return lm?`<div class="bub ${lm.from===r.emp?'':'me'}" style="margin-top:12px;max-width:100%"><small>Último mensaje · ${esc(lm.quien)} · ${fTs(lm.t)}</small>${esc(lm.texto)}</div>`:''})()}
  ${tracker(r)}
  <div class="rowb"><details><summary>Historial de decisiones (${r.hist.length})</summary><div class="hist">${r.hist.map(h=>`<div><b>${fTs(h.t)}</b> · ${esc(h.quien)} — ${esc(h.acc)}${h.c?` <i>“${esc(h.c)}”</i>`:''}</div>`).join('')}</div></details>
- <div class="row">${chatBtn(r)}${canAct(r)?`<button class="btn red" onclick="rechazar('${r.id}')">${ic('x',15)} Rechazar</button><button class="btn pri" onclick="aprobar('${r.id}')">${ic('check',15)} Aprobar ${r.stage==='jefe'?'(jefe directo)':'(RH, etapa final)'}</button>`:''}</div></div></div>`;
+ <div class="row">${extra}${chatBtn(r)}${canAct(r)?`<button class="btn red" onclick="rechazar('${r.id}')">${ic('x',15)} Rechazar</button><button class="btn pri" onclick="aprobar('${r.id}')">${ic('check',15)} Aprobar ${r.stage==='jefe'?'(jefe directo)':'(RH, etapa final)'}</button>`:''}</div></div></div>`;
 }
 /* Evidencia fotográfica */
 function evidHtml(r,small){if(!r.img)return r.tipo==='Vacaciones'?'':`<div class="small" style="margin-top:10px;color:var(--red)">${ic('alert',13)} Sin foto de evidencia</div>`;return `<div class="evid" style="margin-top:12px"><img src="${r.img}" style="${small?'width:84px;height:54px':''}" onclick="verImg('${r.id}')" alt="Foto de la incidencia"><div class="small mut">${ic('file',13)} Foto de la incidencia<br>${esc(r.imgName||'')}</div></div>`}
@@ -2830,6 +2829,12 @@ function fichaMesIr(n){S.fichaMes=n?mesMas(fichaMes(),n):null;render()}
 function fichaAsis(e){
  const m=fichaMes(),rs=S.recs.filter(r=>r.emp===e.id&&r.f.startsWith(m)).sort((a,b)=>a.f<b.f?-1:1);
  return `<div class="card" style="overflow:auto"><table><tr><th>Día</th><th>Modalidad</th><th>Entrada</th><th>Comida</th><th>Regreso</th><th>Receso</th><th>Salida</th><th>Horas</th></tr>${rs.map(r=>`<tr><td>${fDia(r.f)}</td><td>${r.modo==='campo'?'<span class="badge b-purple">Campo</span>':r.modo==='home'?'<span class="badge b-blue">Home office</span>':'Oficina'}</td><td>${m2h(r.ent)}</td><td>${m2h(r.ci)}</td><td>${m2h(r.cf)}</td><td>${r.rec} min</td><td>${m2h(r.sal)}</td><td><b>${m2h(recHoras(r))}</b></td></tr>`).join('')||`<tr><td colspan="8" class="mut" style="text-align:center;padding:24px">Sin registros en ${MESL[+m.slice(5)-1]} ${m.slice(0,4)}.</td></tr>`}</table></div>`}
+/* botón de la ficha: te lleva a la pantalla donde se resuelve */
+const irBtn=r=>{const pend=r.stage==='jefe'||r.stage==='rh',vac=r.tipo==='Vacaciones'&&!pend;
+ return `<button class="btn${pend?' pri':''}" onclick="irInc('${r.id}')">${pend?'Resolver':vac?'Ver en Vacaciones':'Ver en Incidencias'} →</button>`};
+function irInc(id){const r=S.reqs.find(x=>x.id===id);if(!r)return;const pend=r.stage==='jefe'||r.stage==='rh';
+ if(r.tipo==='Vacaciones'&&!pend){S.vacMes=r.fecha.slice(0,7);S.calX=null;S.vacArea='';return go('vacaciones')}
+ S.aprobTab=canAct(r)?'mias':pend?'proc':'hist';S.incTipo='';S.incEmp='';S.incOpen=r.id;(S.perV=S.perV||{}).aprob='todas';go('aprob')}
 function hoCerrar(){S.hoCand=null;S.hoAdd=false;render()}
 /* una cosa a la vez: la lista, o el formulario de una ubicación con principio (buscar) y fin (guardar) */
 function fichaUbic(e){
@@ -2837,14 +2842,14 @@ function fichaUbic(e){
  if(c||S.hoAdd){
   const i=c&&c.idx!=null?c.idx:null,{pins,circles}=hoUbic(e);
   const ps=c?pins.filter(x=>x.c==='#e07b00'):pins, cs=c?circles.filter(x=>x.stroke==='#e07b00'):circles;
-  return `<div class="card pad nwk-ubed"><h2>${i!=null?`Editar ubicación ${i+1}`:`Nueva ubicación ${e.hoLocs.length+1}`}</h2>
+  return `<div class="card pad nwk-ubed"><div class="rowb" style="gap:10px"><h2>${i!=null?`Editar ubicación ${i+1}`:`Nueva ubicación ${e.hoLocs.length+1}`}</h2><div class="row" style="gap:8px;flex-wrap:nowrap"><button class="btn" onclick="hoCerrar()">Cancelar</button><button class="btn pri" ${c?'':'disabled style="opacity:.45"'} onclick="hoGuardar()">${ic('check',15)} Guardar ubicación</button></div></div>
   <div class="paso"><span>1</span>Busca la dirección o haz clic en el mapa</div>
   <div style="position:relative"><div class="row" style="gap:8px;flex-wrap:nowrap"><input class="inp" id="hoq" autocomplete="off" placeholder="Calle, número, colonia…" oninput="hoBuscar(this.value)" onfocus="hoBuscar(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();hoBuscarEnter()}" onblur="setTimeout(()=>{const b=document.getElementById('hosug');if(b)b.innerHTML=''},400)"><button class="btn" onclick="hoBuscarEnter()">Buscar</button></div><div id="hosug" class="hosug"></div></div>
   <div style="margin-top:10px">${mapSvg({click:'addHOLoc',pins:ps,circles:cs})}</div>
   <div class="donde${c?' si':''}">${ic('pin',15)}<span id="hocand-dir">${c?esc(c.dir):'Todavía no marcas el lugar'}</span></div>
   <div class="paso"><span>2</span>Ponle un nombre</div>
   <input class="inp" id="hon" placeholder="Ej. Casa" value="${esc(c?c.n||'':'')}" ${c?'':'disabled'} oninput="S.hoCand.n=this.value">
-  <div class="pie"><button class="btn" onclick="hoCerrar()">Cancelar</button><button class="btn pri" ${c?'':'disabled style="opacity:.45"'} onclick="hoGuardar()">${ic('check',15)} Guardar ubicación</button></div></div>`}
+  </div>`}
  const {pendE,pins,circles}=hoUbic(e);
  const fila=i=>{const l=e.hoLocs[i];return `<div class="nwk-slot"><span class="n">${i+1}</span>${l?`<div class="grow" style="min-width:0"><b>${esc(l.n)}</b><div class="small mut">${l.dir?esc(l.dir):'Sin dirección'}</div></div><button class="btn sm" onclick="hoVer(${i})">${ic('map',13)} Ver</button><button class="btn sm" onclick="hoEditarLoc(${i})">✎ Editar</button><button class="btn sm red" onclick="hoQuitar('${e.id}',${i})">Eliminar</button>`:`<span class="grow mut">Libre</span><button class="btn sm" onclick="hoAgregar()">${ic('plus',13)} Agregar</button>`}</div>`};
  return `<div class="card pad"><div class="rowb" style="margin-bottom:6px"><h2>Ubicaciones de home office</h2><span class="small mut">${e.hoLocs.length} de 5 · radio ${S.cfg.radioHO} m</span></div>${[0,1,2,3,4].map(fila).join('')}
@@ -2860,7 +2865,7 @@ function vFicha(){
  let body='';
  if(S.empTab==='empleo')body=fichaTrabajo(e);
  if(S.empTab==='asistencias')body=fichaAsis(e);
- if(S.empTab==='incidencias'){const q=S.reqs.filter(r=>r.emp===e.id).sort((a,b)=>b.ts-a.ts);body=`<div class="grid">${q.map(reqCard).join('')||'<div class="card pad mut">Sin incidencias.</div>'}</div>`}
+ if(S.empTab==='incidencias'){const q=S.reqs.filter(r=>r.emp===e.id).sort((a,b)=>b.ts-a.ts);body=`<div class="grid">${q.map(r=>reqCard(r,irBtn(r))).join('')||'<div class="card pad mut">Sin incidencias.</div>'}</div>`}
  if(S.empTab==='ubic')body=fichaUbic(e);
  if(S.empTab==='celular')body=fichaCel(e);
  const mes=S.empTab==='asistencias'?`<div class="nwk-per" style="margin-left:auto"><div class="nwk-per-nav"><button onclick="fichaMesIr(-1)" aria-label="Mes anterior">‹</button><b>${cap(MESL[+m.slice(5)-1])} ${m.slice(0,4)}</b><button onclick="fichaMesIr(1)" aria-label="Mes siguiente">›</button></div>${m===TODAY.slice(0,7)?'':'<button class="nwk-per-hoy" onclick="fichaMesIr(0)">Ir a hoy</button>'}</div>`:'';
@@ -3358,7 +3363,7 @@ setInterval(()=>{
 /* vacaciones de ejemplo (datos inventados) */
 (function(){const con=EMPS.filter(e=>e.activo!==false&&vacSaldo(e.id).l>=6);
  [['2026-12-21','2026-12-24','aprobada'],['2026-12-29','2026-12-31','pedida'],['2027-01-04','2027-01-08','aprobada'],['2027-01-11','2027-01-13','pedida']].forEach(([fecha,fin,st],i)=>{const e=con[i];if(!e)return;
-  S.reqs.push({id:'vd'+i,tipo:'Vacaciones',emp:e.id,fecha,fin,ts:now(),cat:'',motivo:'Vacaciones',stage:st==='aprobada'?'aprobada':e.jefe?'jefe':'rh',msgs:[],hist:[{t:now(),quien:e.nombre,acc:'Solicitó vacaciones'}]})})})();
+  S.reqs.push({id:'vd'+i,tipo:'Vacaciones',emp:e.id,fecha,fin,min:diasRango(fecha,fin).filter(f=>pYmd(f).getDay()%6).length,ts:now(),cat:'',motivo:'Vacaciones',stage:st==='aprobada'?'aprobada':e.jefe?'jefe':'rh',msgs:[],hist:[{t:now(),quien:e.nombre,acc:'Solicitó vacaciones'}]})})})();
 (function(){const base=S.cortes;delete S.cortes;S.cortesP={sem:{},quin:base,mes:{}};Object.defineProperty(S,'cortes',{configurable:true,get(){const m=S.cortesP[S.cortePer];EMPS.forEach(e=>{if(!m[e.id])m[e.id]={estado:'pendiente',hist:[]}});return m}})})();
 render();setTimeout(()=>{if(S.role==='trabajador')setRole('trabajador')},1500);
 </script>
