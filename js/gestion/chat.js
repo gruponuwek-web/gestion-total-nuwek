@@ -288,7 +288,7 @@ function chCard(){
     h+='<div class="ch-hint">'+(d.k==='palo'?'Casilla en la <b>Minuta general</b>. Solo cliente y proyecto.':'Vive en la <b>tarea del proyecto</b>, con fecha.')+'</div>'
       +(d.auto&&d.c?'<div class="ch-hint">✨ Arya sugirió el cliente'+(d.p?' y el proyecto':'')+' por el nombre. Corrígelo si no es.</div>':'')+chSel('c','Cliente',store.d.clients.map(c=>[c.id,c.name]).sort((a,b)=>a[1].localeCompare(b[1])),d.c)+chSel('p','Proyecto',ps.map(p=>[p.id,p.name]),d.p)
       +chSel('r',d.msg&&chIsGroup(d.msg.para)?'Para quién aplica':'Responsable',[...store.activeStaff().map(u=>[u.id,u.id===chMe()?'Tú':u.name]),...(d.k==='palo'&&d.msg&&chIsGroup(d.msg.para)?[['__all','👥 Todo el grupo']]:[])],d.r||chMe());
-    if(d.k==='act') h+=chSel('a','Tarea',ts.map(t=>[t.id,t.name]).concat([['__newt','＋ Nueva tarea…']]),d.a)+(d.a==='__newt'?'<label>Nombre de la nueva tarea<input data-f="tn" placeholder="Nombre" value="'+chEsc(d.tn||'')+'"></label>'+chSel('fr','Frente',store.frentesOf(d.p).map(f=>[f.id,f.name]),d.fr)+chSel('et','Etapa',store.etapasOf(d.p).map(e=>[e.id,e.name]),d.et)+'<div class="ch-hint">Se crea incompleta. Después te dejo el enlace para terminarla.</div>':'')+chSel('s','Subtarea (opcional)',subs.map(s=>[s.id,s.name]),d.s)+'<label>Fecha<input type="date" data-f="d" value="'+chEsc(d.d||'')+'"></label>';
+    if(d.k==='act') h+=chSel('a','Tarea',ts.map(t=>[t.id,t.name]).concat([['__newt','＋ Nueva tarea…']]),d.a)+(d.a==='__newt'?'<label>Nombre de la nueva tarea<input data-f="tn" placeholder="Nombre" value="'+chEsc(d.tn||'')+'"></label>'+chSel('fr','Frente',store.frentesOf(d.p).map(f=>[f.id,f.name]),d.fr)+chSel('et','Etapa',store.etapasOf(d.p).map(e=>[e.id,e.name]),d.et)+'<div class="ch-hint">Se crea incompleta. Después te dejo el enlace para terminarla.</div>':'')+chSel('s','Subtarea (opcional)',subs.map(s=>[s.id,s.name]),d.s)+'<label>Fecha<input type="date" data-f="d" value="'+chEsc(d.d||'')+'"></label><label>Hora (opcional)<input type="time" data-f="hr" value="'+chEsc(d.hr||'')+'"></label>';
   }
   return h+foot;
 }
@@ -518,7 +518,7 @@ async function chApprove(){
       else{
         let ntask=false; if(d.a==='__newt'){ const pr=store.project(d.p), et=store.etapasOf(d.p).find(e=>e.id===d.et); const nt=store.addTask({projectId:d.p,frenteId:d.fr,name:d.tn.trim(),subtitle:(store.client(pr.clientId)||{}).name||'',description:'',tags:[],workLink:'',deliverables:[],responsibleId:d.r||me,status:'to-do',dueDate:(et&&et.end)||d.d,viaticos:0,subtasks:[]}); logEvent(nt.id,'Creó la tarea «'+nt.name.slice(0,80)+'» desde el chat con Arya'); d.a=nt.id; ntask=true; }
         
-        const st={name:d.t,personId:d.r||me,date:d.d,time:'',durMin:null,invitados:[]}; if(d.s) st.parentId=d.s;
+        const st={name:d.t,personId:d.r||me,date:d.d,time:d.hr||'',durMin:null,invitados:[]}; if(d.s) st.parentId=d.s;
         store.addSubtask(d.a,st); logEvent(d.a,'Creó la actividad «'+st.name.slice(0,80)+'» desde el chat con Arya');
         row.tipo='actividad'; row.cliente_id=d.c; row.proyecto_id=d.p; row.responsable=d.r||me; row.ref={tid:d.a,sid:st.id}; if(ntask) row.ref.ntask=true;
       }
@@ -658,6 +658,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='ch-file'){ chAttach(Array.from(e.target.files)); e.target.value=''; return; }
   const k=e.target.dataset&&e.target.dataset.f; if(!k||!chS.draft||!e.target.closest('#ch-root')||k==='t') return;
   const d=chS.draft; d[k]=e.target.value; d.err='';
+  if(k==='hr') return;   // sin redibujar: se perdería el cursor a media hora
   if(k==='c'){ d.p=''; d.a=''; d.s=''; } if(k==='p'){ d.a=''; d.s=''; } if(k==='a') d.s='';
   chRenderLog();
 });
