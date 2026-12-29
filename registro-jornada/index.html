@@ -844,6 +844,15 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-bit .det{font-size:13.5px;margin-top:3px}
 .nwk-bit .tag{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:var(--c);border:1px solid var(--c);border-radius:99px;padding:1px 8px}
 .nwk-bit time{font-weight:700;font-size:13px;color:var(--mut,#667);white-space:nowrap}
+.nwk-cols>section:has(.nwk-geo){padding-bottom:0!important}
+.nwk-geo .head{margin:0}
+.nwk-glista{max-height:200px;overflow:auto;padding:0;margin-top:14px}
+.nwk-gfila{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+.nwk-gfila:last-child{border-bottom:0}
+.nwk-gfila.on{background:#f4faf0}
+.nwk-gcuerpo{display:grid;grid-template-columns:230px 1fr;gap:18px;margin-top:14px}
+.nwk-ggente{overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-top:4px}
+.nwk-ggente label{display:flex;gap:8px;padding:3px 0;font-size:13px}
 .nwk-cel{display:flex;gap:18px;align-items:flex-start}
 .nwk-cel .ico{flex:0 0 72px;height:112px;border-radius:14px;background:#223c36;color:#fff;display:grid;place-items:center}
 .nwk-cel .kv{margin-top:14px}
@@ -1750,7 +1759,7 @@ function adminView(){
  </nav>${grupo[1].length>1||DOS_COLUMNAS.includes(actual)?`<div class="nwk-cols"><aside class="nwk-nav noprint">${(grupo[1].length>1?grupo[1]:[]).map(k=>{const n=items.find(x=>x[0]===k);return `<button class="${actual===k?'on':''}" onclick="${ir(k)}">${ic(n[2],16)}${n[1]}${num(cuenta(k))}</button>`}).join('')}</aside><section>${cuerpo}</section></div>`:cuerpo}</main></div>`;
 }
 const FIRCATS=['firsem','hist'];
-function go(v){if((v==='reportes'||v==='firmas')&&S.aView!==v)S.repOut=null;if(v!=='home')S.hoEdit=null;S.hoCand=null;S.hoAdd=false;if(v==='reportes')S.repCat='sem';if(v==='firmas'&&!FIRCATS.includes(S.repCat))S.repCat='firsem';S.aView=v;render();window.scrollTo(0,0)}
+function go(v){if((v==='reportes'||v==='firmas')&&S.aView!==v)S.repOut=null;if(v!=='home')S.hoEdit=null;S.geoEd=null;S.hoCand=null;S.hoAdd=false;if(v==='reportes')S.repCat='sem';if(v==='firmas'&&!FIRCATS.includes(S.repCat))S.repCat='firsem';S.aView=v;render();window.scrollTo(0,0)}
 const estBadge=s=>({puntual:'<span class="badge b-green">Puntual</span>',retardo:'<span class="badge b-amber">Retardo</span>',falta:'<span class="badge b-red">Sin entrada</span>',pendiente:'<span class="badge b-gray">Por llegar</span>',vacaciones:'<span class="badge b-blue">Vacaciones</span>',justificado:'<span class="badge b-green">Retardo justificado</span>',fjust:'<span class="badge b-blue">Falta justificada</span>'}[s]);
 const ahoraBadge=a=>({'Trabajando':'b-green','En comida':'b-amber','En receso':'b-blue','En campo':'b-purple','Salió':'b-gray','—':'b-gray'}[a]);
 function weekAlerts(emps,a,b){const out=[];emps.forEach(e=>{const wk={};S.recs.filter(r=>r.emp===e.id&&r.f>=a&&r.f<=b&&r.sal!=null).forEach(r=>{const d=pYmd(r.f),mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7));const k=ymd(mon);wk[k]=(wk[k]||0)+recHoras(r)});Object.entries(wk).forEach(([k,m])=>{if(m>S.cfg.maxSemanal*60)out.push({e,k,m})})});return out}
@@ -3056,7 +3065,7 @@ function hoMarcarCentro(){
 function hoBuscarEnter(){
   const inp=document.getElementById('hoq'); if(!inp) return;
   const txt=inp.value.trim();
-  if(txt.length<2) return hoMarcarCentro();
+  if(txt.length<2) return S.geoEd?null:hoMarcarCentro();
   clearTimeout(__hoT);
   if(__hoRes.length) return hoPickR(0);
   hoBuscarReal(txt).then(()=>{
@@ -3108,6 +3117,7 @@ async function hoBuscarReal(txt){
 /* Al elegir un resultado se guardan sus coordenadas exactas (sin redondeo) y se coloca la flecha. */
 function hoPickR(i){
   const x=__hoRes[i]; if(!x) return;
+  if(S.geoEd){delete window.__rjViews.geoed;return geoPunto(x.lat,x.lng,x.d)}
   const p=rjLl2Xy(x.lat,x.lng);
   S.hoCand={ dir:x.d, x:p.x, y:p.y, lat:x.lat, lng:x.lng, n:S.hoCand?.n||'', idx:S.hoCand?.idx };
   render();
@@ -3235,20 +3245,45 @@ function vCel(){
 function devResp(id,ok){const d=S.devReqs.find(x=>x.id===id),e=E(d.emp);d.estado=ok?'autorizado':'rechazado';avisoW(d.emp,ok?'Cambio de celular autorizado':'Cambio de celular rechazado',ok?`Ya puedes checar desde tu ${d.nuevo}.`:'Sigue usando tu celular vinculado o habla con RH.',ok?'':'err');if(ok){e.cel={modelo:d.nuevo,id:'XR12-'+Math.floor(1000+Math.random()*8999),desde:TODAY,uso:'—'}}log('Celular',`${ok?'Autorizó':'Rechazó'} cambio de celular de ${e.nombre} → ${d.nuevo}`);render();toast(ok?'Cambio autorizado: el nuevo celular quedó vinculado.':'Solicitud rechazada')}
 function celDesv(id){const e=E(id);openModal(`<div class="dh">Desvincular celular · ${esc(e.nombre)}<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db"><p class="small mut" style="margin-top:0">${esc(e.cel.modelo)} (${esc(e.cel.id)}) deja de poder checar. El siguiente celular con el que entre a la app con su PIN queda vinculado.</p><div class="field"><label>Motivo (obligatorio)</label><textarea class="inp" id="cdm" placeholder="Ej. Cambió de celular y ya no tiene el anterior"></textarea></div></div><div class="df"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn red" id="cdok">Desvincular</button></div>`,{desk:true});$m('#cdok').onclick=()=>{const m=$m('#cdm').value.trim();if(m.length<10)return toast('Escribe el motivo (mínimo 10 caracteres).');const ant=e.cel;e.cel={modelo:'Sin celular vinculado',id:'—',desde:'—',uso:'Se vincula el próximo celular con el que entre'};log('Celular',`Desvinculó el celular de ${e.nombre}: ${ant.modelo} (${ant.id}) · "${m}"`);closeModal();render();toast('Celular desvinculado.')}}
 /* Geocercas */
+/* lugares donde se puede checar: la lista arriba y el mapa abajo, o el formulario de un lugar */
+const geoN=id=>EMPS.filter(e=>e.lugares.includes(id)).length;
+function geoVer(id){S.selPlace=id;delete window.__rjViews.geo;render()}
+function geoAbrir(id){const p=id?PLACES.find(x=>x.id===id):null,ll=p?rjLlOf(p):null;
+ S.geoEd={id:p?p.id:null,nombre:p?p.nombre:'',tipo:p?p.tipo:'Cliente',radio:p?p.radio:80,lat:ll?ll.lat:null,lng:ll?ll.lng:null,dir:p?p.dir||'':'',gente:p?EMPS.filter(e=>e.lugares.includes(p.id)).map(e=>e.id):[]};
+ delete window.__rjViews.geoed;render();if(!p){const n=document.getElementById('gnom');if(n)n.focus()}}
+function geoCerrar(){S.geoEd=null;render()}
+function geoPunto(lat,lng,dir){Object.assign(S.geoEd,{lat,lng,dir});render()}
+function geoClick(ev){svgPt(ev);const ll=window.__rjClickLl;if(!S.geoEd||!ll)return;const d=S.geoEd;geoPunto(ll.lat,ll.lng,'Punto marcado en el mapa');
+ rjReverse(ll.lat,ll.lng).then(t=>{if(t&&S.geoEd===d&&d.lat===ll.lat){d.dir=t;const el=document.getElementById('gdir');if(el)el.textContent=t}})}
+function geoGente(id,si){const g=S.geoEd.gente;S.geoEd.gente=si?[...g,id]:g.filter(x=>x!==id);const n=document.getElementById('gcuantos');if(n)n.textContent=S.geoEd.gente.length}
+function geoGuardar(){const d=S.geoEd;if(!d)return;const nombre=d.nombre.trim();
+ if(!nombre)return toast('Ponle un nombre al lugar.');if(d.lat==null)return toast('Marca el lugar en el mapa.');
+ let p=PLACES.find(x=>x.id===d.id);const nuevo=!p;if(nuevo){p={id:'p'+Date.now()};PLACES.push(p)}
+ Object.assign(p,{nombre,tipo:d.tipo,radio:d.radio,dir:d.dir,lat:d.lat,lng:d.lng},rjLl2Xy(d.lat,d.lng));
+ EMPS.forEach(e=>{const tiene=e.lugares.includes(p.id),va=d.gente.includes(e.id);if(va&&!tiene)e.lugares=[...e.lugares,p.id];else if(!va&&tiene)e.lugares=e.lugares.filter(x=>x!==p.id)});
+ log('Configuración',`${nuevo?'Alta':'Cambio'} de geocerca "${nombre}": ${d.tipo}, radio ${d.radio} m, ${d.gente.length} asignados`);
+ S.selPlace=p.id;S.geoEd=null;delete window.__rjViews.geo;render();toast('Lugar guardado.')}
+/* el mapa ocupa justo lo que queda de pantalla, para que no haya que desplazarse */
+function geoAlto(){const c=document.querySelector('.nwk-geo');if(!c)return;const m=c.querySelector('.rjmap');if(!m)return;
+ const h=Math.max(220,innerHeight-m.getBoundingClientRect().top-34-(m.nextElementSibling?m.nextElementSibling.offsetHeight+8:0));m.style.height=h+'px';
+ const g=c.querySelector('.nwk-ggente');if(g){g.style.height=Math.max(100,m.getBoundingClientRect().top+h-g.getBoundingClientRect().top)+'px'}}
 function vGeo(){
- const p=PLACES.find(x=>x.id===S.selPlace);
- return `<div class="head"><div><h1>Geocercas</h1><div class="sub">Alta de lugares (oficina, clientes, sucursales) con radio en metros, marcados sobre el mapa, y asignación por trabajador.</div></div><button class="btn pri" onclick="newPlace()">${ic('plus',16)} Nuevo lugar</button></div>
- <div class="grid g64"><div class="card pad">${mapSvg({click:'movePlace',circles:PLACES.map(x=>({x:x.x,y:x.y,r:x.radio,fill:x.id===p.id?'rgba(109,187,63,.18)':'rgba(47,111,237,.08)',stroke:x.id===p.id?'#59a42f':'#94a3b8'})),pins:PLACES.map(x=>({x:x.x,y:x.y,c:x.id===p.id?'#59a42f':'#64748b',l:x.nombre}))})}<div class="small mut" style="margin-top:8px">Clic en el mapa para mover el centro de <b>${esc(p.nombre)}</b>.</div></div>
- <div class="grid" style="align-content:start"><div class="card">${PLACES.map(x=>`<div class="list-item" style="cursor:pointer;${x.id===p.id?'background:#f4faf0':''}" onclick="S.selPlace='${x.id}';render()"><div class="fileico">${ic('pin',18)}</div><div class="grow"><b>${esc(x.nombre)}</b><div class="small mut">${x.tipo} · radio ${x.radio} m · ${EMPS.filter(e=>e.lugares.includes(x.id)).length} asignados</div></div></div>`).join('')}</div>
- <div class="card pad"><div class="field"><label>Nombre</label><input class="inp" value="${esc(p.nombre)}" onchange="geoSet('${p.id}','nombre',this.value)"></div>
- <div class="field"><label>Tipo</label><select class="inp" onchange="geoSet('${p.id}','tipo',this.value)">${['Oficina','Cliente','Sucursal'].map(t=>`<option ${p.tipo===t?'selected':''}>${t}</option>`).join('')}</select></div>
- <div class="field"><label>Radio: <b id="rv">${p.radio} m</b></label><input type="range" min="15" max="200" step="5" value="${p.radio}" oninput="document.getElementById('rv').textContent=this.value+' m'" onchange="const o=PLACES.find(x=>x.id==='${p.id}');log('Configuración','Geocerca '+o.nombre+': radio '+o.radio+' → '+this.value+' m');o.radio=+this.value;render()"></div>
- ${p.radio<50?`<div class="alert amber small" style="margin-bottom:12px">${ic('alert',16)}<div>Con radios de 15 a 30 m el GPS puede fallar, sobre todo dentro de edificios. Se recomienda un mínimo cercano a 50 m.</div></div>`:''}
- <div class="field"><label>Trabajadores asignados</label>${EMPS.map(e=>`<label class="row small" style="gap:6px;margin:3px 0"><input type="checkbox" ${e.lugares.includes(p.id)?'checked':''} onchange="const e=E('${e.id}');e.lugares=this.checked?[...e.lugares,'${p.id}']:e.lugares.filter(x=>x!=='${p.id}');log('Configuración',(this.checked?'Asignó ':'Quitó ')+'${esc(p.nombre)} a ${e.nombre}');render()">${e.nombre}</label>`).join('')}</div></div></div></div>`;
+ const d=S.geoEd;
+ if(d){
+  const hay=d.lat!=null,pt=hay?Object.assign({ll:{lat:d.lat,lng:d.lng}},rjLl2Xy(d.lat,d.lng)):null;
+  return `<div class="head"><div><h1>Geocercas</h1><div class="sub">Lugares donde se puede checar y quién checa en cada uno.</div></div></div>
+  <div class="card pad nwk-geo nwk-ubed"><div class="rowb" style="gap:10px"><h2>${d.id?'Editar lugar':'Nuevo lugar'}</h2><div class="row" style="gap:8px;flex-wrap:nowrap"><button class="btn" onclick="geoCerrar()">Cancelar</button><button class="btn pri" ${hay?'':'disabled style="opacity:.45"'} onclick="geoGuardar()">${ic('check',15)} Guardar lugar</button></div></div>
+  <div class="pasos"><div><div class="paso"><span>1</span>Nombre y tipo</div><div class="row" style="gap:8px;flex-wrap:nowrap"><input class="inp" id="gnom" placeholder="Ej. Oficina Nuwek" value="${esc(d.nombre)}" oninput="S.geoEd.nombre=this.value"><select class="inp" style="width:auto" onchange="S.geoEd.tipo=this.value">${['Oficina','Cliente','Sucursal'].map(t=>`<option ${d.tipo===t?'selected':''}>${t}</option>`).join('')}</select></div></div>
+  <div><div class="paso"><span>2</span>Busca la dirección o haz clic en el mapa</div><div style="position:relative"><div class="row" style="gap:8px;flex-wrap:nowrap"><input class="inp" id="hoq" autocomplete="off" placeholder="Calle, número, colonia…" oninput="hoBuscar(this.value)" onfocus="hoBuscar(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();hoBuscarEnter()}" onblur="setTimeout(()=>{const b=document.getElementById('hosug');if(b)b.innerHTML=''},400)"><button class="btn" onclick="hoBuscarEnter()">Buscar</button></div><div id="hosug" class="hosug"></div></div></div></div>
+  <div class="nwk-gcuerpo"><div><label class="lbl">Radio permitido: <b id="rv">${d.radio} m</b></label><input type="range" min="15" max="200" step="5" value="${d.radio}" style="width:100%" oninput="document.getElementById('rv').textContent=this.value+' m'" onchange="S.geoEd.radio=+this.value;render()">
+  <div class="small mut" style="margin-bottom:10px">${d.radio<50?'Menos de 50 m puede fallar dentro de edificios.':'&nbsp;'}</div>
+  <label class="lbl">Quién checa aquí (<span id="gcuantos">${d.gente.length}</span>)</label><div class="nwk-ggente">${EMPS.map(e=>`<label><input type="checkbox" ${d.gente.includes(e.id)?'checked':''} onchange="geoGente('${e.id}',this.checked)"> ${esc(e.nombre.split(' ').slice(0,2).join(' '))}</label>`).join('')}</div></div>
+  <div>${mapSvg({key:'geoed',click:'geoClick',zoom:hay?17:13,pins:hay?[{...pt,c:'#e07b00',l:d.nombre||'Lugar',dir:d.dir,arrow:1,focus:1}]:[],circles:hay?[{...pt,r:d.radio,fill:'rgba(224,123,0,.12)',stroke:'#e07b00'}]:[]})}<div class="donde${hay?' si':''}">${ic('pin',15)}<span id="gdir">${hay?esc(d.dir||'Lugar marcado'):'Todavía no marcas el lugar'}</span></div></div></div></div>`}
+ const p=PLACES.find(x=>x.id===S.selPlace)||PLACES[0];
+ return `<div class="head"><div><h1>Geocercas</h1><div class="sub">Lugares donde se puede checar y quién checa en cada uno.</div></div><button class="btn pri" onclick="geoAbrir()">${ic('plus',16)} Nuevo lugar</button></div>
+ <div class="nwk-geo"><div class="card nwk-glista">${PLACES.map(x=>`<div class="nwk-gfila${x.id===p.id?' on':''}" onclick="geoVer('${x.id}')">${ic('pin',17)}<div class="grow" style="min-width:0"><b>${esc(x.nombre)}</b><div class="small mut">${x.tipo} · radio ${x.radio} m · ${geoN(x.id)} asignado${geoN(x.id)===1?'':'s'}</div></div><button class="btn sm" onclick="event.stopPropagation();geoAbrir('${x.id}')">✎ Editar</button></div>`).join('')}</div>
+ <div class="card pad" style="margin-top:12px">${mapSvg({key:'geo',zoom:16,pins:[{x:p.x,y:p.y,ll:rjLlOf(p),c:'#59a42f',l:p.nombre,focus:1}],circles:PLACES.map(x=>({x:x.x,y:x.y,ll:rjLlOf(x),r:x.radio,fill:x.id===p.id?'rgba(109,187,63,.18)':'rgba(47,111,237,.08)',stroke:x.id===p.id?'#59a42f':'#94a3b8'}))})}</div></div>`;
 }
-function movePlace(ev){const p=PLACES.find(x=>x.id===S.selPlace),pt=svgPt(ev),ax=Math.round(p.x),ay=Math.round(p.y);p.x=pt.x;p.y=pt.y;log('Configuración',`Movió el centro de la geocerca ${p.nombre}: punto (${ax}, ${ay}) → (${Math.round(pt.x)}, ${Math.round(pt.y)}) del mapa`);render()}
-function geoSet(id,k,v){const o=PLACES.find(x=>x.id===id),ant=o[k];if(String(ant)===String(v))return;if(k==='nombre'){if(!v.trim())return render();o.nombre=v.trim();log('Configuración',`Renombró geocerca "${ant}" → "${o.nombre}"`)}else if(k==='tipo'){o.tipo=v;const r={oficina:50,cliente:80,sucursal:60}[v.toLowerCase()];let x='';if(r&&o.radio!==r){x=` · radio ${o.radio} → ${r} m`;o.radio=r}log('Configuración',`Geocerca ${o.nombre}: tipo ${ant} → ${v}${x}`)}render()}
-function newPlace(){const id='p'+(PLACES.length+1);PLACES.push({id,nombre:'Nuevo lugar',tipo:'Cliente',dir:'',x:200,y:100,radio:80});S.selPlace=id;log('Configuración','Alta de geocerca "Nuevo lugar"');render()}
 /* Bitácora */
 /* la bitácora se lee como una historia: por día, quién y qué hizo */
 const BIT_GRUPOS=[['','Todo',null],['cambios','Cambios',['Configuración','Ajuste','Receso','Celular','Invitación','Campo']],['checadas','Checadas',['Checada','Intento rechazado','Cierre tardío']],['aprob','Aprobaciones y firmas',['Solicitud','Aprobación','Corte','Firma quincenal']]];
@@ -3388,7 +3423,7 @@ function shiftT(m){offset+=m*60000;render()}
 function setT(v){if(!v)return;const[h,m]=v.split(':').map(Number);offset=new Date(2026,11,1,h,m,0)-Date.now();render()}
 function pendJ(o){(S.pendJ=S.pendJ||[]).push(o);setTimeout(openPendJ,0)}
 function openPendJ(){if(S.role!=='trabajador'||S.act||!(S.pendJ&&S.pendJ.length)||document.getElementById('mdl')||!document.querySelector('.screen'))return;const o=S.pendJ[0];justifForm({cat:'exceso',titulo:o.titulo,texto:o.texto,forced:true,onOk:j=>{S.pendJ.shift();crearReq(o.tipo,WID(),{min:o.min,...j});render();push('Justificación enviada','Tu jefe directo la revisará.')}})}
-function render(){const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();calPos();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0)}
+function render(){const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();geoAlto();calPos();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0)}
 
 /* ============ reloj y avisos automáticos ============ */
 let lastMin=nowMin();
