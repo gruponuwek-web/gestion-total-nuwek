@@ -1743,7 +1743,7 @@ const NAV=[
  ['aprob','Incidencias','check',['jefe','rh','admin']],['firmas','Firmas','edit',['jefe','rh','admin']],['reportes','Reportes','chart',['jefe','rh','admin']],['vacaciones','Vacaciones','cal',['jefe','rh','admin']],['receso','Receso','pause',['jefe','rh','admin']],
  ['empleados','Empleados y altas','users',['rh','admin']],['turnos','Turnos y horarios','cal',['rh','admin']],['home','Home office','laptop',['rh','admin']],['celulares','Celulares','phone',['rh','admin']],['reglas','Reglas de horario','gear',['admin']],['festivos','Días festivos','cal',['rh','admin']],
  ['geocercas','Geocercas','pin',['admin']],['bitacora','Auditoría','log',['rh','admin']],['config','Sistema','gear',['admin']]];
-const NAVG=[['Hoy',['dashboard']],['Incidencias',['aprob']],['Firmas',['firmas']],['Reportes',['reportes']],['Auditoría',['bitacora']],['Configuración',['reglas','festivos','empleados','turnos','vacaciones','home','receso','celulares','geocercas','config']]];
+const NAVG=[['Hoy',['dashboard']],['Incidencias',['aprob']],['Firmas',['firmas']],['Reportes',['reportes']],['Auditoría',['bitacora']],['Configuración',['reglas','empleados','turnos','festivos','vacaciones','home','receso','celulares','geocercas','config']]];
 function adminView(){
  const items=NAV.filter(n=>n[3].includes(S.role));if(!items.find(n=>n[0]===S.aView)&&!(S.aView==='ficha'&&S.role!=='jefe'))S.aView='dashboard';
  const u=curUser(),pend=pendingForMe().length,dev=S.devReqs.filter(d=>d.estado==='pendiente').length,hop=S.hoReqs.filter(d=>d.estado==='pendiente').length;
