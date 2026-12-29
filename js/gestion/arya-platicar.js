@@ -14,6 +14,7 @@ async function chPlatLlamar(body){
 }
 const CH_PLAT_CAMPOS=['cmd','texto','para','paraId','mensaje','regla','enviado','guardado','reglaOk'];
 function chPlatGrabar(r){
+  if(!localStorage.getItem(CH_PLAT_K)) return;   // guardar nunca pide la contraseña
   const datos={}; CH_PLAT_CAMPOS.forEach(k=>{ if(r[k]!==undefined) datos[k]=r[k]; });
   chPlatLlamar({action:'platica_guardar',id:r.id,ts:r.ts,datos}).catch(e=>console.warn('Plática sin guardar: '+e.message));
 }
