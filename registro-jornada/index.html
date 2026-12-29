@@ -962,9 +962,9 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 <div id="toasts"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="../js/core/supabase-config.js"></script>
-<script src="../js/core/festivos.js?v=20261229q"></script>
-<script src="db-equipo.js?v=20261229q"></script>
-<script src="mi-jornada.js?v=20261229q"></script>
+<script src="../js/core/festivos.js?v=20261229r"></script>
+<script src="db-equipo.js?v=20261229r"></script>
+<script src="mi-jornada.js?v=20261229r"></script>
 <script>
 /* ============ utilidades ============ */
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -987,6 +987,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const now=()=>new Date();
 const nowMin=()=>mins(now());
 const TODAY=ymd(now());
+/* desde aquí se cuentan jornadas, reportes y firmas; antes no había registro real */
+const INICIO='2026-12-28';
 /* GPS real del navegador (fallback a POSCEL simulado si no hay permisos). */
 window.__rjGps=window.__rjGps||null;
 /* Verifica si el usuario tiene acceso al apartado de Jornadas. */
@@ -1473,7 +1475,7 @@ function histCard(r,today){
 }
 function solCard(r){return `<div class="pc"><div class="rowb"><b>${r.tipo}</b><span class="small mut">${fDia(r.fecha)}${r.fin?' – '+fDia(r.fin):''}</span></div><div class="small">${esc(r.motivo)}${r.tipo==='Vacaciones'?' · '+r.min+' días':r.min?' · '+r.min+' min':''}</div>${tracker(r,true)}${r.stage==='rechazada'?`<div class="small" style="color:var(--red)">${esc(r.hist[r.hist.length-1].c||'')}</div>`:''}
  <div class="rowb">${r.img?`<img src="${r.img}" onclick="verImg('${r.id}')" style="width:64px;height:40px;object-fit:cover;border-radius:6px;cursor:zoom-in">`:'<span></span>'}<button class="btn sm" onclick="chatDlg('${r.id}')">${ic('msg',14)} Mensajes${r.msgs.length?' ('+r.msgs.length+')':''}${r.msgs.some(m=>m.from!==WID()&&!m.leido)?' <span class="badge b-red">nuevo</span>':''}</button></div></div>`}
-function misFaltas(){const e=E(WID());return diasRango('2026-11-01',addD(TODAY,-1)).filter(f=>laborable(e,f)&&!vacEn(e,f)&&!S.recs.find(r=>r.emp===WID()&&r.f===f)&&!S.reqs.some(q=>q.emp===WID()&&q.fecha===f&&q.tipo==='Justificación de falta'&&q.stage!=='rechazada'))}
+function misFaltas(){const e=E(WID());return diasRango(INICIO,addD(TODAY,-1)).filter(f=>laborable(e,f)&&!vacEn(e,f)&&!S.recs.find(r=>r.emp===WID()&&r.f===f)&&!S.reqs.some(q=>q.emp===WID()&&q.fecha===f&&q.tipo==='Justificación de falta'&&q.stage!=='rechazada'))}
 function falCard(){const L=misFaltas();return `<div class="pc" ${L.length?`style="cursor:pointer" onclick="falPick()" title="Justificar una falta"`:''}>${iluBox('fal')}<div class="lbl">Justificar una falta</div>${L.length?`<div class="small mut">${L.length===1?'Día sin registro':'Días sin registro'}: ${L.map(fDia).join(', ')}. Toca la tarjeta para justificar${L.length===1?'lo':' uno'}.</div>`:'<div class="small mut">No tienes faltas por justificar.</div>'}</div>`}
 function falPick(){const L=misFaltas();if(!L.length)return;if(L.length===1)return falDlg(L[0]);
  openModal(`<div class="dh">¿Qué día quieres justificar?<button class="btn ghost sm" onclick="closeModal()">${ic('x',16)}</button></div>${L.map(f=>`<div class="list-item click" style="padding:12px 4px" onclick="closeModal();falDlg('${f}')"><span class="grow">${fDia(f)}</span><span class="small mut">Justificar ›</span></div>`).join('')}`)}
@@ -1508,7 +1510,10 @@ function tracker(r,compact){
  const dot=(c,t,n)=>`<div class="st ${c}"><div class="dot">${c==='ok'?'✓':c==='no'?'✕':n}</div>${t}</div>`;
  return `<div class="trk">${dot('ok',compact?'Enviada':'Trabajador',1)}<div class="ln ok"></div>${dot(s1,hasJ?'Jefe directo':'Sin jefe',2)}<div class="ln ${s1==='ok'||s1==='skip'?'ok':''}"></div>${dot(s2,'RH',3)}<div class="ln ${s2==='ok'?'ok':''}"></div>${dot(s3,rej?'Rechazada':'Aprobada',4)}</div>`;
 }
-const PER={sem:['2026-11-23','2026-11-29','Semana 23 – 29 nov'],quin:['2026-11-16','2026-11-30','Quincena 16 – 30 nov'],mes:['2026-11-01','2026-11-30','Noviembre 2026']};
+/* la semana, quincena y mes en curso, sin ir antes del inicio */
+const PER=(()=>{const MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'],desde=f=>f<INICIO?INICIO:f,corto=f=>+f.slice(8)+' '+MES[+f.slice(5,7)-1].slice(0,3).toLowerCase(),
+ l=addD(TODAY,-((pYmd(TODAY).getDay()+6)%7)),q=quinIni(TODAY),m=TODAY.slice(0,8)+'01',fm=ymd(new Date(+TODAY.slice(0,4),+TODAY.slice(5,7),0));
+ return{sem:[desde(l),addD(l,6),'Semana '+corto(desde(l))+' – '+corto(addD(l,6))],quin:[desde(q),quinFin(q),'Quincena '+corto(desde(q))+' – '+corto(quinFin(q))],mes:[desde(m),fm,MES[+TODAY.slice(5,7)-1]+' '+TODAY.slice(0,4)]}})();
 function semTrabCard(){const id=USERS.trabajador,w=quinDe(PER.quin[0]);if(!w)return '';const f=semFirmas(w.lun),sig=f.trab[id],e=E(id);
  const rs=S.recs.filter(r=>r.emp===id&&r.f>=w.lun&&r.f<=w.dom),tot=rs.reduce((s,r)=>s+(recHoras(r)||0),0),inc=visibleReqs().filter(q=>q.emp===id&&q.fecha>=w.lun&&q.fecha<=w.dom&&q.tipo!=='Vacaciones'),aj=S.ajustes.filter(x=>x.emp===id&&x.f>=w.lun&&x.f<=w.dom);
  const cc=w.lun===PER.quin[0]?S.cortesP.quin.e1:null;
@@ -1831,7 +1836,7 @@ function tituloALaIzquierda(){
  if(semanas)nav.append(semanas);
 }
 function perPoner(m){(S.perV||(S.perV={}))[S.aView]=m;if(m==='semana'&&perFirma()){S.semSel=lunDe(S.ref||TODAY);if(S.ref)S.quinSel=quinIni(S.ref)}render()}
-function perIr(n){S.firEmp='';const quin=S.aView==='firmas'&&perModo()==='semana';S.ref=!n?TODAY:quin?(n>0?addD(perRango()[1],1):quinIni(addD(perRango()[0],-1))):perModo()==='anio'?(+perRef().slice(0,4)+n)+'-01-01':addD(perRef(),n*(perModo()==='semana'?7:1));if(quin&&S.ref<'2026-11-01')S.ref='2026-11-01';if(quin&&S.ref>TODAY)S.ref=TODAY;if(perFirma()){S.semSel=lunDe(S.ref);S.quinSel=quinIni(S.ref)}render()}
+function perIr(n){S.firEmp='';const quin=S.aView==='firmas'&&perModo()==='semana';S.ref=!n?TODAY:quin?(n>0?addD(perRango()[1],1):quinIni(addD(perRango()[0],-1))):perModo()==='anio'?(+perRef().slice(0,4)+n)+'-01-01':addD(perRef(),n*(perModo()==='semana'?7:1));if(quin&&S.ref<INICIO)S.ref=INICIO;if(quin&&S.ref>TODAY)S.ref=TODAY;if(perFirma()){S.semSel=lunDe(S.ref);S.quinSel=quinIni(S.ref)}render()}
 function perTitulo(){
  const[a,b]=perRango();if(perModo()==='dia')return fDia(a);if(perModo()==='anio')return a.slice(0,4);
  const x=pYmd(a),y=pYmd(b);return x.getDate()+(x.getMonth()===y.getMonth()?'':' '+MCORTO[x.getMonth()])+' – '+y.getDate()+' '+MCORTO[y.getMonth()];
@@ -2163,7 +2168,7 @@ function campoAvisos(){
 function caVisto(id){const L=id?S.campoAsig.filter(a=>a.id===id):avisosCampo();L.forEach(a=>{a.visto=true;log('Campo',`Vio el aviso: ${E(a.emp).nombre} en campo · ${a.lugar}`)});render();toast(L.length>1?'Avisos marcados como vistos.':'Aviso marcado como visto.')}
 function campoCal(){
  const emps=scope().filter(e=>e.activo!==false),days=diasRango(...perRango());
- const CA=S.campoAsig.filter(a=>emps.some(e=>e.id===a.emp)),prox=CA.filter(a=>a.f>=TODAY).sort((a,b)=>a.f<b.f?-1:1),hoyN=CA.filter(a=>a.f===TODAY).length,sem=CA.filter(a=>a.f>=TODAY&&a.f<='2026-12-07').length;
+ const CA=S.campoAsig.filter(a=>emps.some(e=>e.id===a.emp)),prox=CA.filter(a=>a.f>=TODAY).sort((a,b)=>a.f<b.f?-1:1),hoyN=CA.filter(a=>a.f===TODAY).length,sem=CA.filter(a=>a.f>=TODAY&&a.f<=addD(TODAY,7)).length;
  const cell=(e,f)=>{const a=campoAs(e.id,f),lab=laborable(e,f),v=vacEn(e,f);if(a)return a.origen==='trab'?`<button class="c" title="Lo indicó desde su celular: ${esc(a.lugar)}" style="background:#efe7fe;color:var(--st-campo);box-shadow:inset 0 0 0 2px var(--st-campo);font-weight:800;cursor:pointer" onclick="caDlg('${e.id}','${f}')">C</button>`:`<button class="c" title="${esc(a.lugar)}" style="background:var(--st-campo);color:#fff;font-weight:800;cursor:pointer" onclick="caDlg('${e.id}','${f}')">C</button>`;if(v&&lab)return `<button class="c" title="Vacaciones" style="background:#dbe7fd;color:#3b7bf0;font-weight:800">V</button>`;return lab&&f>=TODAY?`<button class="c ${f===TODAY?'today':''}" title="Asignar día en campo" style="cursor:pointer" onclick="caDlg('${e.id}','${f}')"></button>`:`<button class="c ${f===TODAY?'today':''}" style="background:#fafbfc;color:#ced4da">${lab?'':'·'}</button>`};
  return `<div class="pills" style="margin-bottom:18px"><div class="pill"><b style="color:var(--st-campo)">${ic('car',16)}${hoyN}</b><span>En campo hoy</span></div><div class="pill"><b style="color:#2b8a3e">${ic('cal',16)}${sem}</b><span>Esta semana</span></div><div class="pill"><b style="color:var(--mut)">${ic('clock',16)}${prox.length}</b><span>Días asignados por venir</span></div></div>
  <div class="grid g2" style="align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)"><div class="card"><div class="ch"><h2>${ic('car',18)} Próximos días en campo</h2><div class="small mut">Toca uno para cambiar el lugar o quitarlo.</div></div>
@@ -2350,7 +2355,7 @@ const REPN={asis:'Reporte de Asistencias',hora:'Reporte de Asistencias por Hora'
 const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 function RF(k){return S.repF[k]||(S.repF[k]={a:'',b:'',modo:'res',agr:'area',fmt:7,ini:'',emps:[],mes:11,anio:2026,alc:'gen',areaF:'',empF:''})}
 const dRange=k=>{const f=RF(k);return `<div class="drange"><span class="ci">${ic('cal',18)}</span><input type="date" value="${f.a}" max="${TODAY}" onchange="RF('${k}').a=this.value"><span class="ar">→</span><input type="date" value="${f.b}" max="${TODAY}" onchange="RF('${k}').b=this.value"></div>
- <div class="hint">* No puede exceder los 45 días <a onclick="Object.assign(RF('${k}'),{a:'2026-11-23',b:'2026-11-29'});render()">Semana pasada</a><a onclick="Object.assign(RF('${k}'),{a:'2026-11-16',b:'2026-11-30'});render()">Quincena</a><a onclick="Object.assign(RF('${k}'),{a:'2026-11-01',b:'2026-11-30'});render()">Noviembre</a></div>`};
+ <div class="hint">* No puede exceder los 45 días <a onclick="Object.assign(RF('${k}'),{a:PER.sem[0],b:TODAY});render()">Esta semana</a><a onclick="Object.assign(RF('${k}'),{a:PER.quin[0],b:TODAY});render()">Quincena</a><a onclick="Object.assign(RF('${k}'),{a:PER.mes[0],b:TODAY});render()">Este mes</a></div>`};
 const agrBar=(k,o=[['area','Por Área'],['lugar','Por Lugar de registro']])=>`<div class="agr"><span>Agrupar por:</span>${o.map(([v,t])=>`<button class="${RF(k).agr===v?'on':''}" onclick="RF('${k}').agr='${v}';render()">${t}</button>`).join('')}</div>`;
 const AREAS=()=>[...new Set(scope().map(e=>e.area))].sort();
 const alcBar=k=>{const f=RF(k),es=scope();return `<div class="rlbl">Alcance del reporte</div><div class="seg">${[['gen','General'],['area','Por área'],['emp','Por empleado']].map(([v,t])=>`<button class="${f.alc===v?'on':''}" onclick="RF('${k}').alc='${v}';render()">${t}</button>`).join('')}</div>
@@ -2417,7 +2422,7 @@ function rpGenerar(){const r=RP(),f=RF(r.k),per=rpPer(r.k),P=rpPeriodo();
 /* ===== Reporte semanal: semanas y firmas ===== */
 const MCORTO=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 function addD(f,n){const d=pYmd(f);d.setDate(d.getDate()+n);return ymd(d)}
-function SEMANAS(){const out=[];let l='2026-11-02';while(l<=TODAY){const d=addD(l,6),a=pYmd(l),b=pYmd(d);
+function SEMANAS(){const out=[];let l=INICIO;while(l<=TODAY){const d=addD(l,6),a=pYmd(l),b=pYmd(d);
   out.push({lun:l,dom:d,lab:a.getMonth()===b.getMonth()?`${a.getDate()} – ${b.getDate()} ${MCORTO[b.getMonth()]}`:`${a.getDate()} ${MCORTO[a.getMonth()]} – ${b.getDate()} ${MCORTO[b.getMonth()]}`,curso:TODAY>=l&&TODAY<=d});l=addD(l,7)}
  return out.reverse()}
 const semDe=lun=>SEMANAS().find(w=>w.lun===lun);
@@ -2426,7 +2431,7 @@ function semAreas(lun){const a=[];EMPS.filter(e=>e.activo!==false&&e.jefe).forEa
 const jefeDeArea=area=>{const x=EMPS.find(e=>e.area===area&&e.jefe);return x?E(x.jefe):null};
 function quinIni(f){return f.slice(0,8)+(+f.slice(8)<=15?'01':'16')}
 function quinFin(i){return i.endsWith('01')?i.slice(0,8)+'15':ymd(new Date(+i.slice(0,4),+i.slice(5,7),0))}
-function QUINCENAS(){const out=[];let l='2026-11-01';while(l<=TODAY){const d=quinFin(l);out.push({lun:l,dom:d,lab:`${+l.slice(8)} – ${+d.slice(8)} ${MCORTO[+l.slice(5,7)-1]}`,curso:TODAY>=l&&TODAY<=d});l=addD(d,1)}return out.reverse()}
+function QUINCENAS(){const out=[];let l=quinIni(INICIO);while(l<=TODAY){const d=quinFin(l);out.push({lun:l,dom:d,lab:`${+(l<INICIO?INICIO:l).slice(8)} – ${+d.slice(8)} ${MCORTO[+l.slice(5,7)-1]}`,curso:TODAY>=l&&TODAY<=d});l=addD(d,1)}return out.reverse()}
 function quinDe(f){return QUINCENAS().find(q=>q.lun===quinIni(f))}
 function semFirmas(lun){lun=quinIni(lun);const f=S.firmasSem[lun]||{},trab=f.trab||{},jP=f.jefeP||{},rP=f.rhP||{},lj=f.jefes||{},lr=f.rh||null;
  const j=id=>{const e=E(id);return e&&e.jefe?(jP[id]||lj[e.area]||null):null},r=id=>rP[id]||lr||null,req=semTrabReq(lun),last=L=>L.filter(Boolean).sort((a,b)=>b.ts-a.ts)[0]||null;
@@ -2631,7 +2636,7 @@ function semFirmasDoc(lun){const f=semFirmas(lun),rhN=(EMPS.find(e=>e.rol==='RH'
  return `<div class="rfirmas">${L.map(([n,c,sig])=>`<div class="rfirma"><div class="fsl">${firmaVis(sig,48)}</div><div class="ln"></div><b>${esc(n)}</b>${esc(c)}<div style="font-size:11px;margin-top:8px;color:${sig?'#1f7a45':'#666'}">${sig?`Firmado electrónicamente · ${fTs(sig.ts)}`:'Pendiente de firma'}</div></div>`).join('')}</div>`}
 function rpdDlg(){const w=semDe(semSelLun()),sc=scope().filter(e=>e.activo!==false),areas=[...new Set(sc.map(e=>e.area))],b0=w.dom<TODAY?w.dom:TODAY;
  openModal(`<div class="dh">Generar reporte PDF<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db">
- <div class="lbl" style="margin-bottom:6px">Rango de fechas</div><div class="grid g2" style="gap:12px;margin-bottom:12px"><div class="field"><label>Desde</label><input class="inp" type="date" id="rpA" value="${w.lun}" min="2026-11-01" max="${TODAY}"></div><div class="field"><label>Hasta</label><input class="inp" type="date" id="rpB" value="${b0}" min="2026-11-01" max="${TODAY}"></div></div>
+ <div class="lbl" style="margin-bottom:6px">Rango de fechas</div><div class="grid g2" style="gap:12px;margin-bottom:12px"><div class="field"><label>Desde</label><input class="inp" type="date" id="rpA" value="${w.lun}" min="${INICIO}" max="${TODAY}"></div><div class="field"><label>Hasta</label><input class="inp" type="date" id="rpB" value="${b0}" min="${INICIO}" max="${TODAY}"></div></div>
  <div class="field"><label>Área</label><select class="inp" id="rpAr" onchange="rpdPers()"><option value="">Todas las áreas</option>${areas.map(a=>`<option value="${esc(a)}" ${S.semArea===a?'selected':''}>${esc(a)}</option>`).join('')}</select></div>
  <div class="field"><label class="rowb"><span>Personas</span><span class="small"><a href="#" onclick="event.preventDefault();rpdTodas(true)">Todas</a> · <a href="#" onclick="event.preventDefault();rpdTodas(false)">Ninguna</a></span></label><div id="rpP" class="rpdlist"></div></div>
  <div class="lbl" style="margin:4px 0 6px">Tipo de reporte</div><div class="rpdtipos">${[['dia','Asistencias por día'],['inc','Incidencias por persona'],['horas','Horas trabajadas vs. jornada']].map(([k,l])=>`<label class="rpdchk"><input type="checkbox" value="${k}" checked> ${l}</label>`).join('')}</div></div>
@@ -2682,11 +2687,11 @@ function vFirmas(){if(S.repOut)return repResult(S.repOut);return vRepMod('firmas
 const histModo=()=>S.histModo||'quincena';
 function histRango(){const r=S.histRef||addD(quinIni(TODAY),-1); if(histModo()==='semana'){const l=lunDe(r);return[l,addD(l,6)]} const i=quinIni(r);return[i,quinFin(i)]}
 function histPoner(m){if(!S.histRef)S.histRef=addD(quinIni(TODAY),-1);S.histModo=m;render()}
-function histIr(n){const[a,b]=histRango();let r=n>0?addD(b,1):addD(a,-1);if(r<'2026-11-01')r='2026-11-01';if(r>TODAY)r=TODAY;S.histRef=r;render()}
+function histIr(n){const[a,b]=histRango();let r=n>0?addD(b,1):addD(a,-1);if(r<INICIO)r=INICIO;if(r>TODAY)r=TODAY;S.histRef=r;render()}
 function histBar(){const[a,b]=histRango(),x=pYmd(a),y=pYmd(b),t=x.getDate()+(x.getMonth()===y.getMonth()?'':' '+MCORTO[x.getMonth()])+' – '+y.getDate()+' '+MCORTO[y.getMonth()];
- return `<div class="nwk-per noprint"><div class="nwk-per-modo">${[['semana','Semana'],['quincena','Quincena']].map(([k,l])=>`<button class="${histModo()===k?'on':''}" onclick="histPoner('${k}')">${l}</button>`).join('')}</div><div class="nwk-per-nav"><button ${a>'2026-11-01'?'':'disabled'} onclick="histIr(-1)" aria-label="Anterior">‹</button><b>${t}</b><button ${b<TODAY?'':'disabled'} onclick="histIr(1)" aria-label="Siguiente">›</button></div></div>`}
+ return `<div class="nwk-per noprint"><div class="nwk-per-modo">${[['semana','Semana'],['quincena','Quincena']].map(([k,l])=>`<button class="${histModo()===k?'on':''}" onclick="histPoner('${k}')">${l}</button>`).join('')}</div><div class="nwk-per-nav"><button ${a>INICIO?'':'disabled'} onclick="histIr(-1)" aria-label="Anterior">‹</button><b>${t}</b><button ${b<TODAY?'':'disabled'} onclick="histIr(1)" aria-label="Siguiente">›</button></div></div>`}
 /* qué pasó en el periodo elegido y cómo van las firmas de su quincena */
-function histPanel(){const[a,b]=histRango(),q=quinIni(a<'2026-11-01'?'2026-11-01':a),f=semFirmas(q),curso=quinDe(q)?.curso;
+function histPanel(){const[a,b]=histRango(),q=quinIni(a<INICIO?INICIO:a),f=semFirmas(q),curso=quinDe(q)?.curso;
  const sc=scope().filter(e=>e.activo!==false&&e.checa!=='no'),areas=[...new Set(sc.map(e=>e.area))],emps=sc.filter(e=>!S.semArea||e.area===S.semArea).sort((x,y)=>x.nombre<y.nombre?-1:1);
  const D=semDatos(q,emps,{a,b}),dato=(n,c)=>n?`<b style="color:${c}">${n}</b>`:'<span class="mut">·</span>';
  const fila=e=>{const h=D.horas.find(x=>x.e.id===e.id)||{},inc=(D.porEmp.find(x=>x.e.id===e.id)||{}).n,aj=S.ajustes.filter(x=>x.emp===e.id&&x.f>=a&&x.f<=b).length;
@@ -2732,9 +2737,9 @@ const fF=f=>(typeof f==='string'?f:ymd(f)).split('-').reverse().join('/');
 const centro=e=>(PLACES.find(p=>p.id===e.lugares[0])||{nombre:'Oficina Nuwek'}).nombre;
 function grouped(items,keyFn,cols,rowFn){const g={};items.forEach(x=>{const k=keyFn(x);(g[k]=g[k]||[]).push(x)});return Object.keys(g).sort().map(k=>`<tr class="grp"><td colspan="${cols}">${esc(k.toUpperCase())}&nbsp; (${g[k].length} registro${g[k].length===1?'':'s'})</td></tr>${g[k].map(rowFn).join('')}`).join('')}
 function diasRango(a,b){const out=[];for(let d=pYmd(a);ymd(d)<=b;d.setDate(d.getDate()+1))out.push(ymd(d));return out}
-function laborable(e,f){if(esFestivo(f))return false;const t=T(e.turno);if(!t)return pYmd(f).getDay()%6!==0;return !!t.dias[DSEM[(pYmd(f).getDay()+6)%7][0]]}
+function laborable(e,f){if(f<INICIO||esFestivo(f))return false;const t=T(e.turno);if(!t)return pYmd(f).getDay()%6!==0;return !!t.dias[DSEM[(pYmd(f).getDay()+6)%7][0]]}
 function vacEn(e,f){return S.reqs.find(q=>q.emp===e.id&&q.tipo==='Vacaciones'&&q.stage==='aprobada'&&f>=q.fecha&&f<=(q.fin||q.fecha))}
-function codDia(e,f){if(f>TODAY)return['','',''];if(!laborable(e,f))return['D','cD','Descanso'];if(vacEn(e,f))return['V','cV','Vacaciones'];
+function codDia(e,f){if(f>TODAY||f<INICIO)return['','',''];if(!laborable(e,f))return['D','cD','Descanso'];if(vacEn(e,f))return['V','cV','Vacaciones'];
  const r=S.recs.find(x=>x.emp===e.id&&x.f===f);if(faltaPorTarde(e,f,f===TODAY?hoy(e.id):r))return['F','cF','Falta (llegó tarde)'];if(f===TODAY){const s=estadoHoy(e.id);return s==='retardo'?['R','cR','Retardo']:s==='justificado'?['A','cA','Retardo justificado']:s==='puntual'?['A','cA','Asistencia']:['—','cD','Por llegar']}
  if(!r)return incAprob(e.id,f,'Justificación de falta')?['J','cV','Falta justificada']:['F','cF','Falta'];if(r.modo==='campo')return['C','cC','Campo'];const b=turnoDia(e,f),en=toMin(b&&b.ent?b.ent:e.ent);if(r.ent>en+e.tol)return incAprob(e.id,f,'Retardo')?['A','cA','Retardo justificado']:['R','cR','Retardo'];return['A','cA','Asistencia']}
 function firmasHtml(o,emps){const f=S.firmas,out=[];
@@ -2877,7 +2882,7 @@ function vEmps(){
  <div class="card" style="overflow:auto"><table><tr><th>Nombre</th><th>Rol</th><th>Acceso a la app</th></tr>
  ${ALLP().map(e=>`<tr class="click" onclick="ficha('${e.id}')"><td><div class="row" style="flex-wrap:nowrap;gap:10px">${av(e,36)}<b>${esc(e.nombre)}</b></div></td><td><span class="badge ${e.rol==='RH'?'b-green':e.rol==='Jefe directo'?'b-blue':'b-gray'}">${e.rol}</span></td><td>${invCell(e.id)}</td></tr>`).join('')}</table></div>`;
 }
-function ficha(id,tab){S.empSel=id;S.empTab=tab||'empleo';S.aView=S.role==='jefe'?S.aView:'ficha';if(S.role==='jefe'){S.repOut={k:'asis',modo:'det',a:'2026-11-16',b:'2026-11-30',agr:'area',emp:id,ts:now(),quien:curUser().nombre};S.repCat='pers';S.aView='firmas'}render();window.scrollTo(0,0)}
+function ficha(id,tab){S.empSel=id;S.empTab=tab||'empleo';S.aView=S.role==='jefe'?S.aView:'ficha';if(S.role==='jefe'){S.repOut={k:'asis',modo:'det',a:PER.quin[0],b:TODAY,agr:'area',emp:id,ts:now(),quien:curUser().nombre};S.repCat='pers';S.aView='firmas'}render();window.scrollTo(0,0)}
 function hoEditarLoc(i){const l=E(S.selHO).hoLocs[i];if(!l)return;S.hoAdd=false;S.hoNombre=l.n;const ll=rjLlOf(l);S.hoCand={idx:i,n:l.n,dir:l.dir||l.n,x:l.x,y:l.y,lat:ll.lat,lng:ll.lng};render();setTimeout(()=>rjEnfocar(ll.lat,ll.lng,l.n,l.dir),350)}
 function hoAgregar(){S.hoCand=null;S.hoAdd=true;S.hoNombre='';render();const q=document.getElementById('hon');if(q)q.focus()}
 const fichaMes=()=>S.fichaMes||TODAY.slice(0,7);
