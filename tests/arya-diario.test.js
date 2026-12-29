@@ -29,6 +29,7 @@ function arya(o={}){
       if(url.includes('arya_memoria')){ if(opt.method==='POST'){memoria.push(JSON.parse(opt.body));return res(201,null)} return res(200,o.memoria||[]); }
       if(url.includes('chat_mensajes')){ enviados.push(JSON.parse(opt.body)); return res(201,null); }
       if(o.sinPortal) return res(500,{message:'caído'});
+      if(o.extra&&url.includes('/tareas')) return res(200,url.includes('offset=0')?DB.tareas.concat({id:'t2',proyecto_id:'p',subtasks:o.extra}):[]);
       return res(200,url.includes('offset=0')?DB[url.match(/rest\/v1\/(\w+)/)[1]]:[]);
     }};
   vm.createContext(ctx); vm.runInContext(src,ctx);
@@ -134,4 +135,13 @@ test('Al platicar, Arya también ve el día de quien le habla (Dirección), con 
   assert.match(s,/Quien te habla es Dir Uno/);
   assert.match(s,/Dir \(3\)\n• 09:00–10:00 · Junta Acme/); assert.match(s,/Pagar renta/);
   const t=await p.run(`gestor().then(g=>textoHoyEquipo(g,"2027-01-12"))`); assert.doesNotMatch(t,/Junta Acme/);   // el aviso diario no repite su día
+});
+
+test('Al platicar, Arya ve lo que viene (60 días), por fecha, sin lo de después',async()=>{
+  const extra=[{id:'f1',personId:'a',date:'2027-01-20',time:'11:00',durMin:60,name:'Expo cliente'},{id:'f2',personId:'b',date:'2027-01-15',name:'Entrega'},{id:'f3',personId:'a',date:'2027-06-01',name:'Muy lejos'}];
+  const p=arya({key:'x',extra}); await p.llamar({action:'platicar',texto:'qué viene',ahora:'2027-01-12T09:00:00-06:00'},'clave');
+  const s=p.aIA[0].messages[0].content;
+  assert.match(s,/LO QUE VIENE[^\n]*sábado 13 mar/);
+  assert.match(s,/viernes 15 ene\n  Beto: Entrega · Acme\nmiércoles 20 ene\n  Ana: 11:00–12:00 · Expo cliente · Acme/);
+  assert.doesNotMatch(s,/Muy lejos/);
 });

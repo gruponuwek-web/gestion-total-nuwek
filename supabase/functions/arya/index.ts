@@ -103,6 +103,22 @@ function textoHoyEquipo(g, dia, todos) {
   return t.join('\n');
 }
 
+/* lo planeado de mañana en adelante, para planear: fecha → quién → qué */
+function textoProximo(g, hoy, dias) {
+  var hasta = sumar(hoy, dias), nom = {}, por = {};
+  g.staff.forEach(function (p) { nom[p.id] = p.name.split(' ')[0]; });
+  g.acts.forEach(function (a) { if (nom[a.de] && a.dia > hoy && a.dia <= hasta) (por[a.dia] = por[a.dia] || []).push(a); });
+  var t = [], largo = 0, fin = hasta, fechas = Object.keys(por).sort();
+  for (var i = 0; i < fechas.length; i++) {
+    var dia = fechas[i];
+    var bloque = fecha(dia) + '\n' + por[dia].sort(function (a, b) { return nom[a.de].localeCompare(nom[b.de]) || (a.hora || '99').localeCompare(b.hora || '99'); })
+      .map(function (a) { return '  ' + nom[a.de] + ': ' + linea(a).slice(2); }).join('\n');
+    if (largo + bloque.length > 24000) { fin = fechas[i - 1] || hoy; break; }   // que no se dispare el costo
+    largo += bloque.length; t.push(bloque);
+  }
+  return 'LO QUE VIENE (actividades ya planeadas hasta el ' + fecha(fin) + '; después de esa fecha no tienes datos):\n' + (t.join('\n') || 'Nada planeado todavía.');
+}
+
 /* ---------- reporte del equipo (solo ayer) ---------- */
 function textoEquipo(g, ahora) {
   var ayer = sumar(iso(ahora), -1), finde = [0, 6].indexOf(diaSemana(ayer)) >= 0;
@@ -207,6 +223,7 @@ async function platicar(b, ahora) {
   var sistema = 'Eres Arya, asistente de Dirección de Grupo Nuwek. Español, directa y sin relleno. Hoy es ' + fecha(hoy) + '.\n'
     + (manual ? '\nTU PERSONALIDAD (síguela al hablar y al redactar; las reglas de abajo mandan sobre ella):\n' + manual + '\n\nREGLAS:\n' : '')
     + 'Quien te habla es ' + (g.staff.filter(function (p) { return p.id === PARA; })[0] || { name: 'Dirección' }).name + ' (Dirección): «yo» y «mi día» se refieren a esa persona.\n'
+    + 'Puedes ayudar a planear (días más libres, quién está cargado), pero no creas ni mueves actividades.\n'
     + 'Solo hablas de actividades, tiempos, pendientes, clientes y proyectos, y SOLO con los datos de abajo; si no están, dilo. No das finanzas ni contraseñas y no puedes cambiar datos.\n'
     + 'Cuando te pidan un mensaje para alguien, redáctalo en voz de Arya (saluda diciendo «soy Arya»), amable, con el párrafo de acción al final separado por una línea en blanco. Tú no envías nada: Dirección revisa y envía.\n'
     + 'Contesta en JSON: {"respuesta":"lo que le dices a Dirección","para":"nombre de la persona o vacío","mensaje":"borrador del mensaje o vacío","regla":"preferencia nueva o vacío"}.\n'
@@ -214,7 +231,7 @@ async function platicar(b, ahora) {
     + (reglas.length ? '\nREGLAS QUE DIRECCIÓN TE HA PUESTO (cúmplelas; si dos se contradicen, gana la de más abajo):\n' + reglas.join('\n') + '\n' : '')
     + (ejemplos.length ? '\nMensajes que a Dirección le gustaron (imita su estilo):\n' + ejemplos.map(function (m) { return '---\n' + m.texto; }).join('\n') + '\n' : '')
     + '\nEQUIPO: ' + g.staff.map(function (p) { return p.name; }).join(', ')
-    + '\n\n' + textoEquipo(g, ahora) + '\n\nDetalle de actividades de ayer:\n' + detalle + '\n\n' + textoHoyEquipo(g, hoy, true);
+    + '\n\n' + textoEquipo(g, ahora) + '\n\nDetalle de actividades de ayer:\n' + detalle + '\n\n' + textoHoyEquipo(g, hoy, true) + '\n\n' + textoProximo(g, hoy, 60);
   var previos = (Array.isArray(b.historial) ? b.historial : []).slice(-12).map(function (m) { return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 3000) }; });
   var r = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + openaiKey() },
