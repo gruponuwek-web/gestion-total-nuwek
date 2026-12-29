@@ -83,3 +83,10 @@ test('las fechas vuelven como fecha',()=>{
   assert.ok(v.ts instanceof Date && v.hist[0].t instanceof Date);
   assert.strictEqual(v.dia,'2026-12-29');
 });
+
+test('«No vino» se guarda y se vuelve a leer',()=>{
+  const b=base(); b.faltas={u1:['2027-01-04']};
+  const [c]=cambios(base(),b);
+  assert.deepStrictEqual(c.upsert.map(r=>[r.id,r.tipo,r.desde]),[['falta_u1_2027-01-04','falta','2027-01-04']]);
+  assert.deepStrictEqual(rjdbLeer({jornada_ausencias:c.upsert}).faltas,{u1:['2027-01-04']});
+});

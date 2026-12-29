@@ -24,6 +24,8 @@ function rjdbFilas(x){
     f.jornada_ausencias.set(v.id,{id:v.id,persona_id:v.pid,tipo:'vacaciones',desde:v.fecha,hasta:v.fin||v.fecha,estado:pedida?'pedida':v.stage,etapa:pedida?v.stage:'',motivo:v.motivo||''})});
   Object.entries(x.ho).forEach(([pid,dias])=>dias.forEach(d=>{const id=`ho_${pid}_${d}`;
     f.jornada_ausencias.set(id,{id,persona_id:pid,tipo:'home',desde:d,hasta:d,estado:'aprobada',etapa:'',motivo:''})}));
+  Object.entries(x.faltas||{}).forEach(([pid,dias])=>dias.forEach(d=>{const id=`falta_${pid}_${d}`;
+    f.jornada_ausencias.set(id,{id,persona_id:pid,tipo:'falta',desde:d,hasta:d,estado:'aprobada',etapa:'',motivo:'No vino'})}));
   f.jornada_reglas.set('global',{id:'global',data:x.reglas});
   f.jornada_docs=new Map();
   (x.docs||[]).forEach(d=>f.jornada_docs.set(d.col+'|'+d.id,{coleccion:d.col,id:String(d.id),persona_id:d.pid||null,data:JSON.parse(JSON.stringify(d.data))}));
@@ -59,14 +61,15 @@ function rjdbCambios(antes,ahora,enBase){
 
 /* renglones de la base → datos para la pantalla */
 function rjdbLeer(d){
-  const personas={},vacaciones=[],ho={};
+  const personas={},vacaciones=[],ho={},faltas={};
   (d.jornada_persona||[]).forEach(r=>{personas[r.persona_id]={jefePid:r.jefe_id||null,checa:r.checa,turno:r.turno_id,recesoOn:r.receso_on,receso:r.receso_min}});
   (d.jornada_ausencias||[]).forEach(r=>{
     if(r.tipo==='home'&&r.estado==='aprobada'){ho[r.persona_id]=[...new Set([...(ho[r.persona_id]||[]),...rjdbDias(r.desde,r.hasta)])].sort()}
+    else if(r.tipo==='falta'){faltas[r.persona_id]=[...new Set([...(faltas[r.persona_id]||[]),...rjdbDias(r.desde,r.hasta)])].sort()}
     else if(r.tipo==='vacaciones')vacaciones.push({id:r.id,pid:r.persona_id,fecha:r.desde,fin:r.hasta,stage:r.estado==='pedida'?(r.etapa||'jefe'):r.estado,motivo:r.motivo||''});
   });
   const g=(d.jornada_reglas||[]).find(r=>r.id==='global');
-  return{turnos:d.jornada_turnos||[],personas,vacaciones,ho,reglas:(g&&g.data)||{}};
+  return{turnos:d.jornada_turnos||[],personas,vacaciones,ho,faltas,reglas:(g&&g.data)||{}};
 }
 
 if(typeof module!=='undefined')module.exports={rjdbFilas,rjdbCambios,rjdbLeer,rjdbBase,rjdbRevivir};
@@ -133,6 +136,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
     personas:ligados().map(e=>({pid:e.cat.id,jefePid:pidDe(e.jefe),checa:e.checa,turno:e.turno,recesoOn:e.recesoOn,receso:e.receso})),
     vacaciones:S.reqs.filter(r=>r.tipo==='Vacaciones'&&pidDe(r.emp)).map(r=>({id:r.id,pid:pidDe(r.emp),fecha:r.fecha,fin:r.fin,stage:r.stage,motivo:r.motivo})),
     ho:Object.fromEntries(ligados().map(e=>[e.cat.id,[...(S.hoDays[e.id]||[])]])),
+    faltas:Object.fromEntries(ligados().map(e=>[e.cat.id,[...(S.faltas[e.id]||[])]])),
     reglas:Object.fromEntries(REGLAS.map(r=>[r[0],r[4]()]))
   });
   const copia=f=>{const o={};Object.entries(f).forEach(([t,m])=>o[t]=new Map([...m].map(([k,r])=>[k,JSON.parse(JSON.stringify(r))])));return o};
@@ -149,10 +153,11 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
       e.turno=TURNOS.some(t=>t.id===p.turno)?p.turno:TURNOS[0].id;
       applyTurno(e); if(p.receso!=null)e.receso=p.receso;
       S.hoDays[e.id]=d.ho[e.cat.id]||[];
+      S.faltas[e.id]=d.faltas[e.cat.id]||[];
     });
     S.reqs=S.reqs.filter(r=>r.tipo!=='Vacaciones');
     d.vacaciones.forEach(v=>{const e=porPid[v.pid];if(!e)return;
-      S.reqs.push({id:v.id,tipo:'Vacaciones',emp:e.id,fecha:v.fecha,fin:v.fin,min:rjdbDias(v.fecha,v.fin).filter(f=>pYmd(f).getDay()%6).length,ts:pYmd(v.fecha)<now()?pYmd(v.fecha):now(),cat:'',motivo:v.motivo||'Vacaciones',stage:v.stage,msgs:[],hist:[]})});
+      S.reqs.push({id:v.id,tipo:'Vacaciones',emp:e.id,fecha:v.fecha,fin:v.fin,min:rjdbDias(v.fecha,v.fin).filter(f=>pYmd(f).getDay()%6&&!esFestivo(f)).length,ts:pYmd(v.fecha)<now()?pYmd(v.fecha):now(),cat:'',motivo:v.motivo||'Vacaciones',stage:v.stage,msgs:[],hist:[]})});
     ligados().forEach(e=>{e.vacUsados=S.reqs.filter(r=>r.tipo==='Vacaciones'&&r.emp===e.id&&r.stage==='aprobada').reduce((n,r)=>n+r.min,0)});
   }
 

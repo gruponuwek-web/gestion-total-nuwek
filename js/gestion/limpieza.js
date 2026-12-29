@@ -123,7 +123,7 @@ function lzCasar(wds, orden, ult){
 function lzArmar(base, desde, hasta, personas){
   const ult={}; lzOrden(base).forEach(a=>{ ult[a.uid]={f:a.f,wd:lzWd(lzParse(a.f))}; });
   let d=desde; const out=[];
-  const sig=()=>{ while(LP_ROL_DIAS.indexOf(lzWd(d))<0) d=lzAdD(d,1); const r=d; d=lzAdD(d,1); return r; };
+  const sig=()=>{ while(LP_ROL_DIAS.indexOf(lzWd(d))<0||esFestivo(lzKey(d))) d=lzAdD(d,1); const r=d; d=lzAdD(d,1); return r; };
   for(let g=0;g<300;g++){
     const dias=personas.map(()=>sig());
     const orden=personas.slice().sort((a,b)=>{ const x=(ult[a]||{}).f||'', y=(ult[b]||{}).f||''; return x<y?-1:x>y?1:personas.indexOf(a)-personas.indexOf(b); });
@@ -149,8 +149,10 @@ function lzValida(cal){
   const g={}; lzOrden(cal||[]).forEach(a=>{ (g[a.uid]=g[a.uid]||[]).push(a); });
   return Object.keys(g).every(u=>g[u].every((a,i)=>!i||lzWd(lzParse(a.f))!==lzWd(lzParse(g[u][i-1].f))));
 }
+function lzTurnosEnFestivo(){ return (LZ.cal||[]).filter(a=>a.f>lzHoy()&&esFestivo(a.f)); }
 function lzPlanDesfasado(){
   if(!LZ.plan) return false;
+  if(lzTurnosEnFestivo().length) return true;
   const a=lzStaff().filter(lzParticipa).map(u=>u.id).sort().join(), b=(LZ.plan.personas||[]).slice().sort().join();
   return a!==b||(LZ.plan.dias||LP_REGLAS.dias).join()!==LP_ROL_DIAS.join();
 }
@@ -182,8 +184,8 @@ function lzSyncTareas(){
    No se captura aquí: viene de Jornadas (tabla jornada_ausencias); solo lo aprobado. */
 function lzAusDeJornadas(rows){
   if(!LZ||!Array.isArray(rows)) return;
-  LZ.aus=rows.filter(r=>r.estado==='aprobada'&&(r.tipo==='home'||r.tipo==='vacaciones'))
-    .map(r=>({id:r.id,uid:r.persona_id,tipo:r.tipo==='home'?'ho':'vac',de:r.desde,a:r.hasta}))
+  LZ.aus=rows.filter(r=>r.estado==='aprobada'&&(r.tipo==='home'||r.tipo==='vacaciones'||r.tipo==='falta'))
+    .map(r=>({id:r.id,uid:r.persona_id,tipo:{home:'ho',vacaciones:'vac',falta:'falta'}[r.tipo],de:r.desde,a:r.hasta}))
     .sort((x,y)=>x.id<y.id?-1:x.id>y.id?1:0);
 }
 async function lzLeerJornadas(){ return typeof dbLoadAusencias==='function'?dbLoadAusencias(lzHoy()):null; }
@@ -579,7 +581,7 @@ function lzViewEquipo(){
   <div class="limpieza-card${lzA(3)}">
     <h3>4 · Plan</h3>
     <div class="limpieza-sub">El sistema reparte los días solo: ${LP_ROL_DIAS.map(i=>LP_DC[i]).join(', ')}; pasan todos en cada ciclo y nadie repite el mismo día de la semana en el ciclo siguiente. Aviso a las ${lzHhmm(LP_SALIDA-LP_AVISO_MIN)}, se cierra a las ${lzHhmm(LP_CIERRE)}. Cubre ${LP_MESES} meses y se alarga solo.</div>
-    ${LZ.plan?`<div class="limpieza-note" style="margin-top:10px">Plan vigente: ${(LZ.plan.personas||[]).length} personas · hasta el ${lzE(lzCorta(fs[fs.length-1]||lzHoy()))} · actualizado por ${lzE(lzFirst(lzNom(LZ.plan.por)))}.${lzPlanDesfasado()?'<br><b>Cambiaste quién participa o los días: actualiza el plan para que tome efecto.</b>':''}</div>`:''}
+    ${LZ.plan?`<div class="limpieza-note" style="margin-top:10px">Plan vigente: ${(LZ.plan.personas||[]).length} personas · hasta el ${lzE(lzCorta(fs[fs.length-1]||lzHoy()))} · actualizado por ${lzE(lzFirst(lzNom(LZ.plan.por)))}.${lzPlanDesfasado()?'<br><b>'+(lzTurnosEnFestivo().length?'Hay turnos en día festivo':'Cambiaste quién participa o los días')+': actualiza el plan para que tome efecto.</b>':''}</div>`:''}
     <div class="limpieza-bar"><button class="btn ghost sm" style="color:#A3341F" onclick="lzReset()">Borrar todo</button><span class="sp"></span><button class="btn" onclick="lzGenerarPlan()">${LZ.plan?'↻ Actualizar plan':'✓ Generar plan'}</button></div>
   </div>
   </div>`;

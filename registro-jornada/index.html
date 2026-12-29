@@ -847,6 +847,8 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-cols>section:has(.nwk-geo){padding-bottom:0!important}
 .nwk-geo .head{margin:0}
 .nwk-gbarra{display:flex;flex:1;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.nwk-novino{display:block;width:max-content;margin-top:3px;border:1px solid var(--line,#ddd);border-radius:99px;padding:1px 9px;font-size:11px;font-weight:600;cursor:pointer;background:#fff;color:#555}
+.nwk-novino:hover{border-color:#c0392b;color:#c0392b}
 .nwk-glista{max-height:152px;overflow:auto;padding:0;margin-top:14px}
 .nwk-gfila{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);cursor:pointer}
 .nwk-gfila:last-child{border-bottom:0}
@@ -934,7 +936,8 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 <div id="toasts"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="../js/core/supabase-config.js"></script>
-<script src="db-equipo.js?v=20261229i"></script>
+<script src="../js/core/festivos.js?v=20261229k"></script>
+<script src="db-equipo.js?v=20261229k"></script>
 <script>
 /* ============ utilidades ============ */
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -1092,7 +1095,7 @@ const S={role:'jefe',wView:'checar',aView:'dashboard',loc:'oficina',device:'vinc
  cfg:{tolDefault:10,faltaMin:60,faltaTarde:1,margenSalida:30,margenCampo:60,antVac:7,maxSemanal:48,radioHO:50,metodo:'geo',af:{vida:true,gps:true,foto:false},notif:{trab:{push:true,email:false,wa:false},jefes:{push:true,email:true,wa:false},waNum:'',waOk:false,canal:'email',ev:{recEnt:true,comida:true,receso:true,salida:true,resp:true,msg:true,nuevaJust:true,celular:true,corte:true}}},cfgTab:'check',
  w:{ent:null,ci:null,cf:null,sal:null,modo:null,cliente:'',ubic:null,recesos:[],recActivo:false,notif:{}},
  reqs:[],log:[],recs:[],intentos:[],devReqs:[],hoReqs:[],hoCand:null,cortes:{},retiros:{},ajustes:[],campoVal:{},semSel:null,semArea:'',semEmp:'',firmasSem:{},
- hoDays:{},
+ hoDays:{},faltas:{},
  aprobTab:'mias',incOpen:null,incTipo:'',incEmp:'',repTab:'reporte',periodo:'sem',repEmp:'all',repCat:'sem',repF:{},firmas:{trab:true,jefe:true,rh:true},repOut:null,repHist:[],selPlace:'p1',selHO:null,empSel:null,empTab:'personal',bitFiltro:'todos'};
 
 S.campoAsig=[];
@@ -1157,7 +1160,7 @@ async function rjLoadFromSupabase(){
 }
 setTimeout(rjLoadFromSupabase, 50);
 const incAprob=(id,f,tp)=>S.reqs.some(q=>q.emp===id&&q.fecha===f&&q.tipo===tp&&q.stage==='aprobada');
-function estadoHoy(id){const e=E(id),h=hoy(id),x=turnoHoy(e),ent=toMin(x&&x.ent?x.ent:e.ent),lim=(campoAs(id)||h.modo==='campo')?S.cfg.margenCampo:e.tol;if(h.ent==null&&vacEn(e,TODAY))return 'vacaciones';if(h.ent==null)return nowMin()>ent+Math.max(lim,S.cfg.faltaMin)?'falta':'pendiente';if(h.ent>ent+lim)return incAprob(id,TODAY,'Retardo')?'justificado':'retardo';return 'puntual'}
+function estadoHoy(id){if(noVino(id,TODAY)&&hoy(id).ent==null)return 'falta';if(esFestivo(TODAY)&&hoy(id).ent==null)return 'pendiente';const e=E(id),h=hoy(id),x=turnoHoy(e),ent=toMin(x&&x.ent?x.ent:e.ent),lim=(campoAs(id)||h.modo==='campo')?S.cfg.margenCampo:e.tol;if(h.ent==null&&vacEn(e,TODAY))return 'vacaciones';if(h.ent==null)return nowMin()>ent+Math.max(lim,S.cfg.faltaMin)?'falta':'pendiente';if(h.ent>ent+lim)return incAprob(id,TODAY,'Retardo')?'justificado':'retardo';return 'puntual'}
 function ahora(id){const h=hoy(id);if(h.ent==null)return'—';if(h.sal!=null)return'Salió';if(h.recAct)return'En receso';if(h.ci!=null&&h.cf==null)return'En comida';return h.modo==='campo'?'En campo':'Trabajando'}
 function salidaCalc(id){const e=E(id),h=hoy(id);if(h.ent==null)return null;return h.modo==='campo'?h.ent+e.jornada*60+e.comida:toMin(e.sal)}
 function noSalida(id){const h=hoy(id);if(h.ent==null||h.sal!=null)return false;return nowMin()>salidaCalc(id)+S.cfg.margenSalida}
@@ -1168,7 +1171,7 @@ const pendingForMe=()=>visibleReqs().filter(canAct);
 function antig(id){if(!E(id).ingreso)return 0;const i=pYmd(E(id).ingreso),t=pYmd(TODAY);let a=t.getFullYear()-i.getFullYear();if(t<new Date(t.getFullYear(),i.getMonth(),i.getDate()))a--;return a}
 function diasLey(a){if(a<1)return 0;if(a<=5)return 12+(a-1)*2;return 22+Math.floor((a-6)/5)*2}
 function vacSaldo(id){const a=antig(id),l=diasLey(a),u=E(id).vacUsados,pend=S.reqs.filter(r=>r.emp===id&&r.tipo==='Vacaciones'&&(r.stage==='jefe'||r.stage==='rh')).reduce((s,r)=>s+r.min,0);return{a,l,u,pend,disp:l-u-pend}}
-function habiles(a,b){let n=0;for(let d=pYmd(a);d<=pYmd(b);d.setDate(d.getDate()+1))if(d.getDay()%6)n++;return n}
+function habiles(a,b){let n=0;for(let d=pYmd(a);d<=pYmd(b);d.setDate(d.getDate()+1))if(d.getDay()%6&&!esFestivo(ymd(d)))n++;return n}
 /* Día sin cerrar: 1) "Sin regreso" el mismo día · 2) "Sin cerrar" pasada su salida · 3) al día siguiente no puede checar hasta cerrarlo
    4) esas horas no cuentan hasta aprobarse · 5) 3 veces en la quincena avisa a RH · 6) no se firma con días abiertos */
 const VECES_AVISO=3;
@@ -1841,7 +1844,7 @@ function diaDe(e,f){
  const ab=diaAbierto(e,f);
  if(ab)return ab.estado==='sinregreso'?r(1,'mal','Sin regreso','debía volver '+hhmm(ab.debia),hhmm(ent)):r(1,'mal','Sin cerrar',ab.tipo==='comida'?'sin regreso de comida':'sin salida',hhmm(ent));
  if(ent==null){
-  if(!laborable(e,f))return r(6,'gris','Descanso','','·');
+  if(!laborable(e,f))return r(6,'gris',esFestivo(f)?'Festivo · '+esFestivo(f):'Descanso','','·');
   const ca=campoAs(e.id,f), ho=isHO(e.id,f);
   if(f>TODAY||(f===TODAY&&estadoHoy(e.id)!=='falta'))return r(4,'gris',ca?'Sale a campo · '+esc(ca.lugar):ho?'Home office':'Por llegar','entra '+debia,ca?'Campo':ho?'HO':'');
   return r(0,'mal','Sin entrada','debía '+debia,'✕');
@@ -1854,6 +1857,9 @@ function diaDe(e,f){
  const pausa=a==='En comida'||a==='En receso';
  return r(retardo?1:2,retardo||pausa?'aviso':'ok',pausa?a:lugar(reg.modo,reg.cliente),'entró '+hhmm(ent)+(retardo?' · retardo':''),hhmm(ent));
 }
+/* «No vino»: lo marca RH o el jefe directo; activa «Te cubro» en Orden y limpieza */
+function noVino(id,f){return (S.faltas[id]||[]).includes(f)}
+function marcarFalta(id){const a=S.faltas[id]=S.faltas[id]||[],i=a.indexOf(TODAY);if(i>=0)a.splice(i,1);else a.push(TODAY);log('Asistencia',`${i>=0?'Quitó':'Marcó'} «No vino» a ${E(id).nombre}`);render()}
 const nomCorto=e=>esc(e.nombre.split(' ').slice(0,2).join(' '));
 /* las horas del día, cada una en verde (cumplió) o rojo (se pasó); el detalle sale al pasar el cursor */
 /* la segunda columna dice DÓNDE está (o falta / vacaciones); lo que pasó con sus horas ya se ve a la derecha */
@@ -1862,13 +1868,14 @@ function modoDe(e,f){
  const reg=regDe(e,f);
  const MOD={campo:['En campo','campo'],home:['Home office','home'],oficina:['Oficina','ofi']};
  if(reg&&reg.ent!=null){const m=MOD[reg.modo]||MOD.oficina;return reg.modo==='campo'&&reg.cliente?[m[0]+' · '+esc(reg.cliente),m[1]]:m}
- if(!laborable(e,f))return['Descanso','gris'];
+ if(!laborable(e,f))return[esFestivo(f)?'Festivo':'Descanso','gris'];
  const m=campoAs(e.id,f)?MOD.campo:isHO(e.id,f)?MOD.home:MOD.oficina;
  return[m[0],m[1]+' plan']; /* aún no checa: se muestra dónde le toca, atenuado */
 }
 function horasDe(e,f){
  const reg=f===TODAY?hoy(e.id):S.recs.find(x=>x.emp===e.id&&x.f===f), vacio=['—','—','—','—','—'];
- if(!reg||reg.ent==null){const t=f===TODAY?turnoHoy(e):turnoDia(e,f); if(t&&laborable(e,f)&&!vacEn(e,f)){const h=t.ent||e.ent, falta=f<TODAY||(f===TODAY&&estadoHoy(e.id)==='falta'); vacio[0]=falta?`<span class="hk no" title="Debía entrar ${h}">Falta</span>`:`<small>${f===TODAY&&nowMin()>toMin(h)?'debía':'entra'} ${h}</small>`;} return vacio;}
+ if(!reg||reg.ent==null){const t=f===TODAY?turnoHoy(e):turnoDia(e,f); if(t&&laborable(e,f)&&!vacEn(e,f)){const h=t.ent||e.ent, falta=f<TODAY||(f===TODAY&&estadoHoy(e.id)==='falta'); vacio[0]=falta?`<span class="hk no" title="Debía entrar ${h}">Falta</span>`:`<small>${f===TODAY&&nowMin()>toMin(h)?'debía':'entra'} ${h}</small>`;
+   if(f===TODAY){const nv=noVino(e.id,f);vacio[0]=(nv?'<span class="hk no">No vino</span>':vacio[0])+`<span class="nwk-novino" role="button" tabindex="0" onclick="event.stopPropagation();marcarFalta('${e.id}')">${nv?'Deshacer':'No vino'}</span>`}} return vacio;}
  const c=asisCeldas(reg.modo==='campo'||e.checa==='campo'?Object.assign({},e,{tol:S.cfg.margenCampo}):e,reg,f===TODAY?null:f);
  let rec=reg.rec||0;
  if(f===TODAY){const w=e.id===WID()?S.w:(S.wAll||{})[e.id], L=(w&&w.recesos)||[]; rec=Math.round(L.reduce((t,x)=>t+((x.fin||now())-x.ini)/60000,0)); if(!L.length)rec=null;}
@@ -2690,7 +2697,7 @@ const fF=f=>(typeof f==='string'?f:ymd(f)).split('-').reverse().join('/');
 const centro=e=>(PLACES.find(p=>p.id===e.lugares[0])||{nombre:'Oficina Nuwek'}).nombre;
 function grouped(items,keyFn,cols,rowFn){const g={};items.forEach(x=>{const k=keyFn(x);(g[k]=g[k]||[]).push(x)});return Object.keys(g).sort().map(k=>`<tr class="grp"><td colspan="${cols}">${esc(k.toUpperCase())}&nbsp; (${g[k].length} registro${g[k].length===1?'':'s'})</td></tr>${g[k].map(rowFn).join('')}`).join('')}
 function diasRango(a,b){const out=[];for(let d=pYmd(a);ymd(d)<=b;d.setDate(d.getDate()+1))out.push(ymd(d));return out}
-function laborable(e,f){const t=T(e.turno);if(!t)return pYmd(f).getDay()%6!==0;return !!t.dias[DSEM[(pYmd(f).getDay()+6)%7][0]]}
+function laborable(e,f){if(esFestivo(f))return false;const t=T(e.turno);if(!t)return pYmd(f).getDay()%6!==0;return !!t.dias[DSEM[(pYmd(f).getDay()+6)%7][0]]}
 function vacEn(e,f){return S.reqs.find(q=>q.emp===e.id&&q.tipo==='Vacaciones'&&q.stage==='aprobada'&&f>=q.fecha&&f<=(q.fin||q.fecha))}
 function codDia(e,f){if(f>TODAY)return['','',''];if(!laborable(e,f))return['D','cD','Descanso'];if(vacEn(e,f))return['V','cV','Vacaciones'];
  const r=S.recs.find(x=>x.emp===e.id&&x.f===f);if(faltaPorTarde(e,f,f===TODAY?hoy(e.id):r))return['F','cF','Falta (llegó tarde)'];if(f===TODAY){const s=estadoHoy(e.id);return s==='retardo'?['R','cR','Retardo']:s==='justificado'?['A','cA','Retardo justificado']:s==='puntual'?['A','cA','Asistencia']:['—','cD','Por llegar']}

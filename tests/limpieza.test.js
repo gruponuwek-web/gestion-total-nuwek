@@ -8,7 +8,7 @@ function portal(){
   const staff=['ana','beto','cata'].map(id=>({id,name:id,perm:'staff'})).concat({id:'jefa',name:'jefa',perm:'gerencia'});
   const ctx={Date:FakeDate,store:{d:{staff}},session:{},currentUser:'jefa',window:{},document:{addEventListener(){},querySelectorAll:()=>[],getElementById:()=>null},
     localStorage:{getItem:()=>null,setItem(){}},setInterval(){},setTimeout(){},clearTimeout(){},confirm:()=>true,alert(){},shareToast(){},render(){},console};
-  vm.createContext(ctx); vm.runInContext(src,ctx);
+  vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/core/festivos.js'),'utf8'),ctx); vm.runInContext(src,ctx);
   const run=c=>vm.runInContext(c,ctx);
   run(`LZ=lzBlank(); LZ.plan={personas:['ana','beto','cata'],desde:'2027-01-04'};
     LZ.cal=[['2027-01-04','ana'],['2027-01-05','beto'],['2027-01-06','cata']].map(([f,uid])=>({f,uid,nom:uid,t:[{n:'x',h:false}]}))`);
@@ -47,4 +47,18 @@ test('lee de Jornadas el home office y las vacaciones aprobadas y mueve el turno
 test('si no se puede leer Jornadas, se conserva lo que había',()=>{
   const p=portal(); p.run(aus('ho','beto','2027-01-05')+'lzAusDeJornadas(null)');
   assert.equal(p.run(`lzAus('beto','2027-01-05','ho')`),true);
+});
+
+test('no se reparten turnos en festivo y un plan viejo avisa que hay que actualizar',()=>{
+  const p=portal();
+  const fechas=p.run(`lzArmar([], lzParse('2027-01-29'), lzParse('2027-02-03'), ['ana','beto']).map(a=>a.f).join()`);
+  assert.equal(fechas,'2027-01-29,2027-02-02,2027-02-03,2027-02-04');
+  p.run(`LZ.plan.dias=LP_ROL_DIAS.slice(); LZ.cal.push({f:'2027-02-01',uid:'ana',nom:'ana',t:[]})`);
+  assert.equal(p.run('lzTurnosEnFestivo().length'),1);
+  assert.equal(p.run('lzPlanDesfasado()'),true);
+});
+test('«No vino» de Jornadas activa «Te cubro»',()=>{
+  const p=portal(); p.como('beto');
+  p.run(`lzAusDeJornadas([{id:'f',persona_id:'ana',tipo:'falta',desde:'2027-01-04',hasta:'2027-01-04',estado:'aprobada'}])`);
+  assert.equal(p.run(`lzPuedeCubrir('2027-01-04')`),true);
 });
