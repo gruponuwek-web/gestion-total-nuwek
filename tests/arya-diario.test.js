@@ -257,3 +257,23 @@ test('Solo Dirección y el PM del proyecto pueden proponer; el resto del equipo 
   const pm=arya({key:'x',tareas:ARBOL,proyectos:pms,ia:PROP()}); const c=(await pm.llamar({action:'platicar',texto:'propón',pase:await entrar(pm,'c','333333')})).body;
   assert.strictEqual(c.subtareas.tareaId,'n'); assert.match(pm.aIA[0].messages[0].content,/"subtareas"/);
 });
+
+const HORAS=[{id:'w',proyecto_id:'p',name:'Campaña',status:'to-do',subtasks:[
+  {id:'w1',name:'Diseñar',personId:'a',date:'2027-01-12',durMin:60,timeSpent:50,done:true},
+  {id:'w2',name:'Publicar',personId:'a',date:'2027-01-12',durMin:30,done:true},
+  {id:'w3',name:'Revisar',personId:'b',date:'2027-01-05',durMin:60,timeSpent:90,done:true}]}];
+const tiempos=async(q,o={})=>{ const p=arya({key:'x',tareas:HORAS,ia:JSON.stringify({respuesta:'Va:',tiempos:q}),...o}); const pase=o.como?await entrar(p):null;
+  return (await p.llamar({action:'platicar',texto:'tiempos',ahora:AHORA,...(pase?{pase}:{})},pase?null:'clave')).body.respuesta; };
+test('Los tiempos salen calculados: por persona en un día, con las hechas sin capturar',async()=>{
+  const r=await tiempos({persona:'Ana',desde:'2027-01-12',hasta:'2027-01-12',por:'actividad'});
+  assert.match(r,/⏱️ Tiempos · Ana · mar 12 ene\nTotal: 50 min registrados · 120 agendados · 2\/3 hechas\n⚠️ 1 hecha sin tiempo capturado/);
+  assert.match(r,/• mar 12 ene · Ana · Diseñar · Acme — 50 de 60 min ✓/); assert.match(r,/Publicar · Acme — sin tiempo \(30 agendados\) ✓/);
+});
+test('Tiempos agrupados por persona, por tarea y filtrados por cliente en el mes',async()=>{
+  const r=await tiempos({cliente:'acme',tarea:'campaña',por:'persona'});
+  assert.match(r,/Tiempos · acme · campaña · del vie 1 ene al mar 12 ene\nTotal: 2 h 20 min/); assert.match(r,/• Beto — 1 h 30 min · 60 agendados · 1\/1\n• Ana — 50 min · 90 agendados · 2\/2/);
+  assert.match(await tiempos({por:'tarea'}),/• Campaña · Acme — 2 h 20 min/);
+});
+test('Alguien del equipo solo ve sus propios tiempos',async()=>{
+  const r=await tiempos({persona:'Beto',por:'persona'},{como:true}); assert.match(r,/• Ana/); assert.doesNotMatch(r,/Beto/);
+});

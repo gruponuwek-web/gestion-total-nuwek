@@ -44,7 +44,7 @@ async function gestor() {
     (t.subtasks || []).forEach(function (s) {
       if (s.unida) return;
       acts.push({ de: s.personId, dia: String(s.date || '').slice(0, 10), hora: /^\d\d:\d\d/.test(s.time || '') ? s.time.slice(0, 5) : '',
-        nom: s.name || '(sin nombre)', cliente: c ? c.name : 'Interno', dur: Number(s.durMin) || 0, reg: Number(s.timeSpent) || 0, hecha: !!s.done });
+        nom: s.name || '(sin nombre)', cliente: c ? c.name : 'Interno', tarea: t.name || '(sin nombre)', proyecto: (pr && pr.name) || '', dur: Number(s.durMin) || 0, reg: Number(s.timeSpent) || 0, hecha: !!s.done });
     });
   });
   return { staff: staff, acts: acts, entregas: entregas, arbol: arbol };
@@ -180,10 +180,51 @@ function textoDetalle(g, hoy, cliente, quien) {
   });
   return out + (faltan ? '\n\n(Faltan ' + faltan + ' tareas: pídelo por cliente.)' : '');
 }
-var PIDE_DETALLE = 'Si piden el detalle de pendientes (tareas, subtareas, «santo y seña») de un cliente o de una persona, NO los enlistes tú ni los resumas: llena "detalle" con {"cliente":"","persona":""} y en "respuesta" pon solo una frase corta; el sistema pega debajo la lista exacta.\n';
+/* tiempos: los suma el sistema, no la IA. q = {persona, cliente, proyecto, tarea, desde, hasta, por} */
+function textoTiempos(g, hoy, q, quien) {
+  var nom = {};
+  g.staff.forEach(function (p) { nom[p.id] = p.name.split(' ')[0]; });
+  var p = quien || (q.persona ? buscaPersona(g, q.persona) : null);
+  if (!quien && q.persona && !p) return '⏱️ No encontré a «' + q.persona + '».';
+  var esFecha = function (d) { return /^\d{4}-\d\d-\d\d$/.test(d || ''); };
+  var desde = esFecha(q.desde) ? q.desde : hoy.slice(0, 8) + '01', hasta = esFecha(q.hasta) ? q.hasta : hoy;
+  var junto = function (x) { return llano(x).replace(/\s+/g, ''); };
+  var toca = function (a, campo) { return !q[campo] || junto(a[campo]).indexOf(junto(q[campo])) >= 0; };
+  var l = g.acts.filter(function (a) { return nom[a.de] && (!p || a.de === p.id) && a.dia >= desde && a.dia <= hasta && toca(a, 'cliente') && toca(a, 'proyecto') && toca(a, 'tarea'); });
+  var dia = function (d) { return fecha(d).replace(/^(\S{3})\S*/, '$1') + (d.slice(0, 4) === hoy.slice(0, 4) ? '' : ' ' + d.slice(0, 4)); };
+  var titulo = '⏱️ Tiempos' + [p && nom[p.id], q.cliente, q.proyecto, q.tarea].filter(Boolean).map(function (x) { return ' · ' + x; }).join('') + ' · ' + (desde === hasta ? dia(desde) : 'del ' + dia(desde) + ' al ' + dia(hasta));
+  if (!l.length) return titulo + '\nSin actividades en ese periodo.';
+  var horas = function (m) { return m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min'; };
+  var suma = function (x, k) { return x.reduce(function (s, a) { return s + a[k]; }, 0); };
+  var hechas = function (x) { return x.filter(function (a) { return a.hecha; }).length; };
+  var sin = l.filter(function (a) { return a.hecha && !a.reg; }).length;
+  var cab = titulo + '\nTotal: ' + horas(suma(l, 'reg')) + ' registrados · ' + suma(l, 'dur') + ' agendados · ' + hechas(l) + '/' + l.length + ' hechas'
+    + (sin ? '\n⚠️ ' + sin + (sin === 1 ? ' hecha' : ' hechas') + ' sin tiempo capturado' : '');
+  var filas, por = String(q.por || '');
+  var clave = { persona: function (a) { return nom[a.de]; }, cliente: function (a) { return a.cliente; }, proyecto: function (a) { return (a.proyecto || 'Sin proyecto') + ' · ' + a.cliente; }, tarea: function (a) { return a.tarea + ' · ' + a.cliente; }, dia: function (a) { return a.dia; } }[por];
+  if (clave) {
+    var grupos = {};
+    l.forEach(function (a) { var k = clave(a); (grupos[k] = grupos[k] || []).push(a); });
+    filas = Object.keys(grupos).sort(function (a, b) { return por === 'dia' ? a.localeCompare(b) : suma(grupos[b], 'reg') - suma(grupos[a], 'reg'); })
+      .map(function (k) { var x = grupos[k]; return '• ' + (por === 'dia' ? dia(k) : k) + ' — ' + horas(suma(x, 'reg')) + ' · ' + suma(x, 'dur') + ' agendados · ' + hechas(x) + '/' + x.length; });
+  } else {
+    filas = l.slice().sort(function (a, b) { return a.dia.localeCompare(b.dia) || (a.hora || '99').localeCompare(b.hora || '99'); }).map(function (a) {
+      return '• ' + dia(a.dia) + ' · ' + nom[a.de] + ' · ' + a.nom + ' · ' + a.cliente + ' — ' + (a.reg ? a.reg + (a.dur ? ' de ' + a.dur : '') + ' min' : 'sin tiempo' + (a.dur ? ' (' + a.dur + ' agendados)' : '')) + (a.hecha ? ' ✓' : '');
+    });
+  }
+  var out = cab + '\n';
+  for (var i = 0; i < filas.length; i++) {
+    if (out.length + filas[i].length > 9000) return out + '\n(y ' + (filas.length - i) + ' renglones más: pide un periodo más corto o agrúpalo)';
+    out += '\n' + filas[i];
+  }
+  return out;
+}
+var PIDE_DETALLE = 'Para CUALQUIER pregunta de tiempos (cuánto se tardó, si capturó, horas por persona, cliente, proyecto, tarea o día) llena "tiempos" con {"persona":"","cliente":"","proyecto":"","tarea":"","desde":"AAAA-MM-DD","hasta":"AAAA-MM-DD","por":"actividad|persona|cliente|proyecto|tarea|dia"}; deja vacío lo que no filtre. El sistema calcula y pega los números debajo: nunca digas que no tienes los tiempos ni adelantes cifras.\n'
+  + 'Si piden el detalle de pendientes (tareas, subtareas, «santo y seña») de un cliente o de una persona, NO los enlistes tú ni los resumas: llena "detalle" con {"cliente":"","persona":""} y en "respuesta" pon solo una frase corta; el sistema pega debajo la lista exacta.\n';
 var conDetalle = function (j, g, hoy, quien) {
   var d = j.detalle, extra = d && typeof d === 'object' ? textoDetalle(g, hoy, String(d.cliente || ''), quien || buscaPersona(g, d.persona)) : '';
-  return String(j.respuesta || '') + (extra ? '\n\n' + extra : '');
+  var q = j.tiempos;
+  return [String(j.respuesta || ''), extra, q && typeof q === 'object' ? textoTiempos(g, hoy, q, quien) : ''].filter(Boolean).join('\n\n');
 };
 
 /* ---------- proponer subtareas (Dirección, o el PM en sus proyectos). Aquí no se escribe nada ---------- */
@@ -382,7 +423,7 @@ async function platicarPersona(b, ahora, uid) {
     + 'Solo tienes SUS actividades, tiempos y entregas. Si pregunta por otra persona o por análisis del equipo, di que eso lo ve Dirección. No opines de compañeros. Nada de finanzas ni contraseñas.\n'
     + (textoParaProponer(todo, uid) || 'No puedes cambiar datos ni agregar tareas.\n')
     + 'Si quiere avisarle algo a ' + (jefe ? jefe.name.split(' ')[0] : 'Dirección') + ', pon en "mensaje" el aviso tal como lo diría esa persona y explica que al tocar Enviar le llega. Tú no envías nada.\n'
-    + PIDE_DETALLE + 'Contesta en JSON: {"respuesta":"lo que le dices","mensaje":"aviso para Dirección o vacío","detalle":null' + (tareasQuePuede(todo, uid).length ? ',"subtareas":null' : '') + '}.\n'
+    + PIDE_DETALLE + 'Contesta en JSON: {"respuesta":"lo que le dices","mensaje":"aviso para Dirección o vacío","detalle":null,"tiempos":null' + (tareasQuePuede(todo, uid).length ? ',"subtareas":null' : '') + '}.\n'
     + '\n' + textoHoyEquipo(g, hoy, true).replace('El equipo hoy', 'Tu día de hoy') + '\n\nAyer:\n' + (deAyer || 'Sin actividades.')
     + '\n\n' + textoProximo(g, hoy, 60) + '\n\n' + textoEntregas(g, hoy);
   var j = await conversar(sistema, b), aviso = String(j.mensaje || '');
@@ -413,7 +454,7 @@ async function platicar(b, ahora) {
     + textoParaProponer(g, PARA)
     + 'Solo hablas de actividades, tiempos, pendientes, clientes y proyectos, y SOLO con los datos de abajo; si no están, dilo. No das finanzas ni contraseñas y no puedes cambiar datos.\n'
     + 'Cuando te pidan un mensaje para alguien, redáctalo en voz de Arya (saluda diciendo «soy Arya»), amable, con el párrafo de acción al final separado por una línea en blanco. Tú no envías nada: Dirección revisa y envía.\n'
-    + 'Contesta en JSON: {"respuesta":"lo que le dices a Dirección","para":"nombre de la persona o vacío","mensaje":"borrador del mensaje o vacío","regla":"preferencia nueva o vacío","detalle":null,"subtareas":null}.\n'
+    + 'Contesta en JSON: {"respuesta":"lo que le dices a Dirección","para":"nombre de la persona o vacío","mensaje":"borrador del mensaje o vacío","regla":"preferencia nueva o vacío","detalle":null,"subtareas":null,"tiempos":null}.\n'
     + PIDE_DETALLE
     + 'Si Dirección pide algo sobre cómo quiere que respondas o redactes de aquí en adelante, cúmplelo y ponlo en "regla" como una instrucción corta (sin nombres de clientes ni datos). No la repitas si ya está abajo. Tú no la guardas: Dirección confirma.\n'
     + (reglas.length ? '\nREGLAS QUE DIRECCIÓN TE HA PUESTO (cúmplelas; si dos se contradicen, gana la de más abajo):\n' + reglas.join('\n') + '\n' : '')
