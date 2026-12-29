@@ -818,9 +818,11 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-slot .n{flex:0 0 24px;height:24px;border-radius:50%;background:#eef1ee;display:grid;place-items:center;font-size:12px;font-weight:700}
 .nwk-ubed .paso{display:flex;align-items:center;gap:8px;font-weight:700;margin:18px 0 8px}
 .nwk-ubed .paso span{width:24px;height:24px;border-radius:50%;background:#223c36;color:#fff;display:grid;place-items:center;font-size:12px}
+.nwk-ubed .pasos{display:grid;grid-template-columns:1fr 1.5fr;gap:0 18px;align-items:start}
+@media(max-width:760px){.nwk-ubed .pasos{grid-template-columns:1fr}}
 .nwk-ubed .donde{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--mut,#667)}
 .nwk-ubed .donde.si{color:inherit;font-weight:700}
-.nwk-ubed .rjmap{height:max(220px,calc(100vh - 660px))}
+.nwk-ubed .rjmap{height:max(220px,calc(100vh - 580px))}
 .nwk-ubed .paso:first-of-type{margin-top:12px}
 .nwk-cel{display:flex;gap:18px;align-items:flex-start}
 .nwk-cel .ico{flex:0 0 72px;height:112px;border-radius:14px;background:#223c36;color:#fff;display:grid;place-items:center}
@@ -2844,10 +2846,13 @@ function fichaUbic(e){
   const i=c&&c.idx!=null?c.idx:null,{pins,circles}=hoUbic(e);
   const ps=c?pins.filter(x=>x.c==='#e07b00'):pins, cs=c?circles.filter(x=>x.stroke==='#e07b00'):circles;
   return `<div class="card pad nwk-ubed"><div class="rowb" style="gap:10px"><h2>${i!=null?`Editar ubicación ${i+1}`:`Nueva ubicación ${e.hoLocs.length+1}`}</h2><div class="row" style="gap:8px;flex-wrap:nowrap"><button class="btn" onclick="hoCerrar()">Cancelar</button><button class="btn pri" ${c?'':'disabled style="opacity:.45"'} onclick="hoGuardar()">${ic('check',15)} Guardar ubicación</button></div></div>
+  <div class="pasos"><div>
   <div class="paso"><span>1</span>Ponle un nombre</div>
   <input class="inp" id="hon" placeholder="Ej. Casa" value="${esc(c?c.n||'':S.hoNombre||'')}" oninput="S.hoNombre=this.value;if(S.hoCand)S.hoCand.n=this.value">
+  </div><div>
   <div class="paso"><span>2</span>Busca la dirección o haz clic en el mapa</div>
   <div style="position:relative"><div class="row" style="gap:8px;flex-wrap:nowrap"><input class="inp" id="hoq" autocomplete="off" placeholder="Calle, número, colonia…" oninput="hoBuscar(this.value)" onfocus="hoBuscar(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();hoBuscarEnter()}" onblur="setTimeout(()=>{const b=document.getElementById('hosug');if(b)b.innerHTML=''},400)"><button class="btn" onclick="hoBuscarEnter()">Buscar</button></div><div id="hosug" class="hosug"></div></div>
+  </div></div>
   <div style="margin-top:10px">${mapSvg({click:'addHOLoc',pins:ps,circles:cs})}</div>
   <div class="donde${c?' si':''}">${ic('pin',15)}<span id="hocand-dir">${c?esc(c.dir):'Todavía no marcas el lugar'}</span></div>
   </div>`}
