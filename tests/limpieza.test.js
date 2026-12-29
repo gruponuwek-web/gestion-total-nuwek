@@ -62,3 +62,11 @@ test('«No vino» de Jornadas activa «Te cubro»',()=>{
   p.run(`lzAusDeJornadas([{id:'f',persona_id:'ana',tipo:'falta',desde:'2027-01-04',hasta:'2027-01-04',estado:'aprobada'}])`);
   assert.equal(p.run(`lzPuedeCubrir('2027-01-04')`),true);
 });
+
+test('en medio día la limpieza se cierra antes',()=>{
+  const p=portal();
+  p.run(`festivosCargar({'2027-01-04':{t:'medio',n:'Medio',sal:'13:00'}})`);
+  assert.equal(p.run(`lzSalidaDe('2027-01-04')`),780);
+  assert.equal(p.run(`lzCierreDe('2027-01-04')`),p.run('780+LP_CIERRE-LP_SALIDA'));
+  assert.equal(p.run(`lzCierreDe('2027-01-05')`),p.run('LP_CIERRE'));
+});

@@ -56,7 +56,10 @@ function lzEsAdm(uid){ const u=lzU(uid); return !!u&&(u.perm==='gerencia'||u.per
 function lzParticipa(u){ const p=(LZ.part||{})[u.id]; return p===undefined?!(u.perm==='gerencia'||u.perm==='gerente'):!!p; }
 function lzAsig(f){ return (LZ.cal||[]).find(a=>a.f===f)||null; }
 /* un día se cierra solo: los pasados, y hoy después de las 18:15 */
-function lzCerrado(a){ const h=lzHoy(); return a.f<h||(a.f===h&&lzAhora()>=LP_CIERRE); }
+/* en medio día todo se recorre a la hora de salida de ese día */
+function lzSalidaDe(f){ const s=medioDia(f); if(!s) return LP_SALIDA; const [h,m]=s.split(':').map(Number); return h*60+m; }
+function lzCierreDe(f){ return lzSalidaDe(f)+(LP_CIERRE-LP_SALIDA); }
+function lzCerrado(a){ const h=lzHoy(); return a.f<h||(a.f===h&&lzAhora()>=lzCierreDe(h)); }
 function lzEditable(a){ return !!a&&a.uid===lzYo()&&a.f===lzHoy()&&!lzCerrado(a); }
 function lzFaltPend(){ return (LZ.falt||[]).filter(x=>!x.c).length; }
 function lzOrden(l){ return l.slice().sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0); }
@@ -72,6 +75,7 @@ async function lzLoad(silencio){
     LZ=est?Object.assign(lzBlank(),est):lzBlank();
     lzAplicarReglas();
     lzAusDeJornadas(await lzLeerJornadas());
+    await lzLeerFestivos();
     if(!lzMes) lzMes=lzHoy().slice(0,7);
     if([lzExtender(),lzAjustar()>0].some(Boolean)) lzSave();
   }finally{ lzCargando=false; }
@@ -95,7 +99,7 @@ async function lzSync(){
   if(Date.now()-lzSyncEn<25000) return; lzSyncEn=Date.now();
   const ae=document.activeElement; if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
   const est=await dbLoadLimpieza(); if(!est||est.v!==2||lzGuardando) return;
-  const aus=await lzLeerJornadas(); if(lzGuardando) return;
+  const aus=await lzLeerJornadas(); await lzLeerFestivos(); if(lzGuardando) return;
   const antes=JSON.stringify(LZ), nuevo=Object.assign(lzBlank(),est), viejo=LZ;
   LZ=nuevo; lzAplicarReglas(); if(aus) lzAusDeJornadas(aus); else LZ.aus=viejo.aus;
   const movidos=lzAjustar(); if(movidos) lzSave(); else if(JSON.stringify(LZ)===antes) return;
@@ -163,7 +167,7 @@ function lzGenerarPlan(){
   const h=lzHoy(), hayHoy=!!lzAsig(h);
   if(!confirm((LZ.plan?'Se actualizará el plan':'Se generará el plan')+' con '+per.length+' personas, los días '+LP_ROL_DIAS.map(i=>LP_DC[i]).join(', ')+', para los próximos '+LP_MESES+' meses.'+(LZ.plan?'\n\nLo ya pasado se conserva; los turnos futuros se vuelven a repartir y se cancelan los cambios pendientes.':'')+'\n\n¿Continuar?')) return;
   const hist=lzOrden((LZ.cal||[]).filter(a=>a.f<=h));
-  const desde=(hayHoy||lzAhora()>=LP_CIERRE)?lzAdD(lzParse(h),1):lzParse(h);
+  const desde=(hayHoy||lzAhora()>=lzCierreDe(h))?lzAdD(lzParse(h),1):lzParse(h);
   const nuevo=lzArmar(hist, desde, lzHorizonte(), per);
   LZ.cal=hist.concat(nuevo);
   LZ.plan={dias:LP_ROL_DIAS.slice(), personas:per.slice(), desde:(LZ.plan&&LZ.plan.desde)||(nuevo[0]||{}).f||h, act:h+'T'+lzHhmm(lzAhora()), por:lzYo()};
@@ -188,6 +192,7 @@ function lzAusDeJornadas(rows){
     .map(r=>({id:r.id,uid:r.persona_id,tipo:{home:'ho',vacaciones:'vac',falta:'falta'}[r.tipo],de:r.desde,a:r.hasta}))
     .sort((x,y)=>x.id<y.id?-1:x.id>y.id?1:0);
 }
+async function lzLeerFestivos(){ const x=typeof dbLoadFestivos==='function'?await dbLoadFestivos():null; if(x) festivosCargar(x); }
 async function lzLeerJornadas(){ return typeof dbLoadAusencias==='function'?dbLoadAusencias(lzHoy()):null; }
 const LP_AUS={ho:'Home office',vac:'Vacaciones',falta:'No vino'};
 function lzAus(uid,f,tipo){ return (LZ.aus||[]).some(r=>r.uid===uid&&r.tipo===tipo&&f>=r.de&&f<=r.a); }
@@ -467,7 +472,7 @@ function lzViewDia(){
       <div class="limpieza-tasks">${a.t.map((tk,i)=>`<button class="limpieza-task ${tk.h?'on':''}" onclick="lzTog(${i})" ${edit?'':'disabled'}><span class="bx">${tk.h?'✓':''}</span><span class="tx">${lzE(tk.n)}</span></button>`).join('')}</div>
       ${edit?`
       ${misF.length?`<h4>Reportaste hoy (${misF.length})</h4><ul class="limpieza-mini limpieza-scroll5">${misF.slice().reverse().map(x=>`<li><span><b>${lzE(x.n)}</b> <span class="limpieza-tag">${lzE(x.cat)}</span></span><button class="limpieza-x" title="Quitar" onclick="lzFaltDel('${x.id}')">×</button></li>`).join('')}</ul>`:''}
-      <div class="limpieza-sub" style="margin-top:8px">Tu avance se guarda solo y todos lo ven en el calendario. Puedes volver cuando quieras hasta las ${lzHhmm(LP_CIERRE)}.</div>`:''}
+      <div class="limpieza-sub" style="margin-top:8px">Tu avance se guarda solo y todos lo ven en el calendario. Puedes volver cuando quieras hasta las ${lzHhmm(lzCierreDe(lzHoy()))}.</div>`:''}
     </div>
     ${mio&&f>h?lzCambioPick(f):''}${edit&&lzFaltOpen?lzFaltModal(misF):''}${lzCambio?lzCambioModal():''}`;
 }
@@ -695,7 +700,7 @@ function lzAlerta(a,k){
   d.innerHTML=`<div class="limpieza-alerta-card" role="alertdialog" aria-label="Orden y limpieza">
     <div class="ic">⏰</div>
     <h3>Hoy te toca Orden y limpieza</h3>
-    <p>${m<LP_SALIDA?'Faltan <b>'+(LP_SALIDA-m)+' min</b> para tu salida.':'Ya es hora de salida.'} Revisa tus tareas antes de irte${lzPct(a)?' · llevas <b>'+lzPct(a)+'%</b>':''}.</p>
+    <p>${m<lzSalidaDe(lzHoy())?'Faltan <b>'+(lzSalidaDe(lzHoy())-m)+' min</b> para tu salida.':'Ya es hora de salida.'} Revisa tus tareas antes de irte${lzPct(a)?' · llevas <b>'+lzPct(a)+'%</b>':''}.</p>
     <div class="limpieza-bar" style="justify-content:center"><button class="btn ghost" onclick="lzAlertaLuego('${k}')">En 10 minutos</button><button class="btn" onclick="lzAlertaIr('${k}')">Revisar ahora →</button></div>
   </div>`;
   document.body.appendChild(d);
@@ -706,7 +711,7 @@ function lzTick(){
     if(!LZ){ lzLoad(true); return; }
     lzMenuRefresh(); lzSync();
     const h=lzHoy(), a=lzAsig(h), m=lzAhora();
-    if(!a||a.uid!==yo||lzPct(a)===100||m<LP_SALIDA-LP_AVISO_MIN||m>=LP_CIERRE){ lzAlertaQuitar(); return; }
+    if(!a||a.uid!==yo||lzPct(a)===100||m<lzSalidaDe(lzHoy())-LP_AVISO_MIN||m>=lzCierreDe(lzHoy())){ lzAlertaQuitar(); return; }
     if(document.getElementById('lz-alerta')) return;
     if(typeof view!=='undefined'&&view==='limpieza'&&lzDia===h) return;
     const k=LP_AVISO+':'+yo+':'+h, v=localStorage.getItem(k);

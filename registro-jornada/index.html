@@ -895,6 +895,11 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-horas small.nwk-falta{display:block;font-weight:700}
 .nwk-lugar{display:block;font-size:.82rem;padding:2px 0}
 .nwk-reglas{max-width:720px;padding:4px 22px}
+.nwk-regla.nwk-fest{display:grid;grid-template-columns:134px minmax(0,1fr) 130px 168px 20px;gap:6px}
+.nwk-regla .nwk-fest-tipo{display:block;text-align:right;white-space:nowrap}
+.nwk-regla.nwk-fest>span{display:flex;justify-content:flex-start;min-width:0;align-items:center;gap:6px;white-space:nowrap;font-size:.82rem}
+.nwk-fest input,.nwk-regla.nwk-fest input{width:100%;min-width:0;text-align:left;font-size:.86rem}
+.nwk-regla.nwk-fest>span input[type=time]{width:132px;flex:none;padding:6px 8px}
 .nwk-regla{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:14px 0;border-bottom:1px solid var(--line)}
 .nwk-regla:last-child{border-bottom:0}
 .nwk-regla small{display:block;color:var(--mut);font-size:.78rem;margin-top:2px}
@@ -936,8 +941,8 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 <div id="toasts"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="../js/core/supabase-config.js"></script>
-<script src="../js/core/festivos.js?v=20261229k"></script>
-<script src="db-equipo.js?v=20261229k"></script>
+<script src="../js/core/festivos.js?v=20261229l"></script>
+<script src="db-equipo.js?v=20261229l"></script>
 <script>
 /* ============ utilidades ============ */
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -1007,7 +1012,7 @@ const durM=(a,b)=>a&&b?(toMin(b)-toMin(a)+1440)%1440:0;
 function diasTxt(t){const k=DSEM.filter(([x])=>t.dias[x]).map(([x])=>x).join('');return k==='LMXJV'?'L-V':k==='LMXJVS'?'L-S':k==='LMXJVSD'?'L-D':k.split('').join(',')}
 function turnoBase(t){return t.dias.L||Object.values(t.dias).find(Boolean)}
 function applyTurno(e){const t=T(e.turno);if(!t)return;const b=turnoBase(t);Object.assign(e,{ent:b.ent,sal:b.sal,dias:diasTxt(t),comida:durM(b.ci,b.cf)||e.comida,receso:Math.min(RECMAX,b.rec||e.receso),jornada:Math.round((durM(b.ent,b.sal)-durM(b.ci,b.cf))/60)})}
-function turnoHoy(e){const t=T(e.turno);return t?t.dias[DSEM[(new Date(TODAY+'T12:00').getDay()+6)%7][0]]:null}
+function turnoHoy(e){return turnoDia(e,TODAY)}
 const EMPS=[];
 const BASEP=[];
 /* Celulares y rol de cada persona de Catálogos (todavía no tienen tabla); v = clave con la que quedó guardado en el navegador */
@@ -1162,7 +1167,7 @@ setTimeout(rjLoadFromSupabase, 50);
 const incAprob=(id,f,tp)=>S.reqs.some(q=>q.emp===id&&q.fecha===f&&q.tipo===tp&&q.stage==='aprobada');
 function estadoHoy(id){if(noVino(id,TODAY)&&hoy(id).ent==null)return 'falta';if(esFestivo(TODAY)&&hoy(id).ent==null)return 'pendiente';const e=E(id),h=hoy(id),x=turnoHoy(e),ent=toMin(x&&x.ent?x.ent:e.ent),lim=(campoAs(id)||h.modo==='campo')?S.cfg.margenCampo:e.tol;if(h.ent==null&&vacEn(e,TODAY))return 'vacaciones';if(h.ent==null)return nowMin()>ent+Math.max(lim,S.cfg.faltaMin)?'falta':'pendiente';if(h.ent>ent+lim)return incAprob(id,TODAY,'Retardo')?'justificado':'retardo';return 'puntual'}
 function ahora(id){const h=hoy(id);if(h.ent==null)return'—';if(h.sal!=null)return'Salió';if(h.recAct)return'En receso';if(h.ci!=null&&h.cf==null)return'En comida';return h.modo==='campo'?'En campo':'Trabajando'}
-function salidaCalc(id){const e=E(id),h=hoy(id);if(h.ent==null)return null;return h.modo==='campo'?h.ent+e.jornada*60+e.comida:toMin(e.sal)}
+function salidaCalc(id){const e=E(id),h=hoy(id);if(h.ent==null)return null;return h.modo==='campo'?h.ent+e.jornada*60+e.comida:toMin((turnoHoy(e)||e).sal||e.sal)}
 function noSalida(id){const h=hoy(id);if(h.ent==null||h.sal!=null)return false;return nowMin()>salidaCalc(id)+S.cfg.margenSalida}
 const scope=()=>(S.role==='jefe'?EMPS.filter(e=>e.jefe===USERS.jefe):EMPS).filter(e=>e.activo!==false);
 const visibleReqs=()=>S.reqs.filter(r=>r.ts<=now()||r.emp===WID());
@@ -1736,13 +1741,13 @@ function workerView(){
 const NAV=[
  ['dashboard','Quién está','home',['jefe','rh','admin']],['asistencia','Asistencia de hoy','clock',['jefe','rh','admin']],['campo','En campo','map',['jefe','rh','admin']],
  ['aprob','Incidencias','check',['jefe','rh','admin']],['firmas','Firmas','edit',['jefe','rh','admin']],['reportes','Reportes','chart',['jefe','rh','admin']],['vacaciones','Vacaciones','cal',['jefe','rh','admin']],['receso','Receso','pause',['jefe','rh','admin']],
- ['empleados','Empleados y altas','users',['rh','admin']],['turnos','Turnos y horarios','cal',['rh','admin']],['home','Home office','laptop',['rh','admin']],['celulares','Celulares','phone',['rh','admin']],['reglas','Reglas de horario','gear',['admin']],
+ ['empleados','Empleados y altas','users',['rh','admin']],['turnos','Turnos y horarios','cal',['rh','admin']],['home','Home office','laptop',['rh','admin']],['celulares','Celulares','phone',['rh','admin']],['reglas','Reglas de horario','gear',['admin']],['festivos','Días festivos','cal',['rh','admin']],
  ['geocercas','Geocercas','pin',['admin']],['bitacora','Auditoría','log',['rh','admin']],['config','Sistema','gear',['admin']]];
-const NAVG=[['Hoy',['dashboard']],['Incidencias',['aprob']],['Firmas',['firmas']],['Reportes',['reportes']],['Auditoría',['bitacora']],['Configuración',['reglas','empleados','turnos','vacaciones','home','receso','celulares','geocercas','config']]];
+const NAVG=[['Hoy',['dashboard']],['Incidencias',['aprob']],['Firmas',['firmas']],['Reportes',['reportes']],['Auditoría',['bitacora']],['Configuración',['reglas','festivos','empleados','turnos','vacaciones','home','receso','celulares','geocercas','config']]];
 function adminView(){
  const items=NAV.filter(n=>n[3].includes(S.role));if(!items.find(n=>n[0]===S.aView)&&!(S.aView==='ficha'&&S.role!=='jefe'))S.aView='dashboard';
  const u=curUser(),pend=pendingForMe().length,dev=S.devReqs.filter(d=>d.estado==='pendiente').length,hop=S.hoReqs.filter(d=>d.estado==='pendiente').length;
- const V={dashboard:vDash,asistencia:vAsis,campo:vCampo,aprob:vAprob,reportes:vRep,firmas:vFirmas,vacaciones:vVac,receso:vReceso,empleados:vEmps,turnos:vTurnos,home:vHome,celulares:vCel,geocercas:vGeo,bitacora:vBit,config:vCfg,ficha:vFicha,reglas:vReglas};
+ const V={dashboard:vDash,asistencia:vAsis,campo:vCampo,aprob:vAprob,reportes:vRep,firmas:vFirmas,vacaciones:vVac,receso:vReceso,empleados:vEmps,turnos:vTurnos,home:vHome,celulares:vCel,geocercas:vGeo,bitacora:vBit,config:vCfg,ficha:vFicha,reglas:vReglas,festivos:vFestivos};
  const cuenta=k=>k==='firmas'?Object.entries(S.cortes).filter(([id,c])=>c.estado==='rechazado'&&(S.role!=='jefe'||E(id).area===E(USERS.jefe).area)).length:k==='aprob'?pend:k==='celulares'?dev:k==='home'?hop:k==='campo'?avisosCampo().length:0;
  const cuerpo=V[S.aView]();
  const actual=S.aView==='ficha'?'empleados':S.aView==='asistencia'||S.aView==='campo'?'dashboard':S.aView;
@@ -1755,7 +1760,7 @@ function adminView(){
  </nav>${grupo[1].length>1||DOS_COLUMNAS.includes(actual)?`<div class="nwk-cols"><aside class="nwk-nav noprint">${(grupo[1].length>1?grupo[1]:[]).map(k=>{const n=items.find(x=>x[0]===k);return `<button class="${actual===k?'on':''}" onclick="${ir(k)}">${ic(n[2],16)}${n[1]}${num(cuenta(k))}</button>`}).join('')}</aside><section>${cuerpo}</section></div>`:cuerpo}</main></div>`;
 }
 const FIRCATS=['firsem','hist'];
-function go(v){if((v==='reportes'||v==='firmas')&&S.aView!==v)S.repOut=null;if(v!=='home')S.hoEdit=null;S.geoEd=null;S.geoTipo=null;S.hoCand=null;S.hoAdd=false;if(v==='reportes')S.repCat='sem';if(v==='firmas'&&!FIRCATS.includes(S.repCat))S.repCat='firsem';S.aView=v;render();window.scrollTo(0,0)}
+function go(v){S.festEdit=null;if((v==='reportes'||v==='firmas')&&S.aView!==v)S.repOut=null;if(v!=='home')S.hoEdit=null;S.geoEd=null;S.geoTipo=null;S.hoCand=null;S.hoAdd=false;if(v==='reportes')S.repCat='sem';if(v==='firmas'&&!FIRCATS.includes(S.repCat))S.repCat='firsem';S.aView=v;render();window.scrollTo(0,0)}
 const estBadge=s=>({puntual:'<span class="badge b-green">Puntual</span>',retardo:'<span class="badge b-amber">Retardo</span>',falta:'<span class="badge b-red">Sin entrada</span>',pendiente:'<span class="badge b-gray">Por llegar</span>',vacaciones:'<span class="badge b-blue">Vacaciones</span>',justificado:'<span class="badge b-green">Retardo justificado</span>',fjust:'<span class="badge b-blue">Falta justificada</span>'}[s]);
 const ahoraBadge=a=>({'Trabajando':'b-green','En comida':'b-amber','En receso':'b-blue','En campo':'b-purple','Salió':'b-gray','—':'b-gray'}[a]);
 function weekAlerts(emps,a,b){const out=[];emps.forEach(e=>{const wk={};S.recs.filter(r=>r.emp===e.id&&r.f>=a&&r.f<=b&&r.sal!=null).forEach(r=>{const d=pYmd(r.f),mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7));const k=ymd(mon);wk[k]=(wk[k]||0)+recHoras(r)});Object.entries(wk).forEach(([k,m])=>{if(m>S.cfg.maxSemanal*60)out.push({e,k,m})})});return out}
@@ -1920,7 +1925,7 @@ function statCard(i,bg,c,n,t,s,sc){return `<div class="card stat"><div class="ic
 let COMTOL=5; /* margen al regresar de comida */
 function durTx(m){m=Math.round(m);return m>=60?Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':''):m+' min'}
 function hk(m,ok,det,tip){if(m==null)return '—';return `<span class="hk ${ok?'ok':'no'}" title="${esc(tip||'')}">${m2h(m)}</span>${det?`<div class="hkd ${ok?'ok':'no'}">${det}</div>`:''}`}
-function turnoDia(e,f){const t=T(e.turno);return t?t.dias[DSEM[(new Date(f+'T12:00').getDay()+6)%7][0]]:null}
+function turnoDia(e,f){const t=T(e.turno),b=t?t.dias[DSEM[(new Date(f+'T12:00').getDay()+6)%7][0]]:null,s=medioDia(f);if(!b||!s)return b;const come=b.ci&&toMin(b.cf)<=toMin(s);return Object.assign({},b,{sal:s,ci:come?b.ci:'',cf:come?b.cf:''})}
 function asisCeldas(e,h,f){const b=f?turnoDia(e,f):turnoHoy(e);if(!b)return{ent:hk(h.ent,true),ci:hk(h.ci,true),cf:hk(h.cf,true),sal:hk(h.sal,true)};
  const E0=toMin(b.ent),lim=E0+(e.tol||0),r={};
  r.ent=h.ent==null?'—':h.ent<=lim?hk(h.ent,true,'',`Horario ${b.ent} · tolerancia ${e.tol} min`):hk(h.ent,false,`+${durTx(h.ent-E0)} tarde`,`Horario ${b.ent} · tolerancia ${e.tol} min`);
@@ -3358,6 +3363,27 @@ const REGLAS=[
  ['campo','Margen de entrada en campo','± min','Para quien inicia el día en campo.',()=>S.cfg.margenCampo,v=>{S.cfg.margenCampo=v}],
  ['salida','Aviso de "salida no registrada"','min','Tiempo después de su hora de salida para marcarlo.',()=>S.cfg.margenSalida,v=>{S.cfg.margenSalida=v}]];
 (function(){try{const m=JSON.parse(localStorage.getItem('rj_reglas_v1')||'null');if(m)REGLAS.forEach(r=>{if(Number.isFinite(m[r[0]]))r[5](m[r[0]])})}catch(_){}})();
+/* Días festivos: los oficiales más los de la empresa; se pueden agregar, recorrer o volver medio día */
+const festRango=()=>[TODAY.slice(0,4)+'-01-01',(+TODAY.slice(0,4)+1)+'-12-31'];
+function vFestivos(){
+ const d=S.festEdit, filas=d||festivosFilas(...festRango()).filter(r=>r.f>=TODAY), TIPO={libre:'Libre',medio:'Medio día',normal:'Se trabaja'};
+ const cuando=f=>`${DSEM[(pYmd(f).getDay()+6)%7][1]} ${pYmd(f).getDate()} ${MCORTO[pYmd(f).getMonth()]} ${f.slice(0,4)}`;
+ return `<div class="head"><div><h1>Días festivos</h1><div class="sub">En día libre no hay falta ni limpieza. En medio día cambia la hora de salida.</div></div>
+ ${d?`<div class="row"><button class="btn" onclick="S.festEdit=null;render()">Cancelar</button><button class="btn pri" onclick="festGuardar()">Guardar</button></div>`:`<button class="btn" onclick="festEditar()">✎ Editar</button>`}</div>
+ <div class="card nwk-reglas">${filas.map((r,i)=>d?`<div class="nwk-regla nwk-fest"><input type="date" value="${r.f}" min="${TODAY}" onchange="S.festEdit[${i}].f=this.value"><input type="text" value="${esc(r.n)}" placeholder="Nombre del día" oninput="S.festEdit[${i}].n=this.value"><select onchange="S.festEdit[${i}].t=this.value;render()">${Object.entries(TIPO).map(([k,v])=>`<option value="${k}" ${r.t===k?'selected':''}>${v}</option>`).join('')}</select>${r.t==='medio'?`<span>sale <input type="time" value="${r.sal}" onchange="S.festEdit[${i}].sal=this.value"></span>`:'<span></span>'}${r.orig?'<span></span>':`<button class="btn ghost sm" title="Quitar" onclick="S.festEdit.splice(${i},1);render()">✕</button>`}</div>`
+  :`<div class="nwk-regla"><div><b>${esc(r.n)}</b><small>${cuando(r.f)}</small></div><span class="nwk-fest-tipo"><strong>${TIPO[r.t]}</strong>${r.t==='medio'?'<small>sale '+r.sal+'</small>':''}</span></div>`).join('')}
+ ${d?`<div class="nwk-regla"><button class="btn sm" onclick="S.festEdit.push({orig:null,f:'',n:'',t:'libre',sal:''});render()">+ Agregar día</button></div>`:''}</div>`;
+}
+function festEditar(){S.festEdit=festivosFilas(...festRango()).filter(r=>r.f>=TODAY);render()}
+function festGuardar(){
+ const d=S.festEdit;
+ if(d.some(r=>!r.f||!r.n.trim()))return toast('Cada día necesita fecha y nombre.');
+ if(d.some(r=>r.t==='medio'&&!r.sal))return toast('Falta la hora de salida del medio día.');
+ if(new Set(d.map(r=>r.f)).size<d.length)return toast('Hay dos renglones con la misma fecha.');
+ if(d.some(r=>r.f<TODAY||r.f>festRango()[1]))return toast('La fecha debe ser de hoy al fin del próximo año.');
+ S.cfg.festivos=festivosDeFilas(S.cfg.festivos,d,TODAY,festRango()[1]);festivosCargar(S.cfg.festivos);
+ log('Configuración','Cambió los días festivos');S.festEdit=null;render();toast('Días festivos guardados.');
+}
 function reglasEditar(){S.regEdit=Object.fromEntries(REGLAS.map(r=>[r[0],r[4]()]));render()}
 function reglasCancelar(){S.regEdit=null;render()}
 function reglasGuardar(){
@@ -3398,7 +3424,7 @@ function setRole(r){closeModal();S.role=r;if(r==='jefe'&&S.aView==='campo')S.aVi
   avisosW().filter(a=>!a.pushed).reverse().forEach(a=>{a.pushed=true;push(esc(a.titulo),esc(a.msg),a.kind)})}}
 function pendJ(o){(S.pendJ=S.pendJ||[]).push(o);setTimeout(openPendJ,0)}
 function openPendJ(){if(S.role!=='trabajador'||S.act||!(S.pendJ&&S.pendJ.length)||document.getElementById('mdl')||!document.querySelector('.screen'))return;const o=S.pendJ[0];justifForm({cat:'exceso',titulo:o.titulo,texto:o.texto,forced:true,onOk:j=>{S.pendJ.shift();crearReq(o.tipo,WID(),{min:o.min,...j});render();push('Justificación enviada','Tu jefe directo la revisará.')}})}
-function render(){const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();geoAlto();calPos();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0);if(window.rjdbGuardar)rjdbGuardar()}
+function render(){festivosCargar(S.cfg.festivos);const yl=document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section')?.scrollTop||0,vista=S.role+S.aView;fixMsgs();renderTop();const y=window.scrollY;document.getElementById('app').innerHTML=S.role==='trabajador'?workerView():adminView();const simEl=document.getElementById('sim');if(simEl)simEl.innerHTML='';window.scrollTo(0,y);tituloALaIzquierda();geoAlto();calPos();const lista=S.role!=='trabajador'&&document.querySelector('.nwk-lista,.nwk-semana,.nwk-cols>section');document.body.classList.toggle('nwk-fijo',!!lista);if(lista&&vista===S._vista)lista.scrollTop=yl;S._vista=vista;if(S.act&&S.act.step==='rostro'&&!S.act.firma)setTimeout(consPad,0);setTimeout(openPendJ,0);if(window.rjdbGuardar)rjdbGuardar()}
 
 /* ============ reloj y avisos automáticos ============ */
 let lastMin=nowMin();

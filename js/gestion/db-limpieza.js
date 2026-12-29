@@ -23,3 +23,11 @@ async function dbLoadAusencias(desde){
     return await sbAll(()=>sb.from('jornada_ausencias').select('id,persona_id,tipo,desde,hasta,estado').eq('estado','aprobada').in('tipo',['home','vacaciones','falta']).gte('hasta',desde).order('id'));
   }catch(e){ console.warn('jornada_ausencias:',e&&e.message||e); return null; }
 }
+/* cambios de la empresa a los días festivos (se editan en Jornadas) */
+async function dbLoadFestivos(){
+  try{
+    const {data,error}=await sb.from('jornada_docs').select('data').eq('coleccion','config').eq('id','cfg');
+    if(error) throw error;
+    return (data&&data[0]&&data[0].data&&data[0].data.festivos)||{};
+  }catch(e){ console.warn('festivos:',e&&e.message||e); return null; }
+}
