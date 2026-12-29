@@ -463,7 +463,7 @@ function chShowRange(rid){
 }
 function chCommand(txt){
   const cmd=txt.trim().split(/\s+/)[0].toLowerCase(); const ts=new Date().toISOString(); let body='';
-  if(['/equipo','/midia','/mañana','/manana'].includes(cmd)&&isDireccion()&&typeof chPlaticar==='function'){ chPlaticar(cmd); return; }
+  if(['/equipo','/midia','/mañana','/manana'].includes(cmd)&&typeof chPlaticar==='function'){ chPlaticar(cmd); return; }
   if(cmd==='/now'){ const r=chNow(chNowItems(),Date.now()); body=r.empty?'<b>/now</b><br>Hoy no tienes actividades con hora. Día libre para lo importante.':'<b>/now</b> · '+chHora(ts)+'<br>'+r.lines.map(x=>({prev:'⏮ ',cur:'▶️ ',next:'⏭ ',gap:'☕ ',later:'· '}[x.k]||'')+chEsc(x.text)).join('<br>'); }
   else if(cmd==='/daily'||cmd==='/bt') body=chBriefCmd(cmd);
   else if(cmd==='/encargos') body=chEncargosCmd();
@@ -573,7 +573,7 @@ async function chSend(){
   const t=chById('ch-txt'), txt=t.value.trim(); if((!txt&&!chS.att.length)||chS.busy||chS.cur==='new') return;
   if(chS.up){ shareToast('Espera un momento, todavía se están subiendo los archivos.'); return; }
   chS.busy=true; try{
-    if(chS.cur==='arya'&&chS.platicar&&txt&&!txt.startsWith('/')&&isDireccion()){ chPlaticar(txt); t.value=''; chGrow(); chS.att=[]; chS.busy=false; chRenderAll(); return; }
+    if(chS.cur==='arya'&&chS.platicar&&txt&&!txt.startsWith('/')){ chPlaticar(txt); t.value=''; chGrow(); chS.att=[]; chS.busy=false; chRenderAll(); return; }
     if(chS.cur==='arya'&&txt.startsWith('/')){ chCommand(txt); t.value=''; chGrow(); chS.att=[]; chS.busy=false; chRenderAll(); return; }
     if(chS.cur==='arya'){ if(!txt) return; const row={id:uidf('ci_'),user_id:chMe(),creado_por:chMe(),tipo:'captura',origen:'arya',texto:txt,ts:new Date().toISOString(),hecho:false,editado:false}; if(!await chSaveItem(row)) return; }
     else{ const m=await chSendMsg(chS.cur,txt,chS.att.slice(),null); if(!m) return; }

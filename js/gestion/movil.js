@@ -76,8 +76,8 @@ function mvScreen(r){
   else if(mv.screen==='conv'){ r.innerHTML=mvConvScreen(); mvConvLog(true); mvChips(); }
   else if(mv.screen==='voice'){ r.innerHTML='<div class="mv-wh"><button data-m="go" data-v="home" aria-label="Regresar">‹</button>'+face+'<span><b>Arya</b><small>habla y yo anoto</small></span></div><div class="mv-voice" id="mv-voice"></div>'; mvVoiceDraw(); }
   else if(mv.screen==='chat'){
-    r.innerHTML='<div class="mv-wh"><button data-m="go" data-v="list" aria-label="Regresar">‹</button>'+face+'<span><b>Arya</b><small>solo tú ves esto</small></span></div><div class="mv-log" id="mv-log"></div><div id="mv-cmds"></div><div class="mv-comp"><span class="mv-x"><span id="mv-magic"></span><button class="mv-clip" data-m="att" aria-label="Adjuntar">📎</button></span><textarea id="mv-txt" rows="3" placeholder="Escribe a Arya o usa /">'+mvEsc(mv.draft)+'</textarea><button class="mv-send" data-m="send" aria-label="Enviar">➤</button></div><div id="mv-sheet"></div>';
-    mvLog(true); mvCmds();
+    r.innerHTML='<div class="mv-wh"><button data-m="go" data-v="list" aria-label="Regresar">‹</button>'+face+'<span><b>Arya</b><small>solo tú ves esto</small></span></div><div class="mv-log" id="mv-log"></div><div id="mv-cmds"></div>'+(typeof chPlatBotones==='function'?'<div id="mv-modo">'+chPlatBotones()+'</div>':'')+'<div class="mv-comp"><span class="mv-x"><span id="mv-magic"></span><button class="mv-clip" data-m="att" aria-label="Adjuntar">📎</button></span><textarea id="mv-txt" rows="3" placeholder="Escribe a Arya o usa /">'+mvEsc(mv.draft)+'</textarea><button class="mv-send" data-m="send" aria-label="Enviar">➤</button></div><div id="mv-sheet"></div>';
+    mvLog(true); mvCmds(); if(typeof chPlatCargar==='function') chPlatCargar();
   }
 }
 function mvLog(bottom){
@@ -86,6 +86,7 @@ function mvLog(bottom){
   const ec=chEncCtx(), items=mvCaps().map(x=>({ts:x.ts,x})), reps=chS.replies.map(r=>({ts:r.ts,r})).concat(chDeArya(chS.msgs,currentUser).map(a=>({ts:a.ts,a})));
   items.concat(reps).sort((a,b)=>(Date.parse(a.ts)||0)-(Date.parse(b.ts)||0)).forEach(o=>{
     if(o.a){ h+='<div class="mv-b ch-arya">'+chLive(o.a.texto)+'<time>Arya · '+chHora(o.a.ts)+'</time></div>'; return; }
+    if(o.r&&o.r.charla){ h+='<div class="mv-b me">'+mvEsc(o.r.cmd)+'<time>'+chHora(o.r.ts)+'</time></div><div class="mv-b">'+o.r.html+'</div>'; return; }
     if(o.r){ h+='<div class="mv-b me">'+mvEsc(o.r.cmd)+'<time>'+chHora(o.r.ts)+'</time></div><div class="mv-b" data-rid="'+o.r.id+'">'+mvClean(chReplyBody(o.r,o.r===chS.replies[chS.replies.length-1]))+'</div>'; return; }
     const x=o.x, cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
     const enc=chEncLabel(chEncargo(x,ec));
@@ -115,6 +116,7 @@ function mvCommand(c){
 async function mvSend(){
   const t=document.getElementById('mv-txt'); const v=(t.value||'').trim(); if(!v||mv.sending) return;
   if(v.startsWith('/')){ if(v.toLowerCase()==='/pendientes') return mvCommand('/pendientes'); chCommand(v); mv.draft=''; t.value=''; mvCmds(); return mvLog(true); }
+  if(chS.platicar&&typeof chPlaticar==='function'){ mv.draft=''; t.value=''; return chPlaticar(v); }
   mv.sending=true; const ok=await mvCapture(v); mv.sending=false;
   if(ok){ mv.draft=''; const t2=document.getElementById('mv-txt'); if(t2) t2.value=''; mvLog(true); }
 }

@@ -2,7 +2,7 @@ const test=require('node:test'), assert=require('node:assert'), fs=require('fs')
 const src=fs.readFileSync(path.join(__dirname,'../supabase/functions/arya/index.ts'),'utf8');
 
 const DB={
-  personal:[{id:'u_car',name:'Dir Uno',team:'Directivo',active:true},{id:'a',name:'Ana López',team:'Marketing',active:true},{id:'b',name:'Beto Ruiz',team:'Marketing',active:true},{id:'c',name:'Cleo Paz',team:'Consulting',active:true},{id:'z',name:'Baja Vieja',team:'Marketing',active:false}],
+  personal:[{id:'u_car',password:'999999',name:'Dir Uno',team:'Directivo',active:true},{id:'a',password:'111111',name:'Ana López',team:'Marketing',active:true},{id:'b',name:'Beto Ruiz',team:'Marketing',active:true},{id:'c',name:'Cleo Paz',team:'Consulting',active:true},{id:'z',name:'Baja Vieja',team:'Marketing',active:false}],
   clientes:[{id:'k',name:'Acme'}], proyectos:[{id:'p',cliente_id:'k'}],
   tareas:[{id:'t',proyecto_id:'p',subtasks:[
     {id:'1',personId:'a',date:'2027-01-11',done:true,durMin:60,timeSpent:45},
@@ -16,14 +16,18 @@ const DB={
     {id:'9',personId:'a',date:'2027-01-12',time:'10:00',durMin:30,name:'Diseño'}]}],
 };
 function arya(o={}){
-  const enviados=[], aIA=[], memoria=[], platicas=[];
+  const enviados=[], aIA=[], memoria=[], platicas=[], urls=[];
   const env={SUPABASE_URL:'https://x.test',SUPABASE_SERVICE_ROLE_KEY:'srv',ARYA_KEY:'clave',ARYA_EQUIPO:o.equipo||'',OPENAI_API_KEY:o.key||''};
   if(o.nombreClave){ env[o.nombreClave]=env.OPENAI_API_KEY; delete env.OPENAI_API_KEY; }
   const res=(c,b)=>({ok:c<300,status:c,json:async()=>b,text:async()=>JSON.stringify(b)});
   let handler;
-  const ctx={console,JSON,Date,Math,Intl,Response,
+  const ctx={console,JSON,Date,Math,Intl,Response,crypto:globalThis.crypto,TextEncoder,encodeURIComponent,
     Deno:{env:{get:k=>env[k]},serve:f=>{handler=f}},
     fetch:async(url,opt={})=>{
+      urls.push(url); const uno=url.match(/personal\?select=[^&]*&id=eq\.(\w+)/);
+      if(uno) return res(200,DB.personal.filter(x=>x.id===uno[1]));
+      if(/persona=eq\.uso/.test(url)) return res(200,Array(o.usos||0).fill({id:'u'}));
+      if(/persona=eq\.fallo/.test(url)) return res(200,Array(o.fallos||0).fill({id:'f'}));
       if(url.includes('openai')){ aIA.push(JSON.parse(opt.body)); return o.iaFalla?res(500,{}):res(200,{choices:[{message:{content:o.ia||'Preparar la propuesta'}}]}); }
       if(url.includes('arya_platica')){ if(opt.method==='POST'){platicas.push(JSON.parse(opt.body));return res(201,null)} return res(200,o.platicas||[]); }
       if(url.includes('arya_manual')) return res(200,o.manual?[{texto:o.manual}]:[]);
@@ -37,7 +41,7 @@ function arya(o={}){
     }};
   vm.createContext(ctx); vm.runInContext(src,ctx);
   const llamar=async(body,key)=>{const r=await handler({method:'POST',json:async()=>body,headers:{get:()=>key||null}});return {status:r.status,body:await r.json()}};
-  return {enviados,aIA,memoria,platicas,llamar,run:x=>vm.runInContext(x,ctx)};
+  return {enviados,aIA,memoria,platicas,urls,llamar,run:x=>vm.runInContext(x,ctx)};
 }
 const MARTES='new Date("2027-01-12T05:50:00-06:00")';
 const dia=(p,id='u_car',noche=false)=>p.run(`gestor().then(g=>textoDia(g,"${id}","2027-01-12",${noche}))`);
@@ -178,4 +182,40 @@ test('La función guarda y devuelve las pláticas de Dirección, en orden y solo
   const r=await p.llamar({action:'platica_leer'},'clave'); assert.deepStrictEqual(r.body.platicas.map(x=>x.id),['p1','p2']);
   assert.strictEqual((await p.llamar({action:'platica_guardar',id:'p3',ts:'2027-01-12T11:00:00Z',datos:{cmd:'c'}},'clave')).status,200);
   assert.deepStrictEqual([p.platicas[0].id,p.platicas[0].persona,p.platicas[0].datos.cmd],['p3','u_car','c']);
+});
+
+const AHORA='2027-01-12T09:00:00-06:00';
+const entrar=async(p,uid='a',pin='111111')=>(await p.llamar({action:'entrar',uid,pin})).body.pase;
+test('El equipo entra con su código; con código malo no, y tras 5 fallos se bloquea',async()=>{
+  const p=arya({key:'x'}); assert.match(await entrar(p),/^a\|\d+\|[0-9a-f]{64}$/);
+  assert.strictEqual((await p.llamar({action:'entrar',uid:'a',pin:'000000'})).status,401); assert.strictEqual(p.platicas.at(-1).persona,'fallo:a');
+  assert.strictEqual((await arya({key:'x',fallos:5}).llamar({action:'entrar',uid:'a',pin:'111111'})).status,429);
+});
+test('Cada quien recibe SOLO sus datos, sin reglas ni ejemplos de Dirección',async()=>{
+  const tareas=[{id:'e',proyecto_id:'p',name:'Entrega de Beto',due_date:'2027-01-05',status:'to-do',responsible_id:'b',subtasks:[{id:'b1',personId:'b',date:'2027-01-12',name:'Cosa de Beto'}]}];
+  const p=arya({key:'x',tareas,memoria:[{texto:'REGLA: secreta'},{texto:'ejemplo privado'}]}); const pase=await entrar(p);
+  const r=await p.llamar({action:'platicar',texto:'¿qué hace Beto?',ahora:AHORA,pase}); assert.strictEqual(r.status,200);
+  const s=p.aIA[0].messages[0].content;
+  assert.match(s,/Quien te habla es Ana López/); assert.match(s,/Diseño/);
+  assert.doesNotMatch(s,/Cosa de Beto|Entrega de Beto|Junta Acme|Pagar renta|secreta|ejemplo privado|Equipo — ayer/);
+  assert.strictEqual(p.platicas.at(-1).persona,'uso:a');
+});
+test('El equipo no ve el reporte, no guarda reglas ni dispara horarios, y un pase alterado no sirve',async()=>{
+  const p=arya({key:'x'}); const pase=await entrar(p);
+  assert.match((await p.llamar({action:'platicar',texto:'/equipo',pase})).body.respuesta,/solo para Dirección/);
+  assert.strictEqual(p.aIA.length,0);
+  assert.strictEqual((await p.llamar({action:'recordar',texto:'x',pase})).status,403);
+  assert.strictEqual((await p.llamar({momento:'manana',pase})).status,403);
+  assert.strictEqual((await p.llamar({action:'platicar',texto:'hola',pase:pase.replace('a|','b|')})).status,401);
+  assert.strictEqual(p.memoria.length,0); assert.strictEqual(p.enviados.length,0);
+});
+test('Tope de 30 al día, avisos a Dirección y pláticas separadas por persona',async()=>{
+  const lleno=arya({key:'x',usos:30}); const r=await lleno.llamar({action:'platicar',texto:'hola',pase:await entrar(lleno)});
+  assert.strictEqual(r.status,429); assert.strictEqual(lleno.aIA.length,0);
+  const p=arya({key:'x',platicas:[{id:'a:p1',ts:'2027-01-12T09:00:00Z',datos:{cmd:'a'}}]}); const pase=await entrar(p);
+  await p.llamar({action:'avisar',texto:'llego tarde',pase});
+  assert.strictEqual(p.enviados[0].para,'u_car'); assert.match(p.enviados[0].texto,/Ana me pidió avisarte[\s\S]*llego tarde/);
+  await p.llamar({action:'platica_guardar',id:'p2',ts:AHORA,datos:{cmd:'b'},pase}); assert.deepStrictEqual([p.platicas.at(-1).id,p.platicas.at(-1).persona],['a:p2','a']);
+  assert.deepStrictEqual((await p.llamar({action:'platica_leer',pase})).body.platicas.map(x=>x.id),['p1']);
+  assert.ok(p.urls.some(u=>/arya_platica\?.*persona=eq\.a&/.test(u)));
 });

@@ -801,6 +801,7 @@ function pinSubmit(){
   const u=store.person(loginUser); if(!u) return;
   if((u.password||'')===loginPin){
     if(typeof gcalServerLogin==='function') gcalServerLogin({kind:'staff',uid:u.id,pin:loginPin});   // [GOOGLE · SIN DESCONEXIONES] pase de este navegador
+    if(typeof chAryaEntrar==='function') chAryaEntrar(u.id,loginPin);   // [ARYA] pase para platicar
     if(typeof notionLogin==='function') notionLogin(u.id,loginPin);   // [NOTION] pase de este navegador para el puente de Apps Script
     session=u.id; currentUser=u.id; role=u.perm||'colab'; kbPerson=u.id; agPerson=u.id;
     view=(role==='colab')?'op_pendientes':'clientes';
@@ -839,7 +840,7 @@ function restoreSession(){
       if(n.agClient&&store.client(n.agClient)) agClient=n.agClient; if(typeof n.agStart==='string') agStart=n.agStart; if(n.agReturn&&typeof n.agReturn==='object') agReturn=n.agReturn; }
     applyRoute(location.hash);   // [URL POR SECCIÓN] si la dirección trae una sección (#/clientes/…), manda sobre lo guardado
     return true; }catch(_){ return false; } }
-function logout(){ if(typeof chStop==='function') chStop(); if(typeof gcalForget==='function') gcalForget(false); if(typeof notionForget==='function') notionForget(); session=null; loginUser=null; loginPin=''; loginErr=''; clearSession(); render(); }
+function logout(){ if(typeof chStop==='function') chStop(); if(typeof chPlatSalir==='function') chPlatSalir(); if(typeof gcalForget==='function') gcalForget(false); if(typeof notionForget==='function') notionForget(); session=null; loginUser=null; loginPin=''; loginErr=''; clearSession(); render(); }
 /* [JORNADAS] Sección dentro de Gestión. La maqueta es un archivo aparte con datos de prueba
    (no lee ni escribe en Supabase). Se muestra en un marco fijo debajo de la barra, fuera de #app, para que
    no se recargue (y pierda lo que llevas) cada vez que el portal se vuelve a dibujar. */

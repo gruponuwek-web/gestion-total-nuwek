@@ -1922,3 +1922,6 @@ body:not(.mv-on)[data-top=nf] #notif-root,body[data-top=pp] #pp-root,body[data-t
 .ch-borrador p{margin:6px 0 10px}
 .ch-borrador button{border:1px solid #d5d9cf;background:#fff;border-radius:8px;padding:6px 14px;font:600 13px inherit;cursor:pointer}
 .ch-borrador button.ch-ok{background:#223c36;color:#fff;border-color:#223c36}
+#mv-modo{display:flex;gap:8px;padding:6px 10px;background:#fff}
+#mv-modo button{border:1px solid #d5d9cf;background:#fff;border-radius:999px;padding:6px 16px;font-size:14px;font-weight:600}
+#mv-modo button.on{background:#223c36;color:#fff;border-color:#223c36}

@@ -6,7 +6,7 @@ function portal(resp){
     document:{addEventListener(){}}, localStorage:{getItem:k=>guardado[k]||null,setItem:(k,v)=>{guardado[k]=v},removeItem:k=>{delete guardado[k]}},
     prompt:()=>'clave', chEsc:s=>String(s), chRenderLog(){}, isDireccion:()=>true,
     chAryaEnvia:async(para,texto)=>{enviados.push([para,texto]);return {id:'m'}},
-    fetch:async(u,o)=>{const cuerpo=JSON.parse(o.body); if(cuerpo.action==='platica_guardar'){guardadas.push(cuerpo); return {ok:true,status:200,json:async()=>({ok:true})}} if(cuerpo.action!=='platica_leer') llamadas.push({u,key:o.headers['x-arya-key'],body:JSON.parse(o.body)}); const r=resp(JSON.parse(o.body)); return {ok:r.status<300,status:r.status,json:async()=>r.body}}};
+    fetch:async(u,o)=>{const cuerpo=JSON.parse(o.body); if(cuerpo.action==='platica_guardar'){guardadas.push(cuerpo); return {ok:true,status:200,json:async()=>({ok:true})}} if(cuerpo.action!=='platica_leer') llamadas.push({u,key:o.headers['x-arya-key'],body:cuerpo}); const r=resp(JSON.parse(o.body)); return {ok:r.status<300,status:r.status,json:async()=>r.body}}};
   vm.createContext(ctx); vm.runInContext(src,ctx); return {ctx,llamadas,enviados,guardado,guardadas,run:s=>vm.runInContext(s,ctx)};
 }
 const borrador=b=>b.action==='platicar'?{status:200,body:{respuesta:'Va',para:'Ana López',paraId:'a',mensaje:'Hola Ana'}}:{status:200,body:{ok:true}};
@@ -47,4 +47,15 @@ test('La plática se guarda en la base y vuelve al abrir otra página, sin dupli
   assert.strictEqual(b.ctx.chS.replies.length,1); assert.match(b.ctx.chS.replies[0].html,/Hola Ana[\s\S]*Enviado/);
   assert.strictEqual(b.guardadas.length,0);                       // cargar no vuelve a guardar
   const sin=portal(resp); await sin.run(`chPlatCargar()`); assert.strictEqual(sin.ctx.chS.replies.length,0); assert.strictEqual(sin.llamadas.length,0);
+});
+
+test('Alguien del equipo usa su pase (nunca la contraseña de Dirección) y su aviso va por la función',async()=>{
+  const p=portal(b=>b.action==='entrar'?{status:200,body:{pase:'a|1|x'}}:b.action==='platicar'?{status:200,body:{respuesta:'Va',para:'Dir',paraId:'u_car',mensaje:'llego tarde'}}:{status:200,body:{ok:true}});
+  p.ctx.currentUser='a'; await p.run(`chAryaEntrar('a','111111')`); await p.run(`chPlaticar('avisa')`);
+  const r=p.ctx.chS.replies[0]; assert.strictEqual(p.llamadas[1].body.pase,'a|1|x'); assert.strictEqual(p.llamadas[1].key,undefined);
+  await p.run(`chPlatEnviar('${r.id}')`);
+  assert.deepStrictEqual(p.llamadas.at(-1).body,{action:'avisar',texto:'llego tarde',pase:'a|1|x'}); assert.strictEqual(p.enviados.length,0);
+  assert.doesNotMatch(r.html,/pl-like/);
+  p.run(`chPlatSalir()`); assert.strictEqual(p.guardado.nuwekAryaPase,undefined); assert.strictEqual(p.ctx.chS.replies.length,0);
+  await p.run(`chPlaticar('hola')`); assert.match(p.ctx.chS.replies[0].html,/vuelve a entrar/);
 });

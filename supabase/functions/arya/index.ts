@@ -221,10 +221,90 @@ function miles(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function mapa(l) { var m = {}; l.forEach(function (x) { m[x.id] = x; }); return m; }
 function nombre(x) { return String(x.p.name || '').split(' ')[0]; }
 
+/* ---------- quién habla ---------- */
+var TOPE_DIA = 30, FALLOS_MAX = 5, PASE_DIAS = 30;
+async function persona1(uid) {
+  var f = await db('personal?select=id,name,password,active&id=eq.' + encodeURIComponent(uid));
+  return f[0] && f[0].active !== false && f[0].password ? f[0] : null;
+}
+async function firma(uid, vence, clave) {
+  var enc = new TextEncoder(), k = await crypto.subtle.importKey('raw', enc.encode(env('ARYA_KEY')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  var bytes = new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(uid + '|' + vence + '|' + clave)));   // cambiar el código anula el pase
+  return Array.from(bytes).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+}
+/* marcas internas (usos del día y códigos fallados) en la misma tabla privada */
+async function marcar(tipo, uid) {
+  await db('arya_platica', { method: 'POST', prefer: 'return=minimal', body: { id: tipo + '_' + uid + '_' + Date.now() + '_' + Math.floor(Math.random() * 1e6), persona: tipo + ':' + uid, ts: new Date().toISOString(), datos: {} } });
+}
+async function cuantas(tipo, uid, desde) {
+  return (await db('arya_platica?select=id&persona=eq.' + tipo + ':' + encodeURIComponent(uid) + '&ts=gte.' + desde + '&limit=60')).length;
+}
+async function entrar(b) {
+  var uid = String(b.uid || '');
+  if (await cuantas('fallo', uid, new Date(Date.now() - 15 * 60000).toISOString()) >= FALLOS_MAX) throw falla('Demasiados intentos. Espera 15 minutos.', 429);
+  var p = await persona1(uid);
+  if (!p || p.password !== String(b.pin || '')) { await marcar('fallo', uid); throw falla('No autorizado', 401); }
+  var vence = Date.now() + PASE_DIAS * 86400000;
+  return { pase: uid + '|' + vence + '|' + await firma(uid, vence, p.password) };
+}
+/* Dirección entra con ARYA_KEY; el equipo, con el pase que recibió al escribir su código */
+async function quien(b, req) {
+  if (!env('ARYA_KEY')) throw falla('No autorizado', 401);
+  if (req.headers.get('x-arya-key') === env('ARYA_KEY')) return PARA;
+  var t = String(b.pase || '').split('|'), p = t.length === 3 && Number(t[1]) > Date.now() ? await persona1(t[0]) : null;
+  if (!p || t[2] !== await firma(t[0], Number(t[1]), p.password)) throw falla('No autorizado', 401);
+  return p.id;
+}
+
 /* ---------- platicar ---------- */
+async function leerManual() {
+  try { var m = (await db('arya_manual?select=texto&limit=1'))[0]; return m ? String(m.texto) : ''; } catch (e) { console.warn('manual: ' + e.message); return ''; }
+}
+async function conversar(sistema, b) {
+  var previos = (Array.isArray(b.historial) ? b.historial : []).slice(-12).map(function (m) { return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 3000) }; });
+  var r = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + openaiKey() },
+    body: JSON.stringify({ model: env('OPENAI_MODEL') || 'gpt-6.1-terra', reasoning_effort: 'none', max_completion_tokens: 900, response_format: { type: 'json_object' },
+      messages: [{ role: 'system', content: sistema }].concat(previos, [{ role: 'user', content: String(b.texto || '').slice(0, 3000) }]) })
+  });
+  if (!r.ok) throw falla('OpenAI respondió ' + r.status + ': ' + (await r.text()).slice(0, 300), 502);
+  var t = String((await r.json()).choices[0].message.content || '');
+  try { return JSON.parse(t); } catch (e) { return { respuesta: t }; }
+}
+var fijo = function (t) { return { respuesta: t, mensaje: '', regla: '', paraId: '', para: '' }; };
+var comando = function (b) { return String(b.texto || '').trim().toLowerCase().replace('ñ', 'n'); };
+
+/* alguien del equipo: al modelo solo le llegan SUS datos */
+async function platicarPersona(b, ahora, uid) {
+  var cmd = comando(b);
+  if (cmd === '/equipo') return fijo('El reporte del equipo es solo para Dirección.');
+  if (!openaiKey()) throw falla('Arya no está disponible: avisa a Dirección.', 500);
+  var hoyReal = iso(new Date());
+  if (await cuantas('uso', uid, hoyReal + 'T06:00:00Z') >= TOPE_DIA) throw falla('Ya usaste tus ' + TOPE_DIA + ' mensajes de hoy. Mañana seguimos.', 429);
+  await marcar('uso', uid);
+  var todo = await gestor(), hoy = iso(ahora), ayer = sumar(hoy, -1);
+  var yo = todo.staff.filter(function (p) { return p.id === uid; })[0], jefe = todo.staff.filter(function (p) { return p.id === PARA; })[0];
+  if (!yo) throw falla('No autorizado', 401);
+  if (cmd === '/midia') return fijo(await textoDia(todo, uid, hoy, false));
+  if (cmd === '/manana') return fijo(await textoDia(todo, uid, sumar(hoy, 1), true));
+  var suyo = function (x) { return x.de === uid; };
+  var g = { staff: [yo], acts: todo.acts.filter(suyo), entregas: todo.entregas.filter(suyo) };
+  var deAyer = delDia(g, uid, ayer).map(function (a) { return linea(a) + (a.hecha ? ' [' + a.reg + ' min registrados]' : ' [pendiente]'); }).join('\n');
+  var manual = await leerManual();
+  var sistema = 'Eres Arya, asistente de Grupo Nuwek. Español, directa y sin relleno. Hoy es ' + fecha(hoy) + '.\n'
+    + (manual ? '\nTU PERSONALIDAD (las reglas de abajo mandan sobre ella):\n' + manual + '\n\nREGLAS:\n' : '')
+    + 'Quien te habla es ' + yo.name + ', integrante del equipo (no es Dirección): aplica el trato operativo.\n'
+    + 'Solo tienes SUS actividades, tiempos y entregas. Si pregunta por otra persona o por análisis del equipo, di que eso lo ve Dirección. No opines de compañeros. Nada de finanzas ni contraseñas; no puedes cambiar datos.\n'
+    + 'Si quiere avisarle algo a ' + (jefe ? jefe.name.split(' ')[0] : 'Dirección') + ', pon en "mensaje" el aviso tal como lo diría esa persona y explica que al tocar Enviar le llega. Tú no envías nada.\n'
+    + 'Contesta en JSON: {"respuesta":"lo que le dices","mensaje":"aviso para Dirección o vacío"}.\n'
+    + '\n' + textoHoyEquipo(g, hoy, true).replace('El equipo hoy', 'Tu día de hoy') + '\n\nAyer:\n' + (deAyer || 'Sin actividades.')
+    + '\n\n' + textoProximo(g, hoy, 60) + '\n\n' + textoEntregas(g, hoy);
+  var j = await conversar(sistema, b), aviso = String(j.mensaje || '');
+  return { respuesta: String(j.respuesta || ''), mensaje: aviso, regla: '', paraId: aviso ? PARA : '', para: aviso ? (jefe ? jefe.name : 'Dirección') : '' };
+}
+
 async function platicar(b, ahora) {
-  var cmd = String(b.texto || '').trim().toLowerCase().replace('ñ', 'n');
-  var fijo = function (t) { return { respuesta: t, mensaje: '', regla: '', paraId: '', para: '' }; };
+  var cmd = comando(b);
   if (cmd === '/equipo')   // el reporte sale exacto, sin gastar IA
     return fijo(textoEquipo(await gestor(), ahora) + '\n\n¿A quién le mando mensaje de Arya y sobre qué?');
   if (cmd === '/midia') return fijo(await textoDia(await gestor(), PARA, iso(ahora), false));
@@ -235,8 +315,7 @@ async function platicar(b, ahora) {
   var esRegla = function (m) { return String(m.texto).indexOf('REGLA: ') === 0; };
   var reglas = memoria.filter(esRegla).reverse().map(function (m) { return '- ' + String(m.texto).slice(7); });   // la más nueva al final
   var ejemplos = memoria.filter(function (m) { return !esRegla(m); }).slice(0, 15);
-  var manual = '';
-  try { var m0 = (await db('arya_manual?select=texto&limit=1'))[0]; manual = m0 ? String(m0.texto) : ''; } catch (e) { console.warn('manual: ' + e.message); }
+  var manual = await leerManual();
   var detalle = g.staff.map(function (p) {
     var l = delDia(g, p.id, ayer);
     return l.length ? p.name + ' (ayer): ' + l.map(function (a) { return a.nom + ' · ' + a.cliente + (a.hecha ? ' [hecha, ' + a.reg + ' min]' : ' [pendiente]'); }).join('; ') : '';
@@ -253,15 +332,7 @@ async function platicar(b, ahora) {
     + (ejemplos.length ? '\nMensajes que a Dirección le gustaron (imita su estilo):\n' + ejemplos.map(function (m) { return '---\n' + m.texto; }).join('\n') + '\n' : '')
     + '\nEQUIPO: ' + g.staff.map(function (p) { return p.name; }).join(', ')
     + '\n\n' + textoEquipo(g, ahora) + '\n\nDetalle de actividades de ayer:\n' + detalle + '\n\n' + textoHoyEquipo(g, hoy, true) + '\n\n' + textoProximo(g, hoy, 60) + '\n\n' + textoEntregas(g, hoy);
-  var previos = (Array.isArray(b.historial) ? b.historial : []).slice(-12).map(function (m) { return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 3000) }; });
-  var r = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + openaiKey() },
-    body: JSON.stringify({ model: env('OPENAI_MODEL') || 'gpt-6.1-terra', reasoning_effort: 'none', max_completion_tokens: 900, response_format: { type: 'json_object' },
-      messages: [{ role: 'system', content: sistema }].concat(previos, [{ role: 'user', content: String(b.texto || '').slice(0, 3000) }]) })
-  });
-  if (!r.ok) throw falla('OpenAI respondió ' + r.status + ': ' + (await r.text()).slice(0, 300), 502);
-  var t = String((await r.json()).choices[0].message.content || ''), j;
-  try { j = JSON.parse(t); } catch (e) { j = { respuesta: t }; }
+  var j = await conversar(sistema, b);
   var llano = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); };
   var q = llano(j.para), cand = q ? g.staff.filter(function (p) { return llano(p.name) === q || llano(p.name).split(' ')[0] === q; }) : [];
   return { respuesta: String(j.respuesta || ''), mensaje: String(j.mensaje || ''), regla: String(j.regla || ''), paraId: cand.length === 1 ? cand[0].id : '', para: cand.length === 1 ? cand[0].name : String(j.para || '') };
@@ -275,9 +346,17 @@ Deno.serve(async function (req) {
   if (req.method !== 'POST') return json({ error: 'Solo POST' }, 405);
   try {
     var b = await req.json().catch(function () { return {}; });
-    if (!env('ARYA_KEY') || req.headers.get('x-arya-key') !== env('ARYA_KEY')) throw falla('No autorizado', 401);
+    if (b.action === 'entrar') return json(await entrar(b));
+    var yo = await quien(b, req);
     var ahora = b.ahora ? new Date(b.ahora) : new Date();
-    if (b.action === 'platicar') return json(await platicar(b, ahora));
+    if (b.action === 'platicar') return json(yo === PARA ? await platicar(b, ahora) : await platicarPersona(b, ahora, yo));
+    if (b.action === 'avisar') {
+      var aviso = String(b.texto || '').trim().slice(0, 2000), p0 = await persona1(yo);
+      if (!aviso || yo === PARA) throw falla('No hay aviso que mandar.');
+      await enviar(PARA, '📩 ' + String(p0.name).split(' ')[0] + ' me pidió avisarte:\n\n' + aviso, 'arya_aviso_' + yo + '_' + Date.now());
+      return json({ ok: true });
+    }
+    if (yo !== PARA && b.action !== 'platica_leer' && b.action !== 'platica_guardar') throw falla('Solo Dirección.', 403);
     if (b.action === 'recordar') {
       var texto = String(b.texto || '').trim().slice(0, 2000);
       if (!texto) throw falla('No hay nada que recordar.');
@@ -285,12 +364,13 @@ Deno.serve(async function (req) {
       return json({ ok: true });
     }
     if (b.action === 'platica_leer') {   // lo platicado, para verlo en cualquier pestaña o equipo
-      var filas = await db('arya_platica?select=id,ts,datos&persona=eq.' + PARA + '&order=ts.desc&limit=30');
+      var filas = await db('arya_platica?select=id,ts,datos&persona=eq.' + encodeURIComponent(yo) + '&order=ts.desc&limit=30');
+      filas.forEach(function (x) { if (yo !== PARA) x.id = String(x.id).replace(yo + ':', ''); });
       return json({ platicas: filas.sort(function (x, y) { return String(x.ts).localeCompare(String(y.ts)); }) });
     }
     if (b.action === 'platica_guardar') {
       if (!b.id || !b.datos || JSON.stringify(b.datos).length > 20000) throw falla('Plática no válida.');
-      await db('arya_platica?on_conflict=id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { id: String(b.id), persona: PARA, ts: b.ts, datos: b.datos } });
+      await db('arya_platica?on_conflict=id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { id: (yo === PARA ? '' : yo + ':') + String(b.id), persona: yo, ts: b.ts, datos: b.datos } });
       return json({ ok: true });
     }
     if (b.momento === 'manana') await manana(ahora);
