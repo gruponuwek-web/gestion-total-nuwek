@@ -303,7 +303,7 @@ function limpiezaView(){
   return `<div class="limpieza-wrap">
     <div class="subnav" id="subnav"><span class="subnav-ind" aria-hidden="true"></span>${tabs.map(([k,l,n])=>`<button class="${lzTab===k?'active':''}" onclick="lzSetTab('${k}')">${l}${n?` <span class="limpieza-n">${n}</span>`:''}</button>`).join('')}</div>
     <div class="limpieza-head"><div class="op-hello">
-      <h2>Orden y limpieza</h2>
+      <h2>Kankyo</h2>
       <div class="muted">Turnos del equipo, tareas del día y faltantes · <b>${lzE(lzNom(lzYo()))}</b>${adm?' · administración':''} · ${lzLocal?'● Solo este navegador':'✓ Sincronizado con el equipo'}</div>
     </div></div>
     ${!LZ.plan&&lzTab!=='equipo'?`<div class="limpieza-note">📌 Aún no hay plan de limpieza. ${adm?'Ve a <b>Configuración</b> para generarlo.':'Administración lo genera en Configuración.'}</div>`:''}
@@ -457,7 +457,7 @@ function lzViewDia(){
   const f=lzDia, a=lzAsig(f), h=lzHoy(), yo=lzYo(), mio=!!a&&a.uid===yo, edit=lzEditable(a);
   const cab=`<div class="limpieza-head"><div class="op-hello">
       <div class="limpieza-kick">${lzE(lzLarga(f))}${f===h?' · hoy':''}</div>
-      <h2>${a?(mio?'Tu turno de orden y limpieza':'Turno de '+lzE(lzNm(a))):'Sin turno'}</h2>
+      <h2>${a?(mio?'Tu turno de Kankyo':'Turno de '+lzE(lzNm(a))):'Sin turno'}</h2>
     </div><div class="limpieza-btnrow"><button class="btn ghost sm" onclick="lzDiaClose()">← Volver</button></div></div>`;
   if(!a) return cab+`<div class="limpieza-card"><div class="limpieza-empty">Ese día no tiene turno asignado.</div></div>`;
   const p=lzPct(a), hech=a.t.filter(t=>t.h).length, cer=lzCerrado(a);
@@ -697,9 +697,9 @@ function lzAlertaIr(k){ try{ localStorage.setItem(k,'ok'); }catch(_){} lzAlertaQ
 function lzAlertaLuego(k){ try{ localStorage.setItem(k,String(Date.now())); }catch(_){} lzAlertaQuitar(); }
 function lzAlerta(a,k){
   const m=lzAhora(), d=document.createElement('div'); d.id='lz-alerta'; d.className='limpieza-alerta';
-  d.innerHTML=`<div class="limpieza-alerta-card" role="alertdialog" aria-label="Orden y limpieza">
+  d.innerHTML=`<div class="limpieza-alerta-card" role="alertdialog" aria-label="Kankyo">
     <div class="ic">⏰</div>
-    <h3>Hoy te toca Orden y limpieza</h3>
+    <h3>Hoy te toca Kankyo</h3>
     <p>${m<lzSalidaDe(lzHoy())?'Faltan <b>'+(lzSalidaDe(lzHoy())-m)+' min</b> para tu salida.':'Ya es hora de salida.'} Revisa tus tareas antes de irte${lzPct(a)?' · llevas <b>'+lzPct(a)+'%</b>':''}.</p>
     <div class="limpieza-bar" style="justify-content:center"><button class="btn ghost" onclick="lzAlertaLuego('${k}')">En 10 minutos</button><button class="btn" onclick="lzAlertaIr('${k}')">Revisar ahora →</button></div>
   </div>`;

@@ -13,7 +13,7 @@ function mvLzAbrir(){
 }
 function mvLzTile(){
   const a=LZ?lzAsig(lzHoy()):null, n=LZ?lzPedidosAMi().length:0, mio=!!a&&a.uid===lzYo();
-  return '<span class="mv-ic">🧹'+(n?'<i>'+n+'</i>':'')+'</span><b>Orden y limpieza</b><span>'+(mio?'Hoy te toca · '+lzPct(a)+'%':'Turnos y faltantes')+'</span>';
+  return '<span class="mv-ic">🧹'+(n?'<i>'+n+'</i>':'')+'</span><b>Kankyo</b><span>'+(mio?'Hoy te toca · '+lzPct(a)+'%':'Turnos y faltantes')+'</span>';
 }
 
 const mvLzBtn=(v,txt,cls,off)=>'<button class="'+(cls||'mvlz-btn')+'" data-m="lz" data-v="'+v+'"'+(off?' disabled':'')+'>'+txt+'</button>';
@@ -81,7 +81,7 @@ function mvLzHoja(){
   return '<div class="mv-shade"><div class="mvlz-hoja">'+mvLzBtn('cerrar','Cerrar ✕','mvlz-mini mvlz-x')+cuerpo+'</div></div>';
 }
 function mvLzHtml(){
-  const cab='<div class="mv-wh"><button data-m="go" data-v="home" aria-label="Regresar">‹</button><span><b>Orden y limpieza</b><small>'+(LZ?lzE(lzNom(lzYo())):'')+'</small></span></div>';
+  const cab='<div class="mv-wh"><button data-m="go" data-v="home" aria-label="Regresar">‹</button><span><b>Kankyo</b><small>'+(LZ?lzE(lzNom(lzYo())):'')+'</small></span></div>';
   if(!LZ) return cab+'<div class="mv-body"><p class="mv-mut">Cargando el rol de limpieza…</p></div>';
   const n=lzPedidosAMi().length, faltan=lzFaltPend();
   const tabs='<div class="mvlz-tabs">'+[['hoy','Hoy'],['mis','Mis turnos'],['plan','Plan']].map(([k,l])=>mvLzBtn('tab:'+k,l+(k==='mis'&&n?' <i>'+n+'</i>':''),mvLz.tab===k?'on':'off')).join('')+'</div>';

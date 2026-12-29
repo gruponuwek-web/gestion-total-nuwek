@@ -884,7 +884,7 @@ function shellOp(body){
         ${typeof cobEsFinanzas==='function'&&cobEsFinanzas()?`<button class="${view==='cobranza'?'active':''}" onclick="go('cobranza')">Cobranza</button>`:''}
         <button class="${view==='op_desempeno'?'active':''}" onclick="go('op_desempeno')">Mi desempeño</button>
         <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Jornadas del equipo">Jornadas</button>
-        <button class="${view==='limpieza'?'active':''}" onclick="typeof lzMenuGo==='function'?lzMenuGo():go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">Orden y limpieza${typeof lzMenuBadge==='function'?lzMenuBadge():''}</button>
+        <button class="${view==='limpieza'?'active':''}" onclick="typeof lzMenuGo==='function'?lzMenuGo():go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">Kankyo${typeof lzMenuBadge==='function'?lzMenuBadge():''}</button>
       </div>
       ${sessionBar()}
     </div></div>
@@ -902,7 +902,7 @@ function shell(body){
         <button class="${view==='gestion'?'active':''}" onclick="openGestion()">Gestión</button>
         ${can('catalogos')?`<button class="${view==='catalogos'?'active':''}" onclick="go('catalogos')">Catálogos</button>`:''}
         <button class="${view==='registro_jornada'?'active':''}" onclick="go('registro_jornada')" title="Jornadas del equipo">Jornadas</button>
-        <button class="${view==='limpieza'?'active':''}" onclick="typeof lzMenuGo==='function'?lzMenuGo():go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">Orden y limpieza${typeof lzMenuBadge==='function'?lzMenuBadge():''}</button>
+        <button class="${view==='limpieza'?'active':''}" onclick="typeof lzMenuGo==='function'?lzMenuGo():go('limpieza')" title="Turnos de limpieza, tareas del día y faltantes">Kankyo${typeof lzMenuBadge==='function'?lzMenuBadge():''}</button>
       </div>
       ${sessionBar()}
     </div></div>
