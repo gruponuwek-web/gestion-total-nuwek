@@ -127,3 +127,11 @@ test('Guardar una regla la marca como regla',async()=>{
   const p=arya(); await p.llamar({action:'recordar',tipo:'regla',texto:'Frases cortas'},'clave');
   assert.strictEqual(p.memoria[0].texto,'REGLA: Frases cortas');
 });
+
+test('Al platicar, Arya también ve el día de quien le habla (Dirección), con horas y hechas',async()=>{
+  const p=arya({key:'x'}); await p.llamar({action:'platicar',texto:'dame mi día',ahora:'2027-01-12T09:00:00-06:00'},'clave');
+  const s=p.aIA[0].messages[0].content;
+  assert.match(s,/Quien te habla es Dir Uno/);
+  assert.match(s,/Dir \(3\)\n• 09:00–10:00 · Junta Acme/); assert.match(s,/Pagar renta/);
+  const t=await p.run(`gestor().then(g=>textoHoyEquipo(g,"2027-01-12"))`); assert.doesNotMatch(t,/Junta Acme/);   // el aviso diario no repite su día
+});
