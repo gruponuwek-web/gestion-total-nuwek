@@ -1007,8 +1007,22 @@ function applyTurno(e){const t=T(e.turno);if(!t)return;const b=turnoBase(t);Obje
 function turnoHoy(e){const t=T(e.turno);return t?t.dias[DSEM[(new Date(TODAY+'T12:00').getDay()+6)%7][0]]:null}
 const EMPS=[];
 const BASEP=[];
-function saveHoLocs(){try{const m={};EMPS.forEach(e=>{m[e.id]=e.hoLocs||[]});localStorage.setItem('rj_hoLocs_v1',JSON.stringify(m));}catch(_){}}
-(function loadHoLocs(){try{const m=JSON.parse(localStorage.getItem('rj_hoLocs_v1')||'null');if(m&&typeof m==='object')EMPS.forEach(e=>{if(Array.isArray(m[e.id]))e.hoLocs=m[e.id];});}catch(_){}})();
+/* Celulares y rol de cada persona de Catálogos (todavía no tienen tabla); v = clave con la que quedó guardado en el navegador */
+const ANTES={
+ 'u_1791388062299':{v:'e1',cel:{modelo:'iPhone 13',id:'A7F2-91C4',desde:'2026-11-03',uso:'hoy'}},
+ 'u_1791559881374':{v:'e2',cel:{modelo:'Samsung A34',id:'S34-77D1',desde:'2026-11-03',uso:'hoy'}},
+ 'u_1785521298671':{v:'e3',cel:{modelo:'Motorola G54',id:'MG54-2A90',desde:'2026-11-04',uso:'30 nov'}},
+ 'u_1785521374937':{v:'e4',rol:'Jefe directo',cel:{modelo:'iPhone 15',id:'A15-0F3B',desde:'2026-11-03',uso:'hoy'}},
+ 'u_1791210826712':{v:'e5',rol:'RH',cel:{modelo:'Pixel 8',id:'PX8-11C2',desde:'2026-11-03',uso:'hoy'}},
+ 'u_1785455730680':{v:'e6',cel:{modelo:'iPhone 14',id:'A14-9E21',desde:'2026-11-03',uso:'hoy'}},
+ 'u_1791299419904':{v:'e7',cel:{modelo:'Samsung S23',id:'S23-5B7A',desde:'2026-11-03',uso:'hoy'}},
+ 'u_1785521197571':{v:'e19',cel:{modelo: "Android", id: "N-e19", desde: "2026-11-03", uso: "hoy"}},
+ 'u_1785520771757':{v:'e21',cel:{modelo: "Android", id: "N-e21", desde: "2026-11-03", uso: "hoy"}},
+ 'u_1785416842663':{v:'e22',rol:'Administrador',cel:{modelo: "Android", id: "N-e22", desde: "2026-11-03", uso: "hoy"}},
+ 'u_1791216813545':{v:'e23',cel:{modelo: "Android", id: "N-e23", desde: "2026-11-03", uso: "hoy"}},
+ 'u_car':{v:'e27',rol:'Administrador',cel:{modelo: "Android", id: "N-e27", desde: "2026-11-03", uso: "hoy"}},
+ 'u_1785422855280':{v:'e28',cel:{modelo: "Android", id: "N-e28", desde: "2026-11-03", uso: "hoy"}}};
+function saveHoLocs(){try{const m=JSON.parse(localStorage.getItem('rj_hoLocs_v1')||'{}')||{};EMPS.forEach(e=>{m[e.id]=e.hoLocs||[]});localStorage.setItem('rj_hoLocs_v1',JSON.stringify(m));}catch(_){}}
 const FUERA=[]; /* no están en Catálogos: no salen en ninguna lista, pero su historial se sigue pudiendo leer */
 const E=id=>EMPS.find(e=>e.id===id)||BASEP.find(e=>e.id===id)||FUERA.find(e=>e.id===id);
 const ALLP=()=>[...EMPS,...BASEP].filter(e=>!e.fueraCatalogo);
@@ -1033,10 +1047,12 @@ function ligarCatalogo(lista){
 }
 let CON_CATALOGO=false;
 try{CON_CATALOGO=ligarCatalogo(window.parent!==window&&window.parent.rjStaff&&window.parent.rjStaff())}catch(_){}
+EMPS.forEach(e=>{const a=e.cat&&ANTES[e.cat.id];if(!a)return;if(a.rol)e.rol=a.rol;if(a.cel)e.cel=Object.assign({},a.cel)});
+(function loadHoLocs(){try{const m=JSON.parse(localStorage.getItem('rj_hoLocs_v1')||'null');if(m)EMPS.forEach(e=>{const v=e.cat&&ANTES[e.cat.id]&&ANTES[e.cat.id].v,l=m[e.id]||m[v];if(Array.isArray(l))e.hoLocs=l})}catch(_){}})();
 /* jefe directo y quién checa: se capturan en Jornadas */
 const CHECA={normal:'Normal',campo:'De campo',no:'No checa'};
 ALLP().forEach(e=>{e.checa=e.checa||(e.campo?'campo':'normal');e.campo=e.checa==='campo'});
-(function(){try{const m=JSON.parse(localStorage.getItem('rj_persona_v1')||'{}');ALLP().forEach(e=>{const x=m[e.id];if(!x)return;['jefe','checa','rol','turno','recesoOn','lugares','campo'].forEach(k=>{if(k in x)e[k]=x[k]});if(!CHECA[e.checa])e.checa='normal';e.campo=e.checa==='campo';applyTurno(e)})}catch(_){}})();
+(function(){try{const m=JSON.parse(localStorage.getItem('rj_persona_v1')||'{}');ALLP().forEach(e=>{const x=m[e.id]||m[e.cat&&ANTES[e.cat.id]&&ANTES[e.cat.id].v];if(!x)return;['jefe','checa','rol','turno','recesoOn','lugares','campo'].forEach(k=>{if(k in x)e[k]=x[k]});if(!CHECA[e.checa])e.checa='normal';e.campo=e.checa==='campo';applyTurno(e)})}catch(_){}})();
 const PERSONA=['jefe','checa','rol','turno','recesoOn','lugares','campo'];
 function personaEditar(id){const e=E(id);S.perEdit=Object.assign({id},JSON.parse(JSON.stringify(Object.fromEntries(PERSONA.map(k=>[k,e[k]??null])))));render()}
 function personaCancelar(){S.perEdit=null;render()}
