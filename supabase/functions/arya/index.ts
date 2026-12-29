@@ -33,11 +33,13 @@ async function noche(d) {
 /* ---------- actividades del gestor ---------- */
 async function gestor() {
   var staff = (await leer('personal', 'id,name,team,active')).filter(function (p) { return p.active !== false; });
-  var clientes = mapa(await leer('clientes', 'id,name')), proyectos = mapa(await leer('proyectos', 'id,cliente_id,status'));
-  var acts = [], entregas = [];
+  var clientes = mapa(await leer('clientes', 'id,name')), proyectos = mapa(await leer('proyectos', 'id,cliente_id,status,name'));
+  var acts = [], entregas = [], arbol = [];
   (await leer('tareas', 'id,proyecto_id,name,status,due_date,responsible_id,subtasks')).forEach(function (t) {
     var pr = proyectos[t.proyecto_id], c = pr && clientes[pr.cliente_id];
-    if (t.due_date && t.status !== 'done' && !(pr && (pr.status === 'concluded' || pr.status === 'cancelled')))
+    var vigente = !(pr && (pr.status === 'concluded' || pr.status === 'cancelled'));
+    if (vigente) arbol.push({ cliente: c ? c.name : 'Interno', nom: t.name || '(sin nombre)', due: String(t.due_date || '').slice(0, 10), hecha: t.status === 'done', pausa: t.status === 'on-hold', de: t.responsible_id, subs: (t.subtasks || []).filter(function (s) { return !s.unida; }) });
+    if (t.due_date && t.status !== 'done' && vigente)
       entregas.push({ de: t.responsible_id, dia: String(t.due_date).slice(0, 10), nom: t.name || '(sin nombre)', cliente: c ? c.name : 'Interno', pausa: t.status === 'on-hold' });
     (t.subtasks || []).forEach(function (s) {
       if (s.unida) return;
@@ -45,7 +47,7 @@ async function gestor() {
         nom: s.name || '(sin nombre)', cliente: c ? c.name : 'Interno', dur: Number(s.durMin) || 0, reg: Number(s.timeSpent) || 0, hecha: !!s.done });
     });
   });
-  return { staff: staff, acts: acts, entregas: entregas };
+  return { staff: staff, acts: acts, entregas: entregas, arbol: arbol };
 }
 function delDia(g, id, dia) {
   return g.acts.filter(function (a) { return a.de === id && a.dia === dia; })
@@ -133,6 +135,56 @@ function textoEntregas(g, hoy) {
     + bloque('Vencidas', ven.slice().reverse(), 120) + bloque('Vencen hoy', deHoy, 60) + bloque('Próximas', pro, 80)
     + '\nActividades agendadas hoy en total: ' + g.acts.filter(function (a) { return a.dia === hoy && nom[a.de]; }).length + '.';
 }
+
+var llano = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); };
+function buscaPersona(g, texto) {
+  var q = llano(texto), c = q ? g.staff.filter(function (p) { return llano(p.name) === q || llano(p.name).split(' ')[0] === q; }) : [];
+  return c.length === 1 ? c[0] : null;
+}
+/* pendientes tal cual están en el gestor: tarea → subtarea → sub-subtarea (no lo redacta la IA) */
+function textoDetalle(g, hoy, cliente, quien) {
+  var nom = {};
+  g.staff.forEach(function (p) { nom[p.id] = p.name.split(' ')[0]; });
+  var q = llano(cliente).replace(/\s+/g, ''), es = quien ? quien.id : '';
+  if (!q && !es) return '';
+  var suya = function (s) { return !es || s.personId === es || (s.team || []).indexOf(es) >= 0; };
+  var dia = function (d) { return d ? fecha(d).replace(/^(\S{3})\S*/, '$1') + (d.slice(0, 4) === hoy.slice(0, 4) ? '' : ' ' + d.slice(0, 4)) : ''; };
+  var sangria = function (n) { return '\u00a0'.repeat(n); };   // el chat no respeta espacios normales
+  var fila = function (s, marca, n) {
+    var cuando = dia(String(s.date || '').slice(0, 10)) + (/^\d\d:\d\d/.test(s.time || '') ? ' ' + s.time.slice(0, 5) : '');
+    return sangria(n) + marca + ' ' + (s.name || '(sin nombre)') + (cuando ? ' · ' + cuando : '') + (!es && nom[s.personId] ? ' · ' + nom[s.personId] : '') + (s.done ? ' ✓' : '');
+  };
+  var bloques = [], clientes = {};
+  g.arbol.forEach(function (t) {
+    if (q && llano(t.cliente).replace(/\s+/g, '').indexOf(q) < 0) return;
+    var abierta = function (s) { return !s.done && suya(s); };
+    var madres = t.subs.filter(function (s) { return !s.parentId || !t.subs.some(function (x) { return x.id === s.parentId; }); });
+    var lineas = [];
+    madres.forEach(function (m) {
+      var hijas = t.subs.filter(function (s) { return s.parentId === m.id && abierta(s); });
+      if (!abierta(m) && !hijas.length) return;
+      lineas.push(fila(m, '–', 3));
+      hijas.forEach(function (h) { lineas.push(fila(h, '·', 8)); });
+    });
+    if (!lineas.length && (t.hecha || (es && t.de !== es))) return;
+    clientes[t.cliente] = 1;
+    bloques.push({ cliente: t.cliente, due: t.due || '9999', txt: '▪️ ' + t.nom + (t.due ? ' · vence ' + dia(t.due) + (t.due < hoy && !t.hecha ? ' ⚠️ vencida' : '') : '') + (t.pausa ? ' (en pausa)' : '') + (!es && nom[t.de] ? ' · ' + nom[t.de] : '') + (lineas.length ? '\n' + lineas.join('\n') : '') });
+  });
+  var varios = Object.keys(clientes).length > 1;
+  var titulo = '📋 Pendientes' + (quien ? ' de ' + quien.name.split(' ')[0] : '') + (Object.keys(clientes).length === 1 ? ' en ' + Object.keys(clientes)[0] : '');
+  if (!bloques.length) return titulo + ': no encontré pendientes' + (cliente ? ' de «' + cliente + '»' : '') + '.';
+  var out = titulo, faltan = 0;
+  bloques.sort(function (a, b) { return (varios ? a.cliente.localeCompare(b.cliente) : 0) || a.due.localeCompare(b.due); }).forEach(function (x) {
+    var trozo = '\n\n' + (varios ? '[' + x.cliente + '] ' : '') + x.txt;
+    if (out.length + trozo.length > 12000) faltan++; else out += trozo;
+  });
+  return out + (faltan ? '\n\n(Faltan ' + faltan + ' tareas: pídelo por cliente.)' : '');
+}
+var PIDE_DETALLE = 'Si piden el detalle de pendientes (tareas, subtareas, «santo y seña») de un cliente o de una persona, NO los enlistes tú ni los resumas: llena "detalle" con {"cliente":"","persona":""} y en "respuesta" pon solo una frase corta; el sistema pega debajo la lista exacta.\n';
+var conDetalle = function (j, g, hoy, quien) {
+  var d = j.detalle, extra = d && typeof d === 'object' ? textoDetalle(g, hoy, String(d.cliente || ''), quien || buscaPersona(g, d.persona)) : '';
+  return String(j.respuesta || '') + (extra ? '\n\n' + extra : '');
+};
 
 /* ---------- reporte del equipo (solo ayer) ---------- */
 function textoEquipo(g, ahora) {
@@ -296,11 +348,11 @@ async function platicarPersona(b, ahora, uid) {
     + 'Quien te habla es ' + yo.name + ', integrante del equipo (no es Dirección): aplica el trato operativo.\n'
     + 'Solo tienes SUS actividades, tiempos y entregas. Si pregunta por otra persona o por análisis del equipo, di que eso lo ve Dirección. No opines de compañeros. Nada de finanzas ni contraseñas; no puedes cambiar datos.\n'
     + 'Si quiere avisarle algo a ' + (jefe ? jefe.name.split(' ')[0] : 'Dirección') + ', pon en "mensaje" el aviso tal como lo diría esa persona y explica que al tocar Enviar le llega. Tú no envías nada.\n'
-    + 'Contesta en JSON: {"respuesta":"lo que le dices","mensaje":"aviso para Dirección o vacío"}.\n'
+    + PIDE_DETALLE + 'Contesta en JSON: {"respuesta":"lo que le dices","mensaje":"aviso para Dirección o vacío","detalle":null}.\n'
     + '\n' + textoHoyEquipo(g, hoy, true).replace('El equipo hoy', 'Tu día de hoy') + '\n\nAyer:\n' + (deAyer || 'Sin actividades.')
     + '\n\n' + textoProximo(g, hoy, 60) + '\n\n' + textoEntregas(g, hoy);
   var j = await conversar(sistema, b), aviso = String(j.mensaje || '');
-  return { respuesta: String(j.respuesta || ''), mensaje: aviso, regla: '', paraId: aviso ? PARA : '', para: aviso ? (jefe ? jefe.name : 'Dirección') : '' };
+  return { respuesta: conDetalle(j, todo, hoy, yo), mensaje: aviso, regla: '', paraId: aviso ? PARA : '', para: aviso ? (jefe ? jefe.name : 'Dirección') : '' };
 }
 
 async function platicar(b, ahora) {
@@ -326,16 +378,16 @@ async function platicar(b, ahora) {
     + 'Puedes ayudar a planear (días más libres, quién está cargado), pero no creas ni mueves actividades.\n'
     + 'Solo hablas de actividades, tiempos, pendientes, clientes y proyectos, y SOLO con los datos de abajo; si no están, dilo. No das finanzas ni contraseñas y no puedes cambiar datos.\n'
     + 'Cuando te pidan un mensaje para alguien, redáctalo en voz de Arya (saluda diciendo «soy Arya»), amable, con el párrafo de acción al final separado por una línea en blanco. Tú no envías nada: Dirección revisa y envía.\n'
-    + 'Contesta en JSON: {"respuesta":"lo que le dices a Dirección","para":"nombre de la persona o vacío","mensaje":"borrador del mensaje o vacío","regla":"preferencia nueva o vacío"}.\n'
+    + 'Contesta en JSON: {"respuesta":"lo que le dices a Dirección","para":"nombre de la persona o vacío","mensaje":"borrador del mensaje o vacío","regla":"preferencia nueva o vacío","detalle":null}.\n'
+    + PIDE_DETALLE
     + 'Si Dirección pide algo sobre cómo quiere que respondas o redactes de aquí en adelante, cúmplelo y ponlo en "regla" como una instrucción corta (sin nombres de clientes ni datos). No la repitas si ya está abajo. Tú no la guardas: Dirección confirma.\n'
     + (reglas.length ? '\nREGLAS QUE DIRECCIÓN TE HA PUESTO (cúmplelas; si dos se contradicen, gana la de más abajo):\n' + reglas.join('\n') + '\n' : '')
     + (ejemplos.length ? '\nMensajes que a Dirección le gustaron (imita su estilo):\n' + ejemplos.map(function (m) { return '---\n' + m.texto; }).join('\n') + '\n' : '')
     + '\nEQUIPO: ' + g.staff.map(function (p) { return p.name; }).join(', ')
     + '\n\n' + textoEquipo(g, ahora) + '\n\nDetalle de actividades de ayer:\n' + detalle + '\n\n' + textoHoyEquipo(g, hoy, true) + '\n\n' + textoProximo(g, hoy, 60) + '\n\n' + textoEntregas(g, hoy);
   var j = await conversar(sistema, b);
-  var llano = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); };
-  var q = llano(j.para), cand = q ? g.staff.filter(function (p) { return llano(p.name) === q || llano(p.name).split(' ')[0] === q; }) : [];
-  return { respuesta: String(j.respuesta || ''), mensaje: String(j.mensaje || ''), regla: String(j.regla || ''), paraId: cand.length === 1 ? cand[0].id : '', para: cand.length === 1 ? cand[0].name : String(j.para || '') };
+  var cand = buscaPersona(g, j.para);
+  return { respuesta: conDetalle(j, g, hoy), mensaje: String(j.mensaje || ''), regla: String(j.regla || ''), paraId: cand ? cand.id : '', para: cand ? cand.name : String(j.para || '') };
 }
 
 /* ---------- entrada ---------- */

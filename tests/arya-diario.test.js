@@ -219,3 +219,25 @@ test('Tope de 30 al día, avisos a Dirección y pláticas separadas por persona'
   assert.deepStrictEqual((await p.llamar({action:'platica_leer',pase})).body.platicas.map(x=>x.id),['p1']);
   assert.ok(p.urls.some(u=>/arya_platica\?.*persona=eq\.a&/.test(u)));
 });
+
+const ARBOL=[
+  {id:'n',proyecto_id:'p',name:'Procesos',due_date:'2027-01-05',status:'to-do',responsible_id:'a',subtasks:[
+    {id:'m',name:'Mapear compras',personId:'a',date:'2027-01-13'},
+    {id:'h',parentId:'m',name:'Entrevistar almacén',personId:'a',date:'2027-01-14',time:'10:00'},
+    {id:'y',parentId:'m',name:'Ya quedó',personId:'a',done:true},
+    {id:'o',name:'De Beto',personId:'b'}]},
+  {id:'q',proyecto_id:'p',name:'Cerrada',status:'done',responsible_id:'a',subtasks:[{id:'q1',name:'vieja',personId:'a',done:true}]},
+];
+test('El detalle de pendientes sale exacto: tarea, subtarea y sub-subtarea, solo de esa persona',async()=>{
+  const p=arya({key:'x',tareas:ARBOL,ia:JSON.stringify({respuesta:'Va completo:',detalle:{cliente:'acme',persona:'Ana'}})});
+  const r=(await p.llamar({action:'platicar',texto:'santo y seña de Ana en Acme',ahora:'2027-01-12T09:00:00-06:00'},'clave')).body.respuesta;
+  assert.match(r,/^Va completo:\n\n📋 Pendientes de Ana en Acme/);
+  assert.match(r,/▪️ Procesos · vence mar 5 ene ⚠️ vencida\n\u00a0+– Mapear compras · mié 13 ene\n\u00a0+· Entrevistar almacén · jue 14 ene 10:00/);
+  assert.doesNotMatch(r,/Ya quedó|De Beto|Cerrada|vieja/);
+  assert.match(p.aIA[0].messages[0].content,/"detalle"/);
+});
+test('Alguien del equipo solo puede sacar su propio detalle',async()=>{
+  const p=arya({key:'x',tareas:ARBOL,ia:JSON.stringify({respuesta:'Va:',detalle:{cliente:'Acme',persona:'Beto'}})}); const pase=await entrar(p);
+  const r=(await p.llamar({action:'platicar',texto:'detalle de Beto',pase})).body.respuesta;
+  assert.match(r,/Mapear compras/); assert.doesNotMatch(r,/De Beto/);
+});
