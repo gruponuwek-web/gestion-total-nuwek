@@ -1,11 +1,11 @@
 const test=require('node:test');
 const assert=require('node:assert');
-const {rjdbFilas,rjdbCambios,rjdbLeer}=require('../registro-jornada/db-equipo.js');
+const {rjdbFilas,rjdbCambios,rjdbLeer,rjdbBase,rjdbRevivir}=require('../registro-jornada/db-equipo.js');
 
 const base=()=>({
   turnos:[{id:'t1',nombre:'Oficina',tipo:'Diurno',zona:'x',dias:{L:{ent:'09:00'}}}],
   personas:[{pid:'u1',jefePid:null,checa:'normal',turno:'t1',recesoOn:true,receso:30}],
-  vacaciones:[],ho:{u1:[]},reglas:{tol:10}
+  vacaciones:[],ho:{u1:[]},reglas:{tol:10},docs:[]
 });
 const cambios=(antes,ahora,enBase=['t1'])=>rjdbCambios(rjdbFilas(antes),rjdbFilas(ahora),new Set(enBase));
 
@@ -55,4 +55,31 @@ test('lo leído de la base se entiende igual que en pantalla',()=>{
   assert.deepStrictEqual(l.personas.u1,{jefePid:'u2',checa:'campo',turno:'t1',recesoOn:false,receso:15});
   assert.deepStrictEqual(l.ho.u1,['2027-01-30','2027-01-31','2027-02-01']);
   assert.deepStrictEqual(l.reglas,{tol:5});
+});
+
+const doc=(col,id,data)=>({col,id,pid:null,data});
+
+test('un documento nuevo se sube y uno quitado se borra',()=>{
+  const a=base(); a.docs=[doc('campo','c1',{lugar:'A'})];
+  const b=base(); b.docs=[doc('campo','c2',{lugar:'B'})];
+  const [c]=cambios(a,b);
+  assert.strictEqual(c.tabla,'jornada_docs');
+  assert.deepStrictEqual(c.upsert.map(r=>[r.coleccion,r.id,r.data.lugar]),[['campo','c2','B']]);
+  assert.deepStrictEqual(c.borrar,['campo|c1']);
+});
+
+test('lo que solo estaba en este navegador se sube al cargar; lo ajeno no se borra',()=>{
+  const x=base(); x.docs=[doc('domicilio','u1',[{n:'Casa'}]),doc('config','cfg',{a:1})];
+  const enBase=base(); enBase.docs=[doc('config','cfg',{a:1}),doc('campo','de-otro',{})];
+  const antes=rjdbBase(rjdbFilas(x),rjdbFilas(enBase));
+  const c=rjdbCambios(antes,rjdbFilas(x),new Set(['t1']));
+  assert.strictEqual(c.length,1);
+  assert.deepStrictEqual(c[0].upsert.map(r=>r.coleccion),['domicilio']);
+  assert.deepStrictEqual(c[0].borrar,[]);
+});
+
+test('las fechas vuelven como fecha',()=>{
+  const v=rjdbRevivir({ts:'2026-12-29T15:00:00.000Z',hist:[{t:'2026-12-29T15:00:00.000Z'}],dia:'2026-12-29'});
+  assert.ok(v.ts instanceof Date && v.hist[0].t instanceof Date);
+  assert.strictEqual(v.dia,'2026-12-29');
 });

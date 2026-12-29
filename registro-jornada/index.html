@@ -934,7 +934,7 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 <div id="toasts"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="../js/core/supabase-config.js"></script>
-<script src="db-equipo.js?v=20261229h"></script>
+<script src="db-equipo.js?v=20261229i"></script>
 <script>
 /* ============ utilidades ============ */
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -1124,23 +1124,15 @@ function hoy(id){
 /* Puente listo para Supabase (tablas sql/jornadas.sql: jornadas y jornada_lugares) */
 async function rjLoadFromSupabase(){
  try{
-  const client=window.sb||(window.parent&&window.parent.sb);
-  if(!client||typeof client.from!=='function') return;
+  const client=typeof sb!=='undefined'?sb:null;
+  if(!CON_CATALOGO||!client) return;
   const desde=ymd(new Date(Date.now()-31*86400000));
   const [jRes,lRes]=await Promise.all([
    client.from('jornadas').select('*').gte('fecha',desde).order('fecha',{ascending:false}),
    client.from('jornada_lugares').select('*').eq('activo',true)
   ]);
   if(jRes&&Array.isArray(jRes.data)){
-   const staff=(window.parent&&window.parent.store&&window.parent.store.d&&window.parent.store.d.staff)||[];
-   const mapEmp=pid=>{
-    if(E(pid)) return pid;
-    const st=staff.find(u=>u.id===pid);
-    if(!st||!st.name) return null;
-    const fn=st.name.trim().toLowerCase().split(/s+/)[0];
-    const found=EMPS.find(e=>e.nombre.toLowerCase().includes(fn));
-    return found?found.id:null;
-   };
+   const mapEmp=pid=>{const e=EMPS.find(x=>x.cat&&x.cat.id===pid);return e?e.id:null};
    const recs=[], wAll={};
    jRes.data.forEach(r=>{
     const empId=mapEmp(r.persona_id); if(!empId) return;

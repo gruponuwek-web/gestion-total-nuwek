@@ -1,6 +1,8 @@
 /* ============================================================
    Jornadas ↔ Supabase · bloque 1 (ver sql/jornadas-equipo.sql)
    Turnos, jefe/quién checa/turno/receso, vacaciones, home office y reglas.
+   Todo lo demás (geocercas, domicilios, celulares, incidencias, firmas, auditoría…)
+   va como documentos en jornada_docs (sql/jornadas-todo.sql).
    Se guarda por comparación: después de cada render se escribe solo lo que cambió.
    Solo se conecta dentro del portal (con las personas de Catálogos);
    la página abierta sola nunca lee ni escribe en la base.
@@ -23,13 +25,28 @@ function rjdbFilas(x){
   Object.entries(x.ho).forEach(([pid,dias])=>dias.forEach(d=>{const id=`ho_${pid}_${d}`;
     f.jornada_ausencias.set(id,{id,persona_id:pid,tipo:'home',desde:d,hasta:d,estado:'aprobada',etapa:'',motivo:''})}));
   f.jornada_reglas.set('global',{id:'global',data:x.reglas});
+  f.jornada_docs=new Map();
+  (x.docs||[]).forEach(d=>f.jornada_docs.set(d.col+'|'+d.id,{coleccion:d.col,id:String(d.id),persona_id:d.pid||null,data:JSON.parse(JSON.stringify(d.data))}));
   return f;
+}
+
+/* documentos ya guardados = los de la pantalla que la base también tiene; el resto se sube, y lo ajeno nunca se borra */
+function rjdbBase(pantalla,enBase){
+  return Object.assign({},pantalla,{jornada_docs:new Map([...pantalla.jornada_docs].filter(([k])=>enBase.jornada_docs.has(k)))});
+}
+
+const RJ_ISO=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/;
+function rjdbRevivir(v){
+  if(typeof v==='string')return RJ_ISO.test(v)?new Date(v):v;
+  if(Array.isArray(v))return v.map(rjdbRevivir);
+  if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,rjdbRevivir(x)]));
+  return v;
 }
 
 /* qué hay que escribir para pasar de "antes" a "ahora"; enBase = turnos que la base ya tiene */
 function rjdbCambios(antes,ahora,enBase){
   const por={};
-  Object.keys(RJ_TABLAS).forEach(t=>{
+  [...Object.keys(RJ_TABLAS),'jornada_docs'].forEach(t=>{
     const upsert=[],borrar=[];
     ahora[t].forEach((r,k)=>{if(JSON.stringify(antes[t].get(k))!==JSON.stringify(r))upsert.push(r)});
     if(t!=='jornada_persona')antes[t].forEach((r,k)=>{if(!ahora[t].has(k))borrar.push(k)});
@@ -52,7 +69,7 @@ function rjdbLeer(d){
   return{turnos:d.jornada_turnos||[],personas,vacaciones,ho,reglas:(g&&g.data)||{}};
 }
 
-if(typeof module!=='undefined')module.exports={rjdbFilas,rjdbCambios,rjdbLeer};
+if(typeof module!=='undefined')module.exports={rjdbFilas,rjdbCambios,rjdbLeer,rjdbBase,rjdbRevivir};
 
 /* ---------------- unión con la pantalla ---------------- */
 if(typeof window!=='undefined'&&typeof document!=='undefined'){
@@ -60,7 +77,58 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
   const pidDe=id=>{const e=id&&E(id);return e&&e.cat?e.cat.id:null};
   const ligados=()=>ALLP().filter(e=>e.cat);
 
+  let hayDocs=false, enDocs=new Set();
+  const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  const pidEmp=id=>{const e=id&&E(id);return e&&e.cat?e.cat.id:null};
+  /* listas que viven en S: nombre del documento → propiedad */
+  const LISTAS={bitacora:'log',intento:'intentos',celular_solicitud:'devReqs',lugar_solicitud:'hoReqs',campo:'campoAsig',ajuste:'ajustes',aviso:'wAvisos',reporte:'repHist',invitacion:'invites'};
+  const MAPAS={firma_semana:'firmasSem',campo_validado:'campoVal',receso_retiro:'retiros',receso_devuelto:'recDev',receso_asignado:'recAsig'};
+  const PERIODOS=['sem','quin','mes'];
+
+  function documentos(){
+    if(!hayDocs)return [];
+    const d=[],pon=(col,id,data,emp)=>{if(data!==undefined&&data!==null)d.push({col,id,pid:pidEmp(emp),data})};
+    Object.entries(LISTAS).forEach(([col,k])=>(S[k]||[]).forEach(x=>{if(!x.id&&!x._id)x._id=nuevoId();pon(col,x.id||x._id,x,x.emp)}));
+    Object.entries(MAPAS).forEach(([col,k])=>Object.entries(S[k]||{}).forEach(([id,v])=>pon(col,id,v,id)));
+    PERIODOS.forEach(per=>Object.entries((S.cortesP||{})[per]||{}).forEach(([emp,c])=>{
+      if(c.estado==='pendiente'&&!(c.hist||[]).length&&!enDocs.has(`corte|${per}_${emp}`))return; pon('corte',per+'_'+emp,c,emp)}));
+    S.reqs.forEach(r=>{if(r.tipo!=='Vacaciones')pon('solicitud',r.id,r,r.emp);
+      else if((r.hist||[]).length||(r.msgs||[]).length)pon('vacaciones_detalle',r.id,{hist:r.hist,msgs:r.msgs,ts:r.ts},r.emp)});
+    PLACES.forEach(p=>pon('geocerca',p.id,p));
+    ligados().forEach(e=>{const pid=e.cat.id;
+      if(e.rol!=='Trabajador'||(e.lugares||[]).join()!=='p1'||enDocs.has('persona|'+pid))pon('persona',pid,{rol:e.rol,lugares:e.lugares},e.id);
+      if((e.hoLocs||[]).length||enDocs.has('domicilio|'+pid))pon('domicilio',pid,e.hoLocs||[],e.id);
+      if((e.cel&&e.cel.modelo!=='Pendiente')||enDocs.has('celular|'+pid))pon('celular',pid,e.cel,e.id);
+      const acc=(S.inv||{})[e.id]; if(acc&&(acc.est!=='activo'||(acc.hist||[]).length)||enDocs.has('acceso|'+pid))pon('acceso',pid,acc,e.id);
+    });
+    pon('config','cfg',S.cfg);
+    return d;
+  }
+
+  function aplicarDocs(filas){
+    const por={};
+    filas.forEach(r=>{(por[r.coleccion]=por[r.coleccion]||{})[r.id]=rjdbRevivir(r.data)});
+    const de=col=>por[col]||{};
+    if(de('config').cfg)Object.assign(S.cfg,de('config').cfg);
+    Object.entries(LISTAS).forEach(([col,k])=>{const enBase=Object.values(de(col)),ids=new Set(enBase.map(x=>x.id||x._id));
+      S[k]=[...(S[k]||[]).filter(x=>!ids.has(x.id||x._id)),...enBase].sort((a,b)=>(k==='ajustes'?1:-1)*((a.ts||0)-(b.ts||0)))});
+    Object.entries(MAPAS).forEach(([col,k])=>{S[k]=Object.assign(S[k]||{},de(col))});
+    Object.entries(de('corte')).forEach(([id,c])=>{const i=id.indexOf('_'),per=id.slice(0,i);if(S.cortesP[per])S.cortesP[per][id.slice(i+1)]=c});
+    const sol=Object.values(de('solicitud'));
+    S.reqs=[...S.reqs.filter(r=>!de('solicitud')[r.id]),...sol];
+    S.reqs.forEach(r=>{const x=de('vacaciones_detalle')[r.id];if(r.tipo==='Vacaciones'&&x){r.hist=x.hist||[];r.msgs=x.msgs||[];if(x.ts)r.ts=x.ts}});
+    const geo=Object.values(de('geocerca'));
+    if(geo.length)PLACES.splice(0,PLACES.length,...geo.sort((a,b)=>(a.tipo==='Oficina'?0:1)-(b.tipo==='Oficina'?0:1)));
+    ligados().forEach(e=>{const pid=e.cat.id,p=de('persona')[pid];
+      if(p){e.rol=p.rol||e.rol;e.lugares=p.lugares||e.lugares}
+      if(de('domicilio')[pid])e.hoLocs=de('domicilio')[pid];
+      if(de('celular')[pid])e.cel=de('celular')[pid];
+      if(de('acceso')[pid])S.inv[e.id]=de('acceso')[pid];
+    });
+  }
+
   const estado=()=>({
+    docs:documentos(),
     turnos:TURNOS,
     personas:ligados().map(e=>({pid:e.cat.id,jefePid:pidDe(e.jefe),checa:e.checa,turno:e.turno,recesoOn:e.recesoOn,receso:e.receso})),
     vacaciones:S.reqs.filter(r=>r.tipo==='Vacaciones'&&pidDe(r.emp)).map(r=>({id:r.id,pid:pidDe(r.emp),fecha:r.fecha,fin:r.fin,stage:r.stage,motivo:r.motivo})),
@@ -89,6 +157,12 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
   }
 
   async function escribir(c){
+    if(c.tabla==='jornada_docs'){
+      if(c.upsert.length){const {error}=await sb.from(c.tabla).upsert(c.upsert.map(r=>Object.assign({updated_at:new Date().toISOString()},r)));if(error)throw error}
+      const porCol={};c.borrar.forEach(k=>{const i=k.indexOf('|');(porCol[k.slice(0,i)]=porCol[k.slice(0,i)]||[]).push(k.slice(i+1))});
+      for(const [col,ids] of Object.entries(porCol)){const {error}=await sb.from(c.tabla).delete().eq('coleccion',col).in('id',ids);if(error)throw error}
+      return;
+    }
     const llave=RJ_TABLAS[c.tabla];
     if(c.upsert.length){
       const filas=c.upsert.map(r=>c.tabla==='jornada_ausencias'?r:Object.assign({updated_at:new Date().toISOString()},r));
@@ -108,7 +182,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
       const ahora=copia(rjdbFilas(estado()));
       for(const c of rjdbCambios(base,ahora,enBase)){
         await escribir(c);
-        c.upsert.forEach(r=>base[c.tabla].set(r[RJ_TABLAS[c.tabla]],r));
+        c.upsert.forEach(r=>{const k=c.tabla==='jornada_docs'?r.coleccion+'|'+r.id:r[RJ_TABLAS[c.tabla]];base[c.tabla].set(k,r);if(c.tabla==='jornada_docs')enDocs.add(k)});
         c.borrar.forEach(k=>base[c.tabla].delete(k));
         if(c.tabla==='jornada_turnos'){c.upsert.forEach(r=>enBase.add(r.id));c.borrar.forEach(k=>enBase.delete(k))}
       }
@@ -128,11 +202,19 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
       await Promise.all(Object.entries(RJ_TABLAS).map(async([t,llave])=>{d[t]=await sbAll(()=>sb.from(t).select('*').order(llave))}));
       const leido=rjdbLeer(d);
       aplicar(leido);
+      /* los documentos van aparte: si falta correr sql/jornadas-todo.sql, lo demás sigue guardando */
+      let filas=[];
+      try{filas=await sbAll(()=>sb.from('jornada_docs').select('*').order('coleccion').order('id'));hayDocs=true}
+      catch(e){hayDocs=false;console.warn('jornada_docs:',e&&e.message||e);toast('Falta correr jornadas-todo.sql: celulares, domicilios e incidencias aún no se guardan.')}
+      enDocs=new Set(filas.map(r=>r.coleccion+'|'+r.id));
+      if(hayDocs)aplicarDocs(filas);
       enBase=new Set(leido.turnos.map(t=>t.id));
       if(window.fijarUsuarios)fijarUsuarios();
-      base=copia(rjdbFilas(estado()));
+      const pantalla=copia(rjdbFilas(estado()));
+      base=rjdbBase(pantalla,{jornada_docs:new Map([...enDocs].map(k=>[k,1]))});
       /* los turnos que la base no tiene se escriben hasta que alguien los use o los cambie */
       render();
+      if(!window.__rjReloj)window.__rjReloj=setInterval(()=>window.rjdbGuardar(),4000);
     }catch(e){
       console.warn('rjdbIniciar:',e&&e.message||e);
       toast('No se pudo leer la base: los cambios no se guardarán.');
