@@ -174,7 +174,7 @@ test('chBrief separa citas, actividades, atrasado, sábado y siguiente día háb
 test('chCmdSuggest: comandos al escribir / y personas después de /pendientes', () => {
   const p = [{ id: 'a', name: 'Jaime' }, { id: 'b', name: 'Daniel' }];
   const t = v => C.chCmdSuggest(v, p).map(x => x.text);
-  assert.deepStrictEqual(t('/'), ['/daily', '/bt', '/now', '/pendientes ', '/encargos']);
+  assert.deepStrictEqual(t('/'), ['/daily', '/bt', '/now', '/pendientes ', '/encargos', '/equipo']);
   assert.deepStrictEqual(t('/p'), ['/pendientes ']);
   assert.deepStrictEqual(t('/BT'), ['/bt']);
   assert.deepStrictEqual(t('/pendientes '), ['/pendientes', '/pendientes Jaime', '/pendientes Daniel']);

@@ -145,3 +145,9 @@ test('Al platicar, Arya ve lo que viene (60 días), por fecha, sin lo de despué
   assert.match(s,/viernes 15 ene\n  Beto: Entrega · Acme\nmiércoles 20 ene\n  Ana: 11:00–12:00 · Expo cliente · Acme/);
   assert.doesNotMatch(s,/Muy lejos/);
 });
+
+test('/equipo devuelve el reporte de ayer tal cual, sin IA, y pregunta a quién avisar',async()=>{
+  const p=arya({key:'x'}); const r=await p.llamar({action:'platicar',texto:' /Equipo ',ahora:'2027-01-12T09:00:00-06:00'},'clave');
+  assert.match(r.body.respuesta,/Equipo — ayer lunes 11 ene[\s\S]*Alertas[\s\S]*¿A quién le mando mensaje/);
+  assert.strictEqual(p.aIA.length,0);
+});

@@ -24,7 +24,7 @@ function chPlatPinta(r){
   if(r.regla){
     h+='<div class="ch-borrador">'+(r.reglaOk?'<small>✓ Regla guardada: '+chEsc(r.regla)+'</small>':'<b>¿Guardo esta regla?</b><p>'+chEsc(r.regla)+'</p><div><button type="button" class="ch-ok" data-a="pl-rule" data-id="'+r.id+'">Guardar</button> <button type="button" data-a="pl-norule" data-id="'+r.id+'">No</button></div>')+'</div>';
   }
-  r.html=h; chRenderLog(true);
+  r.html=h; chRenderLog(true); if(typeof mvLog==='function') mvLog(true);   // en el celular el chat se pinta aparte
 }
 async function chPlaticar(texto){
   const historial=[];
