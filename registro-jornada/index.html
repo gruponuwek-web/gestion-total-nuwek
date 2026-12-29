@@ -808,6 +808,17 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-ficha{min-height:0!important;padding:14px 20px}
 .nwk-quienes{display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .nwk-cab{padding:14px 20px}
+.nwk-liga{background:none;border:0;padding:4px 0 0;font:inherit;font-size:12.5px;font-weight:700;color:#2b5fc0;cursor:pointer}
+.tabs2.nwk-ftabs{align-items:center}
+.tabs2.nwk-ftabs .nwk-per button{border-bottom:0;margin:0;padding:0}
+.tabs2.nwk-ftabs .nwk-per .nwk-per-hoy{padding:0 4px}
+.nwk-slot{display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.nwk-slot:last-child{border-bottom:0}
+.nwk-slot.on{background:#fdf6e3;border-radius:8px}
+.nwk-slot .n{flex:0 0 24px;height:24px;border-radius:50%;background:#eef1ee;display:grid;place-items:center;font-size:12px;font-weight:700}
+.nwk-cel{display:flex;gap:18px;align-items:flex-start}
+.nwk-cel .ico{flex:0 0 72px;height:112px;border-radius:14px;background:#223c36;color:#fff;display:grid;place-items:center}
+.nwk-cel .kv{margin-top:14px}
 .nwk-quienes b{font:700 .95rem 'Inter',system-ui,sans-serif;color:#223c36}
 .nwk-detalle{padding-top:12px}
 .nwk-ficha .semfrow{border-top:0;padding:7px 0}
@@ -1006,8 +1017,8 @@ let CON_CATALOGO=false;
 try{CON_CATALOGO=ligarCatalogo(window.parent!==window&&window.parent.rjStaff&&window.parent.rjStaff())}catch(_){}
 /* jefe directo y quién checa: se capturan en Jornadas */
 const CHECA={normal:'Normal',campo:'De campo',no:'No checa'};
-ALLP().forEach(e=>e.checa=e.checa||'normal');
-(function(){try{const m=JSON.parse(localStorage.getItem('rj_persona_v1')||'{}');ALLP().forEach(e=>{const x=m[e.id];if(!x)return;['jefe','checa','rol','turno','recesoOn','lugares','campo'].forEach(k=>{if(k in x)e[k]=x[k]});if(!CHECA[e.checa])e.checa='normal';applyTurno(e)})}catch(_){}})();
+ALLP().forEach(e=>{e.checa=e.checa||(e.campo?'campo':'normal');e.campo=e.checa==='campo'});
+(function(){try{const m=JSON.parse(localStorage.getItem('rj_persona_v1')||'{}');ALLP().forEach(e=>{const x=m[e.id];if(!x)return;['jefe','checa','rol','turno','recesoOn','lugares','campo'].forEach(k=>{if(k in x)e[k]=x[k]});if(!CHECA[e.checa])e.checa='normal';e.campo=e.checa==='campo';applyTurno(e)})}catch(_){}})();
 const PERSONA=['jefe','checa','rol','turno','recesoOn','lugares','campo'];
 function personaEditar(id){const e=E(id);S.perEdit=Object.assign({id},JSON.parse(JSON.stringify(Object.fromEntries(PERSONA.map(k=>[k,e[k]??null])))));render()}
 function personaCancelar(){S.perEdit=null;render()}
@@ -1015,7 +1026,7 @@ function personaLugar(p,on){const d=S.perEdit;d.lugares=on?[...new Set([...d.lug
 function personaGuardar(){
  const d=S.perEdit,e=E(d.id),NOM={jefe:'jefe directo',checa:'quién checa',rol:'rol',turno:'turno',recesoOn:'receso',lugares:'lugares',campo:'salida a campo'};
  const ver=(k,v)=>k==='jefe'?(v?E(v).nombre:'sin jefe'):k==='checa'?CHECA[v]:k==='turno'?(T(v)||{}).nombre:k==='lugares'?v.map(p=>(PLACES.find(x=>x.id===p)||{}).nombre).join(', '):typeof v==='boolean'?(v?'sí':'no'):v;
- d.jefe=d.jefe||null;
+ d.jefe=d.jefe||null; d.campo=d.checa==='campo';
  const dif=PERSONA.filter(k=>JSON.stringify(e[k]??null)!==JSON.stringify(d[k])).map(k=>`${NOM[k]}: ${ver(k,e[k])} → ${ver(k,d[k])}`);
  PERSONA.forEach(k=>e[k]=d[k]); applyTurno(e);
  try{const m=JSON.parse(localStorage.getItem('rj_persona_v1')||'{}');m[e.id]=Object.fromEntries(PERSONA.map(k=>[k,e[k]]));localStorage.setItem('rj_persona_v1',JSON.stringify(m))}catch(_){}
@@ -1035,12 +1046,11 @@ function fichaTrabajo(e){
   ['Quién checa',d?sel('checa',Object.entries(CHECA)):CHECA[e.checa]],
   ['Jefe directo',d?sel('jefe',[['','Sin jefe (va directo a RH)'],...jefes.map(x=>[x.id,x.nombre])]):e.jefe?esc(E(e.jefe).nombre):'Sin jefe (va directo a RH)'],
   ['Turno',d?sel('turno',TURNOS.map(x=>[x.id,x.nombre]),'render()'):t?esc(t.nombre):'—'],
-  ['Horario del turno',horario],
+  ['Horario del turno',horario+(!d&&t?`<br><button class="nwk-liga" onclick="turnoDlg('${t.id}')">✎ Editar este turno (${EMPS.filter(x=>x.turno===t.id).length} personas)</button>`:'')],
   ['Tiene receso',d?sino('recesoOn'):e.recesoOn?'Sí, '+e.receso+' min':'No'],
-  ['Puede salir a campo',d?sino('campo'):e.campo?'Sí':'No'],
-  ['Lugares donde checa',lugares],
+  ['Lugares donde checa',lugares+(!d&&S.role==='admin'?`<br><button class="nwk-liga" onclick="go('geocercas')">✎ Administrar lugares</button>`:'')],
   ['Rol en el sistema',d?sel('rol',['Trabajador','Jefe directo','RH','Administrador'].map(x=>[x,x])):e.rol]])}
-  <div class="small mut" style="margin-top:12px">Las horas se cambian en Turnos y horarios; la tolerancia, en Reglas de horario.</div></div>`;
+  <div class="small mut" style="margin-top:12px"><b>De campo</b> puede salir a visitar clientes. Los lugares se dan de alta en Geocercas; la tolerancia, en Reglas de horario.</div></div>`;
 }
 const av=(e,s=38)=>`<div class="av" style="background:${e.col}${e.foto?` url('${String(e.foto).replace(/['"]/g,'%27')}') center/cover`:''};width:${s}px;height:${s}px;font-size:${s/3}px">${e.foto?'':ini(e.nombre)}</div>`;
 
@@ -2806,18 +2816,36 @@ function vEmps(){
  ${ALLP().map(e=>`<tr class="click" onclick="ficha('${e.id}')"><td><div class="row" style="flex-wrap:nowrap;gap:10px">${av(e,36)}<b>${esc(e.nombre)}</b></div></td><td><span class="badge ${e.rol==='RH'?'b-green':e.rol==='Jefe directo'?'b-blue':'b-gray'}">${e.rol}</span></td><td>${invCell(e.id)}</td></tr>`).join('')}</table></div>`;
 }
 function ficha(id,tab){S.empSel=id;S.empTab=tab||'empleo';S.aView=S.role==='jefe'?S.aView:'ficha';if(S.role==='jefe'){S.repOut={k:'asis',modo:'det',a:'2026-11-16',b:'2026-11-30',agr:'area',emp:id,ts:now(),quien:curUser().nombre};S.repCat='pers';S.aView='firmas'}render();window.scrollTo(0,0)}
+function hoEditarLoc(i){const l=E(S.selHO).hoLocs[i];if(!l)return;const ll=rjLlOf(l);S.hoCand={idx:i,n:l.n,dir:l.dir||l.n,x:l.x,y:l.y,lat:ll.lat,lng:ll.lng};render();setTimeout(()=>rjEnfocar(ll.lat,ll.lng,l.n,l.dir),350)}
+function hoAgregar(){S.hoCand=null;render();const q=document.getElementById('hoq');if(q){q.scrollIntoView({block:'center'});q.focus()}}
+const fichaMes=()=>S.fichaMes||TODAY.slice(0,7);
+function fichaMesIr(n){S.fichaMes=n?mesMas(fichaMes(),n):null;render()}
+function fichaAsis(e){
+ const m=fichaMes(),rs=S.recs.filter(r=>r.emp===e.id&&r.f.startsWith(m)).sort((a,b)=>a.f<b.f?-1:1);
+ return `<div class="card" style="overflow:auto"><table><tr><th>Día</th><th>Modalidad</th><th>Entrada</th><th>Comida</th><th>Regreso</th><th>Receso</th><th>Salida</th><th>Horas</th></tr>${rs.map(r=>`<tr><td>${fDia(r.f)}</td><td>${r.modo==='campo'?'<span class="badge b-purple">Campo</span>':r.modo==='home'?'<span class="badge b-blue">Home office</span>':'Oficina'}</td><td>${m2h(r.ent)}</td><td>${m2h(r.ci)}</td><td>${m2h(r.cf)}</td><td>${r.rec} min</td><td>${m2h(r.sal)}</td><td><b>${m2h(recHoras(r))}</b></td></tr>`).join('')||`<tr><td colspan="8" class="mut" style="text-align:center;padding:24px">Sin registros en ${MESL[+m.slice(5)-1]} ${m.slice(0,4)}.</td></tr>`}</table></div>`}
+function fichaUbic(e){
+ const {cand,pendE,pins,circles,alta}=hoUbic(e);
+ const fila=i=>{const l=e.hoLocs[i];return `<div class="nwk-slot${cand&&cand.idx===i?' on':''}"><span class="n">${i+1}</span>${l?`<div class="grow" style="min-width:0"><b>${esc(l.n)}</b><div class="small mut">${l.dir?esc(l.dir):'Sin dirección'}</div></div><button class="btn sm" onclick="hoVer(${i})">${ic('map',13)} Ver</button><button class="btn sm" onclick="hoEditarLoc(${i})">✎ Editar</button><button class="btn sm red" onclick="hoQuitar('${e.id}',${i})">Eliminar</button>`:`<span class="grow mut">Libre</span><button class="btn sm" onclick="hoAgregar()">${ic('plus',13)} Agregar</button>`}</div>`};
+ return `<div class="card pad"><div class="rowb" style="margin-bottom:6px"><h2>Ubicaciones de home office</h2><span class="small mut">${e.hoLocs.length} de 5 · radio ${S.cfg.radioHO} m</span></div>${[0,1,2,3,4].map(fila).join('')}
+ ${pendE.map(r=>`<div class="hopend">${ic('phone',15)}<div class="grow"><b>Propuesta: “${esc(r.n)}”</b><div class="small mut">Desde su celular · ${fTs(r.ts)}</div></div><button class="btn sm" onclick="hoVerPend('${r.id}')">Ver</button><button class="btn sm red" onclick="hoRechDlg('${r.id}')">Rechazar</button><button class="btn sm pri" onclick="hoResp('${r.id}',true)">Aprobar</button></div>`).join('')}</div>
+ <div class="card pad" style="margin-top:14px">${alta}${mapSvg({click:'addHOLoc',pins,circles})}</div>`}
+function fichaCel(e){const c=e.cel;return `<div class="card pad nwk-cel"><div class="ico">${ic('phone',30)}</div><div class="grow"><h2>${esc(c.modelo)}</h2><div class="small mut">Celular vinculado</div>${kvF([['Identificador',c.id],['Vinculado desde',c.desde.split('-').reverse().join('/')],['Último uso',c.uso]])}</div></div>`}
 function vFicha(){
- const e=E(S.empSel),kv=a=>`<div class="kv">${a.map(([k,x])=>`<div><b>${k}</b><span>${x}</span></div>`).join('')}</div>`;
- const tabs=[['empleo','Jornada'],['asistencias','Asistencias'],['incidencias','Incidencias'],['ubic','Ubicaciones y celular']];
+ const e=E(S.empSel);
+ const tabs=[['empleo','Jornada'],['asistencias','Asistencias'],['incidencias','Incidencias'],['ubic','Ubicaciones'],['celular','Celular']];
  if(!tabs.some(t=>t[0]===S.empTab))S.empTab='empleo';
+ if(S.selHO!==e.id){S.selHO=e.id;S.hoCand=null}
+ const m=fichaMes();
  let body='';
  if(S.empTab==='empleo')body=fichaTrabajo(e);
- if(S.empTab==='asistencias'){const rs=S.recs.filter(r=>r.emp===e.id).slice(-10).reverse();body=`<div class="card" style="overflow:auto"><table><tr><th>Día</th><th>Modalidad</th><th>Entrada</th><th>Comida</th><th>Regreso</th><th>Receso</th><th>Salida</th><th>Horas</th></tr>${rs.map(r=>`<tr><td>${fDia(r.f)}</td><td>${r.modo==='campo'?'<span class="badge b-purple">Campo</span>':'Oficina'}</td><td>${m2h(r.ent)}</td><td>${m2h(r.ci)}</td><td>${m2h(r.cf)}</td><td>${r.rec} min</td><td>${m2h(r.sal)}</td><td><b>${m2h(recHoras(r))}</b></td></tr>`).join('')}</table></div>`}
+ if(S.empTab==='asistencias')body=fichaAsis(e);
  if(S.empTab==='incidencias'){const q=S.reqs.filter(r=>r.emp===e.id).sort((a,b)=>b.ts-a.ts);body=`<div class="grid">${q.map(reqCard).join('')||'<div class="card pad mut">Sin incidencias.</div>'}</div>`}
- if(S.empTab==='ubic')body=`<div class="grid g2"><div class="card pad"><h2 style="margin-bottom:12px">Celular vinculado</h2>${kv([['Modelo',e.cel.modelo],['Identificador',e.cel.id],['Vinculado desde',e.cel.desde.split('-').reverse().join('/')],['Último uso',e.cel.uso]])}</div><div class="card pad"><h2 style="margin-bottom:12px">Ubicaciones de home office (${e.hoLocs.length}/5)</h2>${mapSvg({pins:e.hoLocs.map(l=>({x:l.x,y:l.y,c:'#2f6fed',l:l.n})),circles:e.hoLocs.map(l=>({x:l.x,y:l.y,r:S.cfg.radioHO}))})}</div></div>`;
+ if(S.empTab==='ubic')body=fichaUbic(e);
+ if(S.empTab==='celular')body=fichaCel(e);
+ const mes=S.empTab==='asistencias'?`<div class="nwk-per" style="margin-left:auto"><div class="nwk-per-nav"><button onclick="fichaMesIr(-1)" aria-label="Mes anterior">‹</button><b>${cap(MESL[+m.slice(5)-1])} ${m.slice(0,4)}</b><button onclick="fichaMesIr(1)" aria-label="Mes siguiente">›</button></div>${m===TODAY.slice(0,7)?'':'<button class="nwk-per-hoy" onclick="fichaMesIr(0)">Ir a hoy</button>'}</div>`:'';
  return `<button class="btn ghost" style="padding-left:0;margin-bottom:8px" onclick="go('empleados')">${ic('back',16)} Empleados</button>
  <div class="card nwk-quienes nwk-cab">${av(e,48)}<div class="grow" style="min-width:0"><b>${esc(e.nombre)}</b><div class="small mut">${esc(e.puesto)} · ${esc(e.area)}</div></div><button class="btn pri sm" onclick="invDlg('${e.id}')">${ic('phone',14)} Acceso a la app</button></div>
- <div class="tabs2" style="margin-top:20px">${tabs.map(t=>`<button class="${S.empTab===t[0]?'on':''}" onclick="S.empTab='${t[0]}';render()">${t[1]}</button>`).join('')}</div>${body}`;
+ <div class="tabs2 nwk-ftabs" style="margin-top:20px">${tabs.map(t=>`<button class="${S.empTab===t[0]?'on':''}" onclick="S.empTab='${t[0]}';S.hoCand=null;render()">${t[1]}</button>`).join('')}${mes}</div>${body}`;
 }
 /* Turnos */
 function tLines(t,f){return `<div class="tln">${DSEM.filter(([k])=>t.dias[k]).map(([k,n])=>`<div>${f(t.dias[k],n)}</div>`).join('')}</div>`}
@@ -2894,6 +2922,19 @@ function vVac(){
  ${emps.filter(e=>!S.vacArea||e.area===S.vacArea).map(e=>{const v=vacSaldo(e.id),t=tEmp(e.ingreso),pv=periodoVac(e.ingreso);return `<tr class="click" onclick="ficha('${e.id}','empleo')"><td style="white-space:nowrap"><b>${esc(e.nombre)}</b></td><td>${e.ingreso?fF(e.ingreso):'—'}</td><td>${e.ingreso?tEmpTxt(t):'—'}</td><td><b>${Math.max(0,v.a)} año${v.a===1?'':'s'}</b></td><td class="small">${v.a<1?'Aún no cumple su primer año':fF(pv.ini)+' – '+fF(pv.fin)}</td><td><b>${v.l}</b></td><td>${v.u}</td><td>${v.pend||'—'}</td><td><b style="color:${v.disp>0?'var(--green-d)':'var(--red)'}">${v.disp}</b></td><td class="small">${e.ingreso?`${fF(pv.prox)} · tendrá ${diasLey(v.a+1)} días`:'Falta su fecha de ingreso'}</td></tr>`}).join('')}</table></div>`;
 }
 /* Home office */
+function hoUbic(e){
+ const full=e.hoLocs.length>=5,cand=S.hoCand,pendE=S.hoReqs.filter(r=>r.emp===e.id&&r.estado==='pendiente'),pend=S.hoReqs.filter(r=>r.estado==='pendiente');
+ const pinLl=o=>o&&isFinite(o.lat)&&isFinite(o.lng)?{lat:+o.lat,lng:+o.lng}:null;
+ const pins=e.hoLocs.map(l=>({x:l.x,y:l.y,ll:pinLl(l),c:'#2f6fed',l:l.n,dir:l.dir,arrow:1})).concat(pendE.map(r=>({x:r.x,y:r.y,ll:pinLl(r),c:'#7c3aed',l:'Propuesta: '+r.n,dir:r.dir,arrow:1}))).concat(cand?[{x:cand.x,y:cand.y,ll:pinLl(cand),c:'#e07b00',l:'Nueva',dir:cand.dir,arrow:1,focus:1}]:[]).concat([{x:PLACES[0].x,y:PLACES[0].y,c:'#64748b',l:'Oficina',arrow:1}]);
+ const circles=e.hoLocs.map(l=>({x:l.x,y:l.y,ll:pinLl(l),r:S.cfg.radioHO})).concat(pendE.map(r=>({x:r.x,y:r.y,ll:pinLl(r),r:S.cfg.radioHO,fill:'rgba(124,58,237,.10)',stroke:'#7c3aed'}))).concat(cand?[{x:cand.x,y:cand.y,ll:pinLl(cand),r:S.cfg.radioHO,fill:'rgba(224,123,0,.12)',stroke:'#e07b00'}]:[]);
+ const buscarBox=`<div class="field" style="position:relative"><label>${cand&&cand.idx!=null?`Buscar otra dirección (ubicación ${cand.idx+1})`:`Buscar dirección (ubicación ${e.hoLocs.length+1} de 5)`}</label><div class="row" style="gap:8px;flex-wrap:nowrap"><input class="inp" id="hoq" autocomplete="off" placeholder="Calle, número, colonia…" oninput="hoBuscar(this.value)" onfocus="hoBuscar(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();hoBuscarEnter()}" onblur="setTimeout(()=>{const b=document.getElementById('hosug');if(b)b.innerHTML=''},400)"><button type="button" class="btn pri" onclick="hoBuscarEnter()">${ic('pin',15)} Marcar sitio</button></div><div id="hosug" class="hosug"></div></div><div class="small mut" style="margin:-4px 0 12px">Escribe una dirección y elige una sugerencia, pulsa <b>Marcar sitio</b> (o haz clic directo en el mapa) para colocar la flecha.</div>`;
+ const candBox=cand?`<div class="hocand" style="margin-bottom:12px"><div class="lbl">${cand.idx!=null?`Editando ubicación ${cand.idx+1}`:`Nueva ubicación ${e.hoLocs.length+1} de 5`} · sitio marcado</div><div class="row" style="gap:8px;flex-wrap:nowrap;margin:6px 0 10px">${ic('pin',16)}<div><b id="hocand-dir">${esc(cand.dir)}</b><div class="small mut">${cand.mov?'Punto marcado en el mapa':'Flecha naranja en las coordenadas exactas · clic en la flecha para acercar al máximo'}</div>${isFinite(cand.lat)&&isFinite(cand.lng)?`<div class="small mut">${cand.lat.toFixed(6)}, ${cand.lng.toFixed(6)}</div>`:''}</div></div>
+  <div class="row" style="gap:8px;margin-bottom:10px"><button class="btn sm" onclick="rjEnfocar(${isFinite(cand.lat)?cand.lat:rjXy2Ll(cand.x,cand.y).lat},${isFinite(cand.lng)?cand.lng:rjXy2Ll(cand.x,cand.y).lng},'Nueva')">${ic('map',14)} Ver sitio exacto</button></div>
+  <div class="field"><label>Nombre</label><input class="inp" id="hon" placeholder="Ej. Casa, Domicilio 2" value="${esc(cand.n||'')}" oninput="S.hoCand.n=this.value"></div>
+  <div class="row" style="gap:8px"><button class="btn" onclick="S.hoCand=null;render()">Cancelar</button><button class="btn pri grow" style="justify-content:center" onclick="hoGuardar()">${ic('check',15)} Guardar ubicación</button></div>
+  <div id="rjnear" class="rj-near"></div></div>`:'';
+ const alta=full&&!(cand&&cand.idx!=null)?`<div class="alert amber small" style="margin-bottom:12px">${ic('alert',16)}<div>${esc(e.nombre.split(' ')[0])} ya tiene las 5 ubicaciones permitidas. Quita una para registrar otra.</div></div>`:buscarBox+candBox;
+ return{full,cand,pendE,pend,pins,circles,alta,buscarBox,candBox}}
 function vHome(){
  /* --- Verificación de acceso (comentado para permitir visualización) --- */
  // if(!__rjCheckAccess()){ document.getElementById('app').innerHTML='<div class="alert red"><h2>Acceso no autorizado</h2><p>Solo Estrella, Karen y Carlos tienen acceso a este apartado.</p></div>'; return; }
@@ -2902,20 +2943,10 @@ function vHome(){
  const jefeDirecto = `<div class="jefe-directo-panel" style="background:rgba(255,255,255,.8);padding:12px;border-radius:8;margin-bottom:16px;border:1px solid var(--line);"><div style="font-weight:700;font-size:12px;text-transform:uppercase">Jefe Directo</div><div style="margin-top:4px;font-size:14px">${jf}</div></div>`;
  const cafeSimulador = `<button class="btn sm" style="width:100%;justify-content:center;margin-top:8px" onclick="alert('Simulador de pausa de café activado · en modo real se usará la ubicación GPS actual')">${ic('coffee',16)} Simulador de pausa</button>`;
  const e=E(S.selHO),m=hoVerMes(),days=diasRango(m+'-01',addD(mesMas(m,2)+'-01',-1)),ed=!!S.hoEdit,sem=hoSemana(),dest=hoDestino(),lab=x=>`${pYmd(x).getDate()} ${MCORTO[pYmd(x).getMonth()]}`;
- const full=e.hoLocs.length>=5,cand=S.hoCand,pendE=S.hoReqs.filter(r=>r.emp===e.id&&r.estado==='pendiente'),pend=S.hoReqs.filter(r=>r.estado==='pendiente');
+ const {full,cand,pendE,pend,pins,circles,alta}=hoUbic(e);
  const reqCard=pend.length?`<div class="card" style="margin-bottom:18px;border-color:#e2d6fb"><div class="ch rowb"><div><h2>${ic('phone',18)} Ubicaciones propuestas por los trabajadores <span class="badge b-purple">${pend.length}</span></h2><div class="small mut">Las registran desde su celular vinculado: estando en el lugar (GPS) o por dirección, marcando el punto en el mapa. Revísalas en el mapa antes de aprobar.</div></div></div>
  ${pend.map(r=>{const x=E(r.emp);return `<div class="list-item horeq">${av(x,38)}<div class="grow" style="min-width:0"><b>${esc(x.nombre)}</b> ${r.rep?`pide mover <b>“${esc(r.rep)}”</b> a un punto nuevo${r.n!==r.rep?` y llamarla <b>“${esc(r.n)}”</b>`:''}`:`propone <b>“${esc(r.n)}”</b>`}<div class="small mut">${fTs(r.ts)} · ${r.fuente==='dir'?`<span class="badge b-amber">Por dirección · no estaba en el lugar</span> “${esc(r.dir||'')}”`:`GPS del celular (precisión ± ${r.acc} m)`} · tiene ${x.hoLocs.length} de 5 ubicaciones</div></div><div class="row" style="gap:6px"><button class="btn sm" onclick="S.selHO='${r.emp}';S.hoCand=null;render();document.querySelector('.hosel').scrollIntoView({behavior:'smooth'})">${ic('map',14)} Ver en mapa</button><button class="btn sm red" onclick="hoRechDlg('${r.id}')">${ic('x',14)} Rechazar</button><button class="btn sm pri" onclick="hoResp('${r.id}',true)">${ic('check',14)} Aprobar</button></div></div>`}).join('')}</div>`:'';
- const pinLl=o=>o&&isFinite(o.lat)&&isFinite(o.lng)?{lat:+o.lat,lng:+o.lng}:null;
- const pins=e.hoLocs.map(l=>({x:l.x,y:l.y,ll:pinLl(l),c:'#2f6fed',l:l.n,dir:l.dir,arrow:1})).concat(pendE.map(r=>({x:r.x,y:r.y,ll:pinLl(r),c:'#7c3aed',l:'Propuesta: '+r.n,dir:r.dir,arrow:1}))).concat(cand?[{x:cand.x,y:cand.y,ll:pinLl(cand),c:'#e07b00',l:'Nueva',dir:cand.dir,arrow:1,focus:1}]:[]).concat([{x:PLACES[0].x,y:PLACES[0].y,c:'#64748b',l:'Oficina',arrow:1}]);
- const circles=e.hoLocs.map(l=>({x:l.x,y:l.y,ll:pinLl(l),r:S.cfg.radioHO})).concat(pendE.map(r=>({x:r.x,y:r.y,ll:pinLl(r),r:S.cfg.radioHO,fill:'rgba(124,58,237,.10)',stroke:'#7c3aed'}))).concat(cand?[{x:cand.x,y:cand.y,ll:pinLl(cand),r:S.cfg.radioHO,fill:'rgba(224,123,0,.12)',stroke:'#e07b00'}]:[]);
- const buscarBox=`<div class="field" style="position:relative"><label>Buscar dirección (ubicación ${e.hoLocs.length+1} de 5)</label><div class="row" style="gap:8px;flex-wrap:nowrap"><input class="inp" id="hoq" autocomplete="off" placeholder="Calle, número, colonia…" oninput="hoBuscar(this.value)" onfocus="hoBuscar(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();hoBuscarEnter()}" onblur="setTimeout(()=>{const b=document.getElementById('hosug');if(b)b.innerHTML=''},400)"><button type="button" class="btn pri" onclick="hoBuscarEnter()">${ic('pin',15)} Marcar sitio</button></div><div id="hosug" class="hosug"></div></div><div class="small mut" style="margin:-4px 0 12px">Escribe una dirección y elige una sugerencia, pulsa <b>Marcar sitio</b> (o haz clic directo en el mapa) para colocar la flecha.</div>`;
- const candBox=cand?`<div class="hocand" style="margin-bottom:12px"><div class="lbl">Nueva ubicación ${e.hoLocs.length+1} de 5 · sitio marcado</div><div class="row" style="gap:8px;flex-wrap:nowrap;margin:6px 0 10px">${ic('pin',16)}<div><b id="hocand-dir">${esc(cand.dir)}</b><div class="small mut">${cand.mov?'Punto marcado en el mapa':'Flecha naranja en las coordenadas exactas · clic en la flecha para acercar al máximo'}</div>${isFinite(cand.lat)&&isFinite(cand.lng)?`<div class="small mut">${cand.lat.toFixed(6)}, ${cand.lng.toFixed(6)}</div>`:''}</div></div>
-  <div class="row" style="gap:8px;margin-bottom:10px"><button class="btn sm" onclick="rjEnfocar(${isFinite(cand.lat)?cand.lat:rjXy2Ll(cand.x,cand.y).lat},${isFinite(cand.lng)?cand.lng:rjXy2Ll(cand.x,cand.y).lng},'Nueva')">${ic('map',14)} Ver sitio exacto</button></div>
-  <div class="field"><label>Nombre</label><input class="inp" id="hon" placeholder="Ej. Casa, Domicilio 2" value="${esc(cand.n||'')}" oninput="S.hoCand.n=this.value"></div>
-  <div class="row" style="gap:8px"><button class="btn" onclick="S.hoCand=null;render()">Cancelar</button><button class="btn pri grow" style="justify-content:center" onclick="hoGuardar()">${ic('check',15)} Guardar ubicación</button></div>
-  <div id="rjnear" class="rj-near"></div></div>`:'';
- const alta=full?`<div class="alert amber small" style="margin-bottom:12px">${ic('alert',16)}<div>${esc(e.nombre.split(' ')[0])} ya tiene las 5 ubicaciones permitidas. Quita una para registrar otra.</div></div>`:buscarBox+candBox;
- return `<div class="head"><div><h1>Home office</h1><div class="sub">RH lo asigna por semana y por persona (el trabajador no lo solicita). Ese día solo se puede checar dentro de una de sus ubicaciones registradas, con el mismo radio que la oficina.</div></div>${ed?`<div class="row" style="gap:8px"><button class="btn" onclick="hoCancelar()">Cancelar</button><button class="btn pri" onclick="hoGuardar()">Guardar</button></div>`:`<button class="btn" onclick="hoEditar()">✎ Editar</button>`}</div>
+ return `<div class="head"><div><h1>Home office</h1><div class="sub">RH lo asigna por semana y por persona (el trabajador no lo solicita). Ese día solo se puede checar dentro de una de sus ubicaciones registradas, con el mismo radio que la oficina.</div></div>${ed?`<div class="row" style="gap:8px"><button class="btn" onclick="hoCancelar()">Cancelar</button><button class="btn pri" onclick="hoGuardarDias()">Guardar</button></div>`:`<button class="btn" onclick="hoEditar()">✎ Editar</button>`}</div>
  ${reqCard}
  <div class="card pad" style="margin-top:16px"><div class="row" style="gap:10px;margin-bottom:10px"><span class="small mut">${ed?'Marca una semana y repítela. Arrastra para moverte entre los días.':'Arrastra con el mouse para moverte entre los días.'}</span><span class="grow"></span>${ed?`<button class="btn sm pri" onclick="hoRepetir()">⧉ Repetir semana ${lab(sem[0])} – ${lab(sem[4])} en todo ${MESL[+dest.m.slice(5)-1]}</button>`:''}</div>
  <div class="nwk-vac" data-k="ho${m}" data-i="${m===TODAY.slice(0,7)?days.indexOf(TODAY)-2:0}"><table class="hocal nwk-mes nwk-ho${ed?' ed':''}" style="--n:${days.length}"><tr><th></th>${[...new Set(days.map(d=>d.slice(0,7)))].map(x=>`<th class="m nm" colspan="${days.filter(d=>d.startsWith(x)).length}"><span>${cap(MESL[+x.slice(5)-1])} ${x.slice(0,4)}</span></th>`).join('')}</tr>
@@ -2929,7 +2960,7 @@ function vHome(){
  <div class="row small mut" style="gap:14px;margin-top:8px"><span><i class="sq" style="background:#2f6fed"></i>Registrada</span>${pendE.length?'<span><i class="sq" style="background:#7c3aed"></i>Propuesta por el trabajador</span>':''}${cand?'<span><i class="sq" style="background:#e07b00"></i>Nueva (sin guardar)</span>':''}<span><i class="sq" style="background:#64748b"></i>Oficina</span></div><div class="small mut" style="margin-top:6px">Clic en la flecha de cualquier ubicación para acercar al punto exacto.</div></div>
  <div class="card pad">${alta}
  ${pendE.map(r=>`<div class="hopend">${ic('phone',15)}<div class="grow"><b>Propuesta: “${esc(r.n)}”</b><div class="small mut">Desde su celular · ${fTs(r.ts)}</div></div><button class="btn sm" onclick="hoVerPend('${r.id}')">${ic('map',13)} Ver</button><button class="btn sm red" onclick="hoRechDlg('${r.id}')">${ic('x',13)}</button><button class="btn sm pri" onclick="hoResp('${r.id}',true)">${ic('check',13)} Aprobar</button></div>`).join('')}
- ${e.hoLocs.map((l,i)=>`<div class="rowb list-item" style="padding:10px 0;gap:10px"><div class="row" style="gap:8px;flex-wrap:nowrap;min-width:0">${ic('pin',16)}<div style="min-width:0"><b>${esc(l.n)}</b><div class="small mut">${l.dir?esc(l.dir)+' · ':''}${l.src==='trab'?'propuesta por el trabajador':l.src==='rh'?'alta por RH':'registrada'}</div></div></div><div class="row small mut" style="flex-wrap:nowrap">radio ${S.cfg.radioHO} m <button class="btn sm" onclick="hoVer(${i})">${ic('map',13)} Ver sitio</button><button class="btn sm red" onclick="hoQuitar('${e.id}',${i})">Quitar</button></div></div>`).join('')||'<p class="mut">Sin ubicaciones. Sin al menos una, no podrá checar en home office.</p>'}
+ ${e.hoLocs.map((l,i)=>`<div class="rowb list-item" style="padding:10px 0;gap:10px"><div class="row" style="gap:8px;flex-wrap:nowrap;min-width:0">${ic('pin',16)}<div style="min-width:0"><b>${esc(l.n)}</b><div class="small mut">${l.dir?esc(l.dir)+' · ':''}${l.src==='trab'?'propuesta por el trabajador':l.src==='rh'?'alta por RH':'registrada'}</div></div></div><div class="row small mut" style="flex-wrap:nowrap">radio ${S.cfg.radioHO} m <button class="btn sm" onclick="hoVer(${i})">${ic('map',13)} Ver sitio</button><button class="btn sm" onclick="hoEditarLoc(${i})">✎ Editar</button> <button class="btn sm red" onclick="hoQuitar('${e.id}',${i})">Quitar</button></div></div>`).join('')||'<p class="mut">Sin ubicaciones. Sin al menos una, no podrá checar en home office.</p>'}
   <div class="alert blue small" style="margin-top:12px">${ic('shield',16)}<div>La ubicación y la distancia de cada registro se guardan. Fuera del radio el registro se bloquea, igual que en la oficina.</div></div></div></div>`;
 }
 /* [BUSQUEDA REAL] las sugerencias de direccion salen de Geoapify (si hay llave) u OpenStreetMap,
@@ -2945,7 +2976,7 @@ function hoBuscar(q){
   __hoT=setTimeout(()=>hoBuscarReal(txt),350);
 }
 function hoMarcarCentro(){
-  const e=E(S.selHO); if(e.hoLocs.length>=5) return toast('Máximo 5 ubicaciones de home office por persona.');
+  const e=E(S.selHO); if(e.hoLocs.length>=5&&S.hoCand?.idx==null) return toast('Máximo 5 ubicaciones de home office por persona.');
   const map=window.__rjMaps&&window.__rjMaps[window.__rjLastMap];
   if(!map) return toast('Haz clic en el mapa para marcar el punto.');
   const c=map.getCenter();
@@ -3009,7 +3040,7 @@ async function hoBuscarReal(txt){
 function hoPickR(i){
   const x=__hoRes[i]; if(!x) return;
   const p=rjLl2Xy(x.lat,x.lng);
-  S.hoCand={ dir:x.d, x:p.x, y:p.y, lat:x.lat, lng:x.lng, n:'' };
+  S.hoCand={ dir:x.d, x:p.x, y:p.y, lat:x.lat, lng:x.lng, n:S.hoCand?.n||'', idx:S.hoCand?.idx };
   render();
   setTimeout(()=>rjEnfocar(x.lat,x.lng,'Nueva',x.d),350);
   const n=document.getElementById('hon'); if(n) n.focus();
@@ -3017,9 +3048,9 @@ function hoPickR(i){
 function hoVer(i){const l=E(S.selHO).hoLocs[i];if(!l)return;const ll=rjLlOf(l);rjEnfocar(ll.lat,ll.lng,l.n,l.dir);}
 function verLugarJefe(empId,idx){const e=E(empId),l=e&&e.hoLocs&&e.hoLocs[idx];if(!l)return;const ll=rjLlOf(l);openModal(`<div class="dh">${esc(e.nombre)} · ${esc(l.n)}<button class="btn ghost" onclick="closeModal()">${ic('x')}</button></div><div class="db"><div class="small mut" style="margin-bottom:10px">${l.dir?esc(l.dir)+' · ':''}Radio permitido: ${S.cfg.radioHO} m (${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)})</div>${mapSvg({key:'jefe_loc',pins:[{x:l.x,y:l.y,ll,c:'#2f6fed',l:l.n,dir:l.dir,arrow:1,focus:1}],circles:[{x:l.x,y:l.y,ll,r:S.cfg.radioHO}],zoom:17})}</div><div class="df"><button class="btn pri" onclick="closeModal()">Cerrar</button></div>`,{desk:true});}
 function hoVerPend(id){const r=S.hoReqs.find(x=>x.id===id);if(!r)return;const ll=rjLlOf(r);rjEnfocar(ll.lat,ll.lng,'Propuesta: '+r.n,r.dir);}
-function hoGuardar(){const e=E(S.selHO),c=S.hoCand;if(!c)return;if(e.hoLocs.length>=5)return toast('Máximo 5 ubicaciones de home office por persona.');
+function hoGuardar(){const e=E(S.selHO),c=S.hoCand;if(!c)return;const i=c.idx;if(i==null&&e.hoLocs.length>=5)return toast('Máximo 5 ubicaciones de home office por persona.');
  const o=PLACES[0];if(rjDistM(c,o)<o.radio+S.cfg.radioHO)return toast('Ese punto está en la oficina: no puede ser una ubicación de home office.');
- const dup=e.hoLocs.find(l=>rjDistM(c,l)<=S.cfg.radioHO);if(dup)return toast(`Ese punto queda dentro de “${dup.n}”, que ya está registrada.`);const n=(c.n||'').trim()||rjShort(c.dir,32)||'Ubicación '+(e.hoLocs.length+1);e.hoLocs.push({n,x:c.x,y:c.y,lat:c.lat,lng:c.lng,dir:c.dir,src:'rh'});saveHoLocs();S.hoCand=null;log('Configuración',`Agregó ubicación de home office "${n}" (${c.dir}) a ${e.nombre}`);render();toast(`Ubicación “${n}” guardada.`)}
+ const dup=e.hoLocs.find((l,k)=>k!==i&&rjDistM(c,l)<=S.cfg.radioHO);if(dup)return toast(`Ese punto queda dentro de “${dup.n}”, que ya está registrada.`);const n=(c.n||'').trim()||rjShort(c.dir,32)||'Ubicación '+(e.hoLocs.length+1);const nueva={n,x:c.x,y:c.y,lat:c.lat,lng:c.lng,dir:c.dir,src:'rh'};if(i==null)e.hoLocs.push(nueva);else e.hoLocs[i]=nueva;saveHoLocs();S.hoCand=null;log('Configuración',`${i==null?'Agregó':'Editó'} ubicación de home office "${n}" (${c.dir}) a ${e.nombre}`);render();toast(`Ubicación “${n}” guardada.`)}
 function hoResp(id,ok,c){const r=S.hoReqs.find(x=>x.id===id),e=E(r.emp),ri=r.rep?e.hoLocs.findIndex(l=>l.n===r.rep):-1;if(ok&&ri<0&&e.hoLocs.length>=5)return toast(`${e.nombre.split(' ')[0]} ya tiene 5 ubicaciones. Quita una antes de aprobar.`);
  r.estado=ok?'aprobada':'rechazada';r.quien=curUser().nombre;r.tsR=now();if(c)r.c=c;if(ok){const nl={n:r.n,x:r.x,y:r.y,lat:r.lat,lng:r.lng,dir:r.dir||`GPS del celular (± ${r.acc} m)`,src:'trab'};if(ri>=0)e.hoLocs[ri]=nl;else e.hoLocs.push(nl);saveHoLocs()}
  log('Configuración',`${ok?'Aprobó':'Rechazó'} la ubicación de home office "${r.n}" de ${e.nombre}${c?': '+c:''}`);avisoW(e.id,ok?`Ubicación “${r.n}” aprobada`:`Ubicación “${r.n}” rechazada`,ok?'Ya puedes checar ahí en tus días de home office.':(c?`RH: “${c}”`:'RH no la aprobó.'),ok?'':'err','sol');closeModal();render();toast(ok?`“${r.n}” aprobada: ya puede checar ahí en sus días de home office.`:'Ubicación rechazada. Se notificó al trabajador.')}
@@ -3119,12 +3150,12 @@ function hoRepetir(){if(!S.hoEdit)return;const sem=hoSemana(),{m,dias}=hoDestino
  if(!EMPS.some(x=>sem.some(f=>hoTiene(x.id,f))))return toast('Primero marca algún día de la semana que quieres repetir.');
  EMPS.forEach(x=>{const patron=sem.map(f=>hoTiene(x.id,f));dias.forEach(f=>hoPoner(x.id,f,patron[pYmd(f).getDay()-1]))});
  render();toast(`Semana repetida en ${dias.length} días de ${mes}. Falta guardar.`)}
-function hoGuardar(){if(!S.hoEdit)return;let sin=0,cambios=0;
+function hoGuardarDias(){if(!S.hoEdit)return;let sin=0,cambios=0;
  EMPS.forEach(x=>{const antes=S.hoDays[x.id]||[],ahora=S.hoEdit[x.id]||[],mas=ahora.filter(f=>!antes.includes(f)),menos=antes.filter(f=>!ahora.includes(f));if(!mas.length&&!menos.length)return;cambios++;
   log('Configuración',`Home office de ${x.nombre}: ${[mas.length?'asignó '+mas.map(fDia).join(', '):'',menos.length?'quitó '+menos.map(fDia).join(', '):''].filter(Boolean).join(' · ')}`);
   if(mas.length&&sinLocHO(x.id)){sin++;avisoSinLocHO(x.id,mas)}});
  S.hoDays=S.hoEdit;S.hoEdit=null;render();toast(!cambios?'No había cambios.':`Home office guardado.${sin?` ${sin} sin ubicación aprobada: ya se les avisó para registrarla.`:''}`)}
-function addHOLoc(ev){const e=E(S.selHO);if(e.hoLocs.length>=5)return toast('Máximo 5 ubicaciones de home office por persona.');const p=svgPt(ev),ll=window.__rjClickLl;if(S.hoCand){S.hoCand.x=p.x;S.hoCand.y=p.y;S.hoCand.mov=true;if(ll&&isFinite(ll.lat)&&isFinite(ll.lng)){S.hoCand.lat=ll.lat;S.hoCand.lng=ll.lng;}}else S.hoCand=Object.assign({dir:'Punto marcado en el mapa',x:p.x,y:p.y,n:'',mov:true},ll&&isFinite(ll.lat)&&isFinite(ll.lng)?{lat:ll.lat,lng:ll.lng}:{});render();if(ll&&isFinite(ll.lat)&&isFinite(ll.lng)){const target=S.hoCand;rjReverse(ll.lat,ll.lng).then(d=>{if(d&&S.hoCand===target&&target.lat===ll.lat&&target.lng===ll.lng){target.dir=d;const el=document.getElementById('hocand-dir');if(el)el.textContent=d;}});}}
+function addHOLoc(ev){const e=E(S.selHO);if(e.hoLocs.length>=5&&S.hoCand?.idx==null)return toast('Máximo 5 ubicaciones de home office por persona.');const p=svgPt(ev),ll=window.__rjClickLl;if(S.hoCand){S.hoCand.x=p.x;S.hoCand.y=p.y;S.hoCand.mov=true;if(ll&&isFinite(ll.lat)&&isFinite(ll.lng)){S.hoCand.lat=ll.lat;S.hoCand.lng=ll.lng;}}else S.hoCand=Object.assign({dir:'Punto marcado en el mapa',x:p.x,y:p.y,n:'',mov:true},ll&&isFinite(ll.lat)&&isFinite(ll.lng)?{lat:ll.lat,lng:ll.lng}:{});render();if(ll&&isFinite(ll.lat)&&isFinite(ll.lng)){const target=S.hoCand;rjReverse(ll.lat,ll.lng).then(d=>{if(d&&S.hoCand===target&&target.lat===ll.lat&&target.lng===ll.lng){target.dir=d;const el=document.getElementById('hocand-dir');if(el)el.textContent=d;}});}}
 /* Celulares */
 function vCel(){
  return `<div class="head"><div><h1>Celulares</h1><div class="sub">Cada trabajador solo puede checar desde su celular vinculado. Se vincula al activar su cuenta; RH autoriza los cambios o lo desvincula.</div></div></div>
