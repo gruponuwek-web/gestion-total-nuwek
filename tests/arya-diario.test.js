@@ -113,3 +113,17 @@ test('La clave de OpenAI se encuentra aunque el secreto tenga otras mayúsculas'
   const p=arya({key:'x',nombreClave:'openAI_API_KEY'});
   const r=await p.llamar({action:'platicar',texto:'hola'},'clave'); assert.strictEqual(r.status,200);
 });
+
+test('Las reglas guardadas van aparte de los ejemplos, en orden, y Arya puede proponer una nueva',async()=>{
+  const p=arya({key:'x',ia:JSON.stringify({respuesta:'Va',regla:'Frases cortas'}),memoria:[{texto:'REGLA: segunda'},{texto:'Hola, ejemplo que gustó'},{texto:'REGLA: primera'}]});
+  const r=await p.llamar({action:'platicar',texto:'de ahora en adelante, frases cortas'},'clave');
+  assert.strictEqual(r.body.regla,'Frases cortas');
+  const s=p.aIA[0].messages[0].content;
+  assert.match(s,/REGLAS QUE DIRECCIÓN TE HA PUESTO[^\n]*\n- primera\n- segunda/);
+  assert.match(s,/le gustaron[\s\S]*ejemplo que gustó/); assert.doesNotMatch(s,/---\nREGLA/);
+  assert.strictEqual(p.memoria.length,0);   // proponer no guarda
+});
+test('Guardar una regla la marca como regla',async()=>{
+  const p=arya(); await p.llamar({action:'recordar',tipo:'regla',texto:'Frases cortas'},'clave');
+  assert.strictEqual(p.memoria[0].texto,'REGLA: Frases cortas');
+});

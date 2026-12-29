@@ -25,3 +25,13 @@ test('La plática lleva lo anterior para poder ajustar, y una contraseña mala s
   const m=portal(()=>({status:401,body:{error:'No autorizado'}})); await m.run(`chPlaticar('hola')`);
   assert.strictEqual(m.guardado.nuwekAryaKey,undefined); assert.match(m.ctx.chS.replies[0].html,/contraseña/i);
 });
+
+test('Una regla propuesta solo se guarda al tocar Guardar; «No» la descarta',async()=>{
+  const p=portal(b=>b.action==='platicar'?{status:200,body:{respuesta:'Va',regla:'Frases cortas'}}:{status:200,body:{ok:true}});
+  await p.run(`chPlaticar('frases cortas siempre')`); const r=p.ctx.chS.replies[0];
+  assert.match(r.html,/¿Guardo esta regla\?/); assert.strictEqual(p.llamadas.length,1);
+  await p.run(`chPlatRegla('${r.id}',true)`); await p.run(`chPlatRegla('${r.id}',true)`);
+  assert.deepStrictEqual(p.llamadas.slice(1).map(l=>l.body),[{action:'recordar',tipo:'regla',texto:'Frases cortas'}]); assert.match(r.html,/Regla guardada/);
+  await p.run(`chPlaticar('otra')`); const s=p.ctx.chS.replies[1]; await p.run(`chPlatRegla('${s.id}',false)`);
+  assert.doesNotMatch(s.html,/pl-rule/); assert.strictEqual(p.llamadas.length,3);
+});

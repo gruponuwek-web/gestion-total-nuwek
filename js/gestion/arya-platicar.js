@@ -21,13 +21,16 @@ function chPlatPinta(r){
     else h+='<small>Dime a quién va.</small>';
     h+='</div>';
   }
+  if(r.regla){
+    h+='<div class="ch-borrador">'+(r.reglaOk?'<small>✓ Regla guardada: '+chEsc(r.regla)+'</small>':'<b>¿Guardo esta regla?</b><p>'+chEsc(r.regla)+'</p><div><button type="button" class="ch-ok" data-a="pl-rule" data-id="'+r.id+'">Guardar</button> <button type="button" data-a="pl-norule" data-id="'+r.id+'">No</button></div>')+'</div>';
+  }
   r.html=h; chRenderLog(true);
 }
 async function chPlaticar(texto){
   const historial=[];
   chPlatMsgs().slice(-6).forEach(r=>{ historial.push({role:'user',content:r.cmd}); if(r.texto||r.mensaje) historial.push({role:'assistant',content:[r.texto,r.mensaje?'Borrador para '+r.para+': '+r.mensaje:''].filter(Boolean).join('\n')}); });
   const r={id:'p'+Date.now()+Math.random().toString(36).slice(2,6),ts:new Date().toISOString(),cmd:texto,charla:true,html:'Pensando…'}; chS.replies.push(r); chRenderLog(true);
-  try{ const d=await chPlatLlamar({action:'platicar',texto,historial}); Object.assign(r,{texto:d.respuesta,para:d.para,paraId:d.paraId,mensaje:d.mensaje}); }
+  try{ const d=await chPlatLlamar({action:'platicar',texto,historial}); Object.assign(r,{texto:d.respuesta,para:d.para,paraId:d.paraId,mensaje:d.mensaje,regla:d.regla}); }
   catch(e){ r.texto=e.message; }
   chPlatPinta(r);
 }
@@ -41,6 +44,13 @@ async function chPlatGuardar(id){
   try{ await chPlatLlamar({action:'recordar',texto:r.mensaje}); r.guardado=true; }catch(e){ r.texto=e.message; }
   chPlatPinta(r);
 }
+async function chPlatRegla(id,si){
+  const r=chS.replies.find(x=>x.id===id); if(!r||!r.regla||r.reglaOk||r.guardando) return;
+  if(!si){ r.regla=''; return chPlatPinta(r); }
+  r.guardando=true;
+  try{ await chPlatLlamar({action:'recordar',tipo:'regla',texto:r.regla}); r.reglaOk=true; }catch(e){ r.texto=e.message; }
+  r.guardando=false; chPlatPinta(r);
+}
 /* interruptor Anotar / Platicar, arriba del cuadro de texto */
 function chPlatModo(){
   const ft=document.getElementById('ch-ft'); if(!ft) return;
@@ -53,5 +63,6 @@ document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('#ch-root [data-a^="pl-"]'); if(!b) return;
   if(b.dataset.a==='pl-send') chPlatEnviar(b.dataset.id);
   else if(b.dataset.a==='pl-like') chPlatGuardar(b.dataset.id);
+  else if(b.dataset.a==='pl-rule'||b.dataset.a==='pl-norule') chPlatRegla(b.dataset.id,b.dataset.a==='pl-rule');
   else { chS.platicar=!!b.dataset.id; chRenderAll(); const t=document.getElementById('ch-txt'); if(t) t.focus(); }
 });

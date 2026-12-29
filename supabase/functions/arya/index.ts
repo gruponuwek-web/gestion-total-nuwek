@@ -194,7 +194,10 @@ function nombre(x) { return String(x.p.name || '').split(' ')[0]; }
 async function platicar(b, ahora) {
   if (!openaiKey()) throw falla('Falta el secreto OPENAI_API_KEY en Supabase (Edge Functions → Secrets).', 500);
   var g = await gestor(), hoy = iso(ahora), ayer = sumar(hoy, -1), memoria = [];
-  try { memoria = await db('arya_memoria?select=texto&order=id.desc&limit=15'); } catch (e) { console.warn('memoria: ' + e.message); }
+  try { memoria = await db('arya_memoria?select=texto&order=id.desc&limit=200'); } catch (e) { console.warn('memoria: ' + e.message); }
+  var esRegla = function (m) { return String(m.texto).indexOf('REGLA: ') === 0; };
+  var reglas = memoria.filter(esRegla).reverse().map(function (m) { return '- ' + String(m.texto).slice(7); });   // la más nueva al final
+  var ejemplos = memoria.filter(function (m) { return !esRegla(m); }).slice(0, 15);
   var manual = '';
   try { var m0 = (await db('arya_manual?select=texto&limit=1'))[0]; manual = m0 ? String(m0.texto) : ''; } catch (e) { console.warn('manual: ' + e.message); }
   var detalle = g.staff.map(function (p) {
@@ -205,8 +208,10 @@ async function platicar(b, ahora) {
     + (manual ? '\nTU PERSONALIDAD (síguela al hablar y al redactar; las reglas de abajo mandan sobre ella):\n' + manual + '\n\nREGLAS:\n' : '')
     + 'Solo hablas de actividades, tiempos, pendientes, clientes y proyectos, y SOLO con los datos de abajo; si no están, dilo. No das finanzas ni contraseñas y no puedes cambiar datos.\n'
     + 'Cuando te pidan un mensaje para alguien, redáctalo en voz de Arya (saluda diciendo «soy Arya»), amable, con el párrafo de acción al final separado por una línea en blanco. Tú no envías nada: Dirección revisa y envía.\n'
-    + 'Contesta en JSON: {"respuesta":"lo que le dices a Dirección","para":"nombre de la persona o vacío","mensaje":"borrador del mensaje o vacío"}.\n'
-    + (memoria.length ? '\nMensajes que a Dirección le gustaron (imita su estilo):\n' + memoria.map(function (m) { return '---\n' + m.texto; }).join('\n') + '\n' : '')
+    + 'Contesta en JSON: {"respuesta":"lo que le dices a Dirección","para":"nombre de la persona o vacío","mensaje":"borrador del mensaje o vacío","regla":"preferencia nueva o vacío"}.\n'
+    + 'Si Dirección pide algo sobre cómo quiere que respondas o redactes de aquí en adelante, cúmplelo y ponlo en "regla" como una instrucción corta (sin nombres de clientes ni datos). No la repitas si ya está abajo. Tú no la guardas: Dirección confirma.\n'
+    + (reglas.length ? '\nREGLAS QUE DIRECCIÓN TE HA PUESTO (cúmplelas; si dos se contradicen, gana la de más abajo):\n' + reglas.join('\n') + '\n' : '')
+    + (ejemplos.length ? '\nMensajes que a Dirección le gustaron (imita su estilo):\n' + ejemplos.map(function (m) { return '---\n' + m.texto; }).join('\n') + '\n' : '')
     + '\nEQUIPO: ' + g.staff.map(function (p) { return p.name; }).join(', ')
     + '\n\n' + textoEquipo(g, ahora) + '\n\nDetalle de actividades de ayer:\n' + detalle + '\n\n' + textoHoyEquipo(g, hoy);
   var previos = (Array.isArray(b.historial) ? b.historial : []).slice(-12).map(function (m) { return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 3000) }; });
@@ -220,7 +225,7 @@ async function platicar(b, ahora) {
   try { j = JSON.parse(t); } catch (e) { j = { respuesta: t }; }
   var llano = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); };
   var q = llano(j.para), cand = q ? g.staff.filter(function (p) { return llano(p.name) === q || llano(p.name).split(' ')[0] === q; }) : [];
-  return { respuesta: String(j.respuesta || ''), mensaje: String(j.mensaje || ''), paraId: cand.length === 1 ? cand[0].id : '', para: cand.length === 1 ? cand[0].name : String(j.para || '') };
+  return { respuesta: String(j.respuesta || ''), mensaje: String(j.mensaje || ''), regla: String(j.regla || ''), paraId: cand.length === 1 ? cand[0].id : '', para: cand.length === 1 ? cand[0].name : String(j.para || '') };
 }
 
 /* ---------- entrada ---------- */
@@ -237,7 +242,7 @@ Deno.serve(async function (req) {
     if (b.action === 'recordar') {
       var texto = String(b.texto || '').trim().slice(0, 2000);
       if (!texto) throw falla('No hay nada que recordar.');
-      await db('arya_memoria', { method: 'POST', prefer: 'return=minimal', body: { texto: texto } });
+      await db('arya_memoria', { method: 'POST', prefer: 'return=minimal', body: { texto: (b.tipo === 'regla' ? 'REGLA: ' : '') + texto } });
       return json({ ok: true });
     }
     if (b.momento === 'manana') await manana(ahora);
