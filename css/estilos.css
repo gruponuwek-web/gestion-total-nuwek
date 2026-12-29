@@ -753,6 +753,7 @@
   .nf-ok{border:1.5px solid var(--line);background:#fff;border-radius:8px;width:30px;height:30px;cursor:pointer;color:#2e9e5b;font-weight:800;flex-shrink:0}
   .nf-ok:hover{background:#e8f6ee}
   .nf-empty{padding:26px;text-align:center;color:var(--muted)}
+  .ch-m.ch-arya,.mv-b.ch-arya{white-space:pre-wrap}   /* sus mensajes respetan renglones */
   #aviso-root{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10001;display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:90vw;pointer-events:none}
   #aviso-root>.nf-toast{pointer-events:auto;text-align:center}
   body:has(.mn-prompt) #aviso-root{top:calc(50% - 140px)}   /* sin encimarse con el aviso de la cita */

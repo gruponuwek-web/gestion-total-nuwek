@@ -217,4 +217,6 @@ function chVoiceEnd(t){
 function chSteps(k,newTask){
   return {msg:['to','ok'],nota:['ok'],palo:['c','p','r','ok'],act:['c','p','a',newTask?'nt':'s','r','d','ok']}[k]||[];
 }
-if(typeof module!=='undefined') module.exports={chPorClasificar,chEncargo,chCitaMins,chGroupMins,chFold,chCmdSuggest,chNextWorkday,chBrief,chInbox,chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};
+/* lo que Arya me escribió a mí (ella como remitente), de lo más viejo a lo más nuevo */
+function chDeArya(msgs,me){ return (msgs||[]).filter(m=>m.de==='arya'&&m.para===me&&!m.eliminado).sort((a,b)=>String(a.ts).localeCompare(String(b.ts))); }
+if(typeof module!=='undefined') module.exports={chDeArya,chPorClasificar,chEncargo,chCitaMins,chGroupMins,chFold,chCmdSuggest,chNextWorkday,chBrief,chInbox,chVoiceEnd,chSteps,chMatchPeople,chWeekBuckets,chZip,chCrc32,chBackupText,chNow,chIsGroup,chGroupRead,chGroupStatus,chSuggest,chNorm,chRecipients,chEsc,chLive,chGuess,chValidate,chGroupPalos,chHora,chStatus,chMarkEdited,chMarkDeleted,chUnread,chMerge};

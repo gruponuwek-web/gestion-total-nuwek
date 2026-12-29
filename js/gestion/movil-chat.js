@@ -16,7 +16,7 @@ function mvPreview(c){
   return who+t.slice(0,50);
 }
 function mvListScreen(bar){
-  const n=mvPend().length, last=mvCaps().slice(-1)[0];
+  const n=mvPend().length+chUnreadOf('arya'), last=mvCaps().concat(chDeArya(chS.msgs,currentUser)).sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).slice(-1)[0];
   const row=(id,av,name,sub,badge)=>'<button class="mv-row" data-m="open" data-v="'+id+'">'+av+'<span><b>'+mvEsc(name)+'</b><small>'+mvEsc(sub)+'</small></span>'+(badge?'<i>'+badge+'</i>':'')+'</button>';
   const rows=chInbox(chS.msgs,chS.groups,currentUser,store.activeStaff().map(u=>u.id)).map(c=>row(c.id,mvAv(c.id),chNom(c.id),mvPreview(c),chUnreadOf(c.id))).join('');
   return bar+'<div class="mv-body"><button class="mv-back" data-m="go" data-v="home">‹ Módulos</button><div class="mv-title"><h2>Mensajes</h2><button class="mv-plus" data-m="plus" aria-label="Nueva conversación o grupo">＋</button></div>'

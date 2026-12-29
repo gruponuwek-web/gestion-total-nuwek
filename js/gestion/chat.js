@@ -45,12 +45,17 @@ async function chLoad(){
     chS.err=''; chS.groups=grp; chS.msgs=chMerge([],m.data); chS.items=chMerge([],i.data); chS.follow=fol; chS.loaded=true;
   }catch(e){ chS.err=/relation|does not exist|schema cache|permission/i.test(e.message||'')?'El chat aún no está activado en la base de datos (faltan sus tablas).':'No se pudo conectar el chat. Se reintenta solo.'; }
 }
-async function chSendMsg(para,texto,adj,origen){
-  const m={id:uidf('cm_'),de:chMe(),para,texto,adjuntos:adj||[],ts:new Date().toISOString(),leido_ts:null,leidos:{},editado:false,eliminado:false,origen:origen||null};
+async function chSendMsg(para,texto,adj,origen,de){
+  const m={id:uidf('cm_'),de:de||chMe(),para,texto,adjuntos:adj||[],ts:new Date().toISOString(),leido_ts:null,leidos:{},editado:false,eliminado:false,origen:origen||null};
   let {error}=await sb.from('chat_mensajes').insert(m);
   if(error&&/leidos/i.test(error.message||'')&&!chIsGroup(para)){ const m2=Object.assign({},m); delete m2.leidos; ({error}=await sb.from('chat_mensajes').insert(m2)); }  // aún sin el SQL de grupos
   if(error){ shareToast(chIsGroup(para)?'No se pudo enviar al grupo. ¿Ya corriste el SQL de grupos?':'No se pudo enviar. Tu texto se conserva.'); return null; }
   chS.msgs=chMerge(chS.msgs,[m]); return m;
+}
+/* mensaje firmado por Arya a una persona; solo Dirección */
+async function chAryaEnvia(para,texto){
+  if(!isDireccion()||!store.activeStaff().some(u=>u.id===para)||!texto) return null;
+  return chSendMsg(para,texto,[],'aviso','arya');
 }
 async function chPatchMsg(id,patch){
   const {error}=await sb.from('chat_mensajes').update(patch).eq('id',id);
@@ -224,7 +229,8 @@ function chAryaLog(){
   /* notas y respuestas de comandos van juntas, en orden de hora: la daily es un mensaje más */
   const tms=t=>{ const n=Date.parse(t); return isNaN(n)?0:n; };
   const lastR=chS.replies[chS.replies.length-1], ec=chEncCtx();
-  chS.items.filter(x=>x.origen==='arya'&&x.user_id===me).map(x=>({ts:x.ts,x})).concat(chS.replies.map(r=>({ts:r.ts,r}))).sort((a,b)=>tms(a.ts)-tms(b.ts)).forEach(o=>{
+  chS.items.filter(x=>x.origen==='arya'&&x.user_id===me).map(x=>({ts:x.ts,x})).concat(chS.replies.map(r=>({ts:r.ts,r})),chDeArya(chS.msgs,me).map(a=>({ts:a.ts,a}))).sort((a,b)=>tms(a.ts)-tms(b.ts)).forEach(o=>{
+    if(o.a){ h+=chBub('ch-arya',chLive(o.a.texto),'<span>Arya · '+chHora(o.a.ts)+'</span>'); return; }
     if(o.r){ const r=o.r; h+=chBub('me',chEsc(r.cmd),'<span>'+chHora(r.ts)+'</span>')+'<div class="ch-m ch-sys" data-rid="'+r.id+'">'+(r.pick?chRangeForm(r):chReplyBody(r,r===lastR))+'</div>'; return; }
     const x=o.x;
     const cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
