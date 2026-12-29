@@ -26,7 +26,8 @@ function mvCheck(){
   else if(!should&&mv.on){ mv.on=false; mvJornada(false); const r=document.getElementById('mv'); if(r) r.remove(); document.body.classList.remove('mv-on'); const b=document.getElementById('mv-back'); if(b) b.remove(); if(session) render(); return; }
   if(!mv.on) return;
   if(!mv.out&&mv.screen==='chat'&&!mv.w){ const sig=chS.items.map(x=>x.id+x.tipo).join()+chS.replies.length+chDeArya(chS.msgs,currentUser).length+chEncSig()+chS.err; if(sig!==mv.sig){ mv.sig=sig; mvLog(); } }
-  else if(!mv.out&&(mv.screen==='home'||mv.screen==='list')&&!mv.w){ const sig=mvListSig(), s=document.getElementById('mv-sheet'); if(sig!==mv.sig&&!(s&&s.innerHTML)){ mv.sig=sig; mvRender(); } }
+  else if(!mv.out&&(mv.screen==='home'||mv.screen==='list')&&!mv.w){ const sig=mvListSig()+(mv.screen==='home'?mvLzSig():''), s=document.getElementById('mv-sheet'); if(sig!==mv.sig&&!(s&&s.innerHTML)){ mv.sig=sig; mvRender(); } }
+  else if(!mv.out&&mv.screen==='lz'){ const sig=mvLzSig(); if(sig!==mv.sig&&!mvLz.sheet){ mv.sig=sig; mvRender(); } }
   else if(!mv.out&&mv.screen==='conv'&&!mv.w){ const sig=mvConvSig(); if(sig!==mv.sig){ mv.sig=sig; mvConvLog(); } mvRead(); }
 }
 /* Mi jornada: la misma pantalla de Jornadas, siempre con mi usuario. Va en su propia capa para que no se recargue al redibujar */
@@ -64,10 +65,12 @@ function mvScreen(r){
       +'<button class="mv-tile" data-m="voice">'+face+'<b>Asistente Arya</b><span>Habla y anota</span></button>'
       +'<button class="mv-tile" data-m="go" data-v="list"><span class="mv-ic">💬'+(n?'<i>'+n+'</i>':'')+'</span><b>Mensajes</b><span>Arya, equipo y grupos</span></button>'
       +'<button class="mv-tile mv-soon" disabled><span class="mv-ic">☑</span><b>Minutas</b><span>Pronto</span></button>'
-      +'<button class="mv-tile" data-m="jornada"><span class="mv-ic">🕘</span><b>Jornadas</b><span>Checa tu día</span></button></div>'
+      +'<button class="mv-tile" data-m="jornada"><span class="mv-ic">🕘</span><b>Jornadas</b><span>Checa tu día</span></button>'
+      +'<button class="mv-tile mv-ancho" data-m="lz" data-v="ir">'+mvLzTile()+'</button></div>'
       +'<button class="mv-full" data-m="leave">Ver el portal completo</button></div>';
   }else if(mv.screen==='list') r.innerHTML=mvListScreen(bar);
   else if(mv.screen==='people') r.innerHTML=mvPeopleScreen();
+  else if(mv.screen==='lz') r.innerHTML=mvLzHtml();
   else if(mv.screen==='newgroup') r.innerHTML=mvGroupScreen();
   else if(mv.screen==='info') r.innerHTML=mvInfoScreen();
   else if(mv.screen==='conv'){ r.innerHTML=mvConvScreen(); mvConvLog(true); mvChips(); }
@@ -243,6 +246,8 @@ document.addEventListener('click',e=>{
   else if(mvChatTap(a,v)) return;
   else if(a==='send') mvSend();
   else if(a==='cmd') mvCommand(v);
+  else if(a==='lz'){ if(v==='ir'){ mv.screen='lz'; mvLzAct('abrir'); } else mvLzAct(v); }
+  else if(a==='lzcat'){ lzCat=v; b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); }
   else if(a==='att'){ document.getElementById('mv-sheet').innerHTML='<div class="mv-shade" data-m="attno"><div class="mv-sheet"><label>📷 Tomar foto<input type="file" accept="image/*" capture="environment"></label><label>🖼 Fotos de la galería<input type="file" accept="image/*" multiple></label><label>📄 Documentos o PDF<input type="file" multiple></label><button data-m="attno">Cancelar</button></div></div>'; }
   else if(a==='attno'){ if(e.target.closest('label')) return; document.getElementById('mv-sheet').innerHTML=''; }
   else if(a==='clas') mvClassify(v);
