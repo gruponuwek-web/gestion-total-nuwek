@@ -1,0 +1,27 @@
+const test=require('node:test'), assert=require('node:assert'), fs=require('fs'), path=require('path'), vm=require('vm');
+const src=fs.readFileSync(path.join(__dirname,'../js/gestion/arya-platicar.js'),'utf8');
+function portal(resp){
+  const llamadas=[], enviados=[], guardado={};
+  const ctx={console,JSON,Date,Promise,SUPABASE_URL:'https://x.test',chS:{replies:[],cur:'arya'},
+    document:{addEventListener(){}}, localStorage:{getItem:k=>guardado[k]||null,setItem:(k,v)=>{guardado[k]=v},removeItem:k=>{delete guardado[k]}},
+    prompt:()=>'clave', chEsc:s=>String(s), chRenderLog(){}, isDireccion:()=>true,
+    chAryaEnvia:async(para,texto)=>{enviados.push([para,texto]);return {id:'m'}},
+    fetch:async(u,o)=>{llamadas.push({u,key:o.headers['x-arya-key'],body:JSON.parse(o.body)}); const r=resp(JSON.parse(o.body)); return {ok:r.status<300,status:r.status,json:async()=>r.body}}};
+  vm.createContext(ctx); vm.runInContext(src,ctx); return {ctx,llamadas,enviados,guardado,run:s=>vm.runInContext(s,ctx)};
+}
+const borrador=b=>b.action==='platicar'?{status:200,body:{respuesta:'Va',para:'Ana López',paraId:'a',mensaje:'Hola Ana'}}:{status:200,body:{ok:true}};
+
+test('Platicando aparece el borrador; solo se envía al tocar Enviar y luego ofrece recordarlo',async()=>{
+  const p=portal(borrador); await p.run(`chPlaticar('dile a Ana')`);
+  const r=p.ctx.chS.replies[0]; assert.match(r.html,/Hola Ana/); assert.match(r.html,/data-a="pl-send"/); assert.strictEqual(p.enviados.length,0);
+  assert.strictEqual(p.llamadas[0].key,'clave'); assert.strictEqual(p.guardado.nuwekAryaKey,'clave');
+  await p.run(`chPlatEnviar('${r.id}')`); await p.run(`chPlatEnviar('${r.id}')`);
+  assert.deepStrictEqual(p.enviados,[['a','Hola Ana']]); assert.match(r.html,/data-a="pl-like"/);
+  await p.run(`chPlatGuardar('${r.id}')`); assert.deepStrictEqual(p.llamadas.at(-1).body,{action:'recordar',texto:'Hola Ana'});
+});
+test('La plática lleva lo anterior para poder ajustar, y una contraseña mala se olvida',async()=>{
+  const p=portal(borrador); await p.run(`chPlaticar('dile a Ana')`); await p.run(`chPlaticar('más suave')`);
+  assert.match(JSON.stringify(p.llamadas[1].body.historial),/Hola Ana/);
+  const m=portal(()=>({status:401,body:{error:'No autorizado'}})); await m.run(`chPlaticar('hola')`);
+  assert.strictEqual(m.guardado.nuwekAryaKey,undefined); assert.match(m.ctx.chS.replies[0].html,/contraseña/i);
+});

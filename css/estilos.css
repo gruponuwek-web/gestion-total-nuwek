@@ -1915,3 +1915,10 @@ body:not(.mv-on)[data-top=nf] #notif-root,body[data-top=pp] #pp-root,body[data-t
 #mv .mvlz-op{display:flex;justify-content:space-between;gap:10px;border:0;background:#f4f1e8;border-radius:12px;padding:14px;font-size:14px}
 .mv-kanji{font:600 19px/1.05 'Hiragino Mincho ProN','Noto Serif CJK JP','Noto Serif JP',serif;font-style:normal;color:#fff;text-align:center}
 #mv .mvlz-fbtn{border:0;background:none;padding:0;border-radius:50%}
+#ch-modo{display:flex;gap:6px;flex-basis:100%;width:100%}
+#ch-modo button{border:1px solid #d5d9cf;background:#fff;border-radius:999px;padding:5px 14px;font:600 13px inherit;cursor:pointer}
+#ch-modo button.on{background:#223c36;color:#fff;border-color:#223c36}
+.ch-borrador{margin-top:8px;border:1px solid #d5d9cf;border-left:4px solid #F3DA5D;border-radius:10px;padding:10px 12px;background:#fff}
+.ch-borrador p{margin:6px 0 10px}
+.ch-borrador button{border:1px solid #d5d9cf;background:#fff;border-radius:8px;padding:6px 14px;font:600 13px inherit;cursor:pointer}
+.ch-borrador button.ch-ok{background:#223c36;color:#fff;border-color:#223c36}

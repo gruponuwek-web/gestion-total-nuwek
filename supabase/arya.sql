@@ -18,3 +18,13 @@ $$);
 
 -- Probar ya (sin esperar al horario): selecciona estas líneas sin los guiones y Run.
 -- select command from cron.job where jobname = 'arya-manana';   -- copia el «select net.http_post(...)» y córrelo
+
+-- Lo que Arya recuerda («Así me gusta»). Solo la función la lee y la escribe.
+create table if not exists public.arya_memoria (
+  id         bigint generated always as identity primary key,
+  texto      text not null,
+  created_at timestamptz default now()
+);
+alter table public.arya_memoria enable row level security;
+revoke all on public.arya_memoria from anon, authenticated;
+grant all on public.arya_memoria to service_role;

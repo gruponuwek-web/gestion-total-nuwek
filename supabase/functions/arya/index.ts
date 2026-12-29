@@ -189,14 +189,53 @@ function miles(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function mapa(l) { var m = {}; l.forEach(function (x) { m[x.id] = x; }); return m; }
 function nombre(x) { return String(x.p.name || '').split(' ')[0]; }
 
+/* ---------- platicar ---------- */
+async function platicar(b, ahora) {
+  if (!env('OPENAI_API_KEY')) throw falla('Falta el secreto OPENAI_API_KEY en Supabase (Edge Functions → Secrets).', 500);
+  var g = await gestor(), hoy = iso(ahora), ayer = sumar(hoy, -1), memoria = [];
+  try { memoria = await db('arya_memoria?select=texto&order=id.desc&limit=15'); } catch (e) { console.warn('memoria: ' + e.message); }
+  var detalle = g.staff.map(function (p) {
+    var l = delDia(g, p.id, ayer);
+    return l.length ? p.name + ' (ayer): ' + l.map(function (a) { return a.nom + ' · ' + a.cliente + (a.hecha ? ' [hecha, ' + a.reg + ' min]' : ' [pendiente]'); }).join('; ') : '';
+  }).filter(Boolean).join('\n');
+  var sistema = 'Eres Arya, asistente de Dirección de Grupo Nuwek. Español, directa y sin relleno. Hoy es ' + fecha(hoy) + '.\n'
+    + 'Solo hablas de actividades, tiempos, pendientes, clientes y proyectos, y SOLO con los datos de abajo; si no están, dilo. No das finanzas ni contraseñas y no puedes cambiar datos.\n'
+    + 'Cuando te pidan un mensaje para alguien, redáctalo en voz de Arya (saluda diciendo «soy Arya»), amable, con el párrafo de acción al final separado por una línea en blanco. Tú no envías nada: Dirección revisa y envía.\n'
+    + 'Contesta en JSON: {"respuesta":"lo que le dices a Dirección","para":"nombre de la persona o vacío","mensaje":"borrador del mensaje o vacío"}.\n'
+    + (memoria.length ? '\nMensajes que a Dirección le gustaron (imita su estilo):\n' + memoria.map(function (m) { return '---\n' + m.texto; }).join('\n') + '\n' : '')
+    + '\nEQUIPO: ' + g.staff.map(function (p) { return p.name; }).join(', ')
+    + '\n\n' + textoEquipo(g, ahora) + '\n\nDetalle de actividades de ayer:\n' + detalle + '\n\n' + textoHoyEquipo(g, hoy);
+  var previos = (Array.isArray(b.historial) ? b.historial : []).slice(-12).map(function (m) { return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 3000) }; });
+  var r = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env('OPENAI_API_KEY') },
+    body: JSON.stringify({ model: env('OPENAI_MODEL') || 'gpt-6.1-terra', reasoning_effort: 'none', max_completion_tokens: 900, response_format: { type: 'json_object' },
+      messages: [{ role: 'system', content: sistema }].concat(previos, [{ role: 'user', content: String(b.texto || '').slice(0, 3000) }]) })
+  });
+  if (!r.ok) throw falla('OpenAI respondió ' + r.status + ': ' + (await r.text()).slice(0, 300), 502);
+  var t = String((await r.json()).choices[0].message.content || ''), j;
+  try { j = JSON.parse(t); } catch (e) { j = { respuesta: t }; }
+  var llano = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); };
+  var q = llano(j.para), cand = q ? g.staff.filter(function (p) { return llano(p.name) === q || llano(p.name).split(' ')[0] === q; }) : [];
+  return { respuesta: String(j.respuesta || ''), mensaje: String(j.mensaje || ''), paraId: cand.length === 1 ? cand[0].id : '', para: cand.length === 1 ? cand[0].name : String(j.para || '') };
+}
+
 /* ---------- entrada ---------- */
 Deno.serve(async function (req) {
-  var json = function (b, s) { return new Response(JSON.stringify(b), { status: s || 200, headers: { 'Content-Type': 'application/json' } }); };
+  var cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-arya-key', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+  var json = function (b, s) { return new Response(JSON.stringify(b), { status: s || 200, headers: Object.assign({ 'Content-Type': 'application/json' }, cors) }); };
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Solo POST' }, 405);
   try {
     var b = await req.json().catch(function () { return {}; });
     if (!env('ARYA_KEY') || req.headers.get('x-arya-key') !== env('ARYA_KEY')) throw falla('No autorizado', 401);
     var ahora = b.ahora ? new Date(b.ahora) : new Date();
+    if (b.action === 'platicar') return json(await platicar(b, ahora));
+    if (b.action === 'recordar') {
+      var texto = String(b.texto || '').trim().slice(0, 2000);
+      if (!texto) throw falla('No hay nada que recordar.');
+      await db('arya_memoria', { method: 'POST', prefer: 'return=minimal', body: { texto: texto } });
+      return json({ ok: true });
+    }
     if (b.momento === 'manana') await manana(ahora);
     else if (b.momento === 'noche') await noche(ahora);
     else throw falla('momento debe ser manana o noche');

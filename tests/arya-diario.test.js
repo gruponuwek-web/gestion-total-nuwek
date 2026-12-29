@@ -16,21 +16,22 @@ const DB={
     {id:'9',personId:'a',date:'2027-01-12',time:'10:00',durMin:30,name:'Diseño'}]}],
 };
 function arya(o={}){
-  const enviados=[];
+  const enviados=[], aIA=[], memoria=[];
   const env={SUPABASE_URL:'https://x.test',SUPABASE_SERVICE_ROLE_KEY:'srv',ARYA_KEY:'clave',ARYA_EQUIPO:o.equipo||'',OPENAI_API_KEY:o.key||''};
   const res=(c,b)=>({ok:c<300,status:c,json:async()=>b,text:async()=>JSON.stringify(b)});
   let handler;
   const ctx={console,JSON,Date,Math,Intl,Response,
     Deno:{env:{get:k=>env[k]},serve:f=>{handler=f}},
     fetch:async(url,opt={})=>{
-      if(url.includes('openai')) return o.iaFalla?res(500,{}):res(200,{choices:[{message:{content:'Preparar la propuesta'}}]});
+      if(url.includes('openai')){ aIA.push(JSON.parse(opt.body)); return o.iaFalla?res(500,{}):res(200,{choices:[{message:{content:o.ia||'Preparar la propuesta'}}]}); }
+      if(url.includes('arya_memoria')){ if(opt.method==='POST'){memoria.push(JSON.parse(opt.body));return res(201,null)} return res(200,o.memoria||[]); }
       if(url.includes('chat_mensajes')){ enviados.push(JSON.parse(opt.body)); return res(201,null); }
       if(o.sinPortal) return res(500,{message:'caído'});
       return res(200,url.includes('offset=0')?DB[url.match(/rest\/v1\/(\w+)/)[1]]:[]);
     }};
   vm.createContext(ctx); vm.runInContext(src,ctx);
   const llamar=async(body,key)=>{const r=await handler({method:'POST',json:async()=>body,headers:{get:()=>key||null}});return {status:r.status,body:await r.json()}};
-  return {enviados,llamar,run:x=>vm.runInContext(x,ctx)};
+  return {enviados,aIA,memoria,llamar,run:x=>vm.runInContext(x,ctx)};
 }
 const MARTES='new Date("2027-01-12T05:50:00-06:00")';
 const dia=(p,id='u_car',noche=false)=>p.run(`gestor().then(g=>textoDia(g,"${id}","2027-01-12",${noche}))`);
@@ -80,4 +81,21 @@ test('Si el gestor no responde, Arya lo dice en lugar de inventar',async()=>{
 test('Sin la contraseña de los horarios no corre; con ella sí',async()=>{
   const p=arya(); assert.strictEqual((await p.llamar({momento:'manana'})).status,401); assert.strictEqual(p.enviados.length,0);
   assert.strictEqual((await p.llamar({momento:'manana'},'clave')).status,200); assert.strictEqual(p.enviados.length,3);
+});
+
+test('Platicar: responde con los datos del gestor y arma el borrador para la persona correcta',async()=>{
+  const p=arya({key:'x',ia:JSON.stringify({respuesta:'Va el borrador',para:'ana',mensaje:'Hola Ana, soy Arya.'}),memoria:[{texto:'Saluda corto'}]});
+  const r=await p.llamar({action:'platicar',texto:'dile a Ana que registre',ahora:'2027-01-12T09:00:00-06:00'},'clave');
+  assert.strictEqual(r.status,200); assert.deepStrictEqual([r.body.paraId,r.body.para,r.body.mensaje],['a','Ana López','Hola Ana, soy Arya.']);
+  const enviado=JSON.stringify(p.aIA[0].messages); assert.match(enviado,/Saluda corto/); assert.match(enviado,/Pendientes|actividades/); assert.match(enviado,/dile a Ana/);
+  assert.strictEqual(p.enviados.length,0);   // platicar nunca envía nada
+});
+test('Platicar: pide la contraseña y explica qué falta si la IA no puede',async()=>{
+  assert.strictEqual((await arya({key:'x'}).llamar({action:'platicar',texto:'hola'})).status,401);
+  const r=await arya().llamar({action:'platicar',texto:'hola'},'clave'); assert.match(r.body.error,/OPENAI_API_KEY/);
+  const f=await arya({key:'x',iaFalla:true}).llamar({action:'platicar',texto:'hola'},'clave'); assert.match(f.body.error,/OpenAI/);
+});
+test('«Así me gusta» guarda el ejemplo',async()=>{
+  const p=arya(); assert.strictEqual((await p.llamar({action:'recordar',texto:'Hola, corto y claro'},'clave')).status,200);
+  assert.strictEqual(p.memoria[0].texto,'Hola, corto y claro');
 });

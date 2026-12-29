@@ -184,7 +184,8 @@ function chRenderAll(){ if(!chS.open) chMicStop();
   chById('ch-min').textContent=min?'← Chat':'📝 Minuta general';
   chById('ch-ft').hidden=min||chS.cur==='new';
   const nx=chById('ch-next'); nx.hidden=!(chS.cur==='arya'&&pend&&!chS.draft); nx.textContent='✨ Clasificar ('+pend+')'; nx.title='Clasificar pendientes ('+pend+')'; nx.setAttribute('aria-label',nx.title);
-  chById('ch-txt').placeholder=chS.cur==='arya'?'Escribe o dicta · / para comandos':'Escribe un mensaje o pega un link';
+  if(typeof chPlatModo==='function') chPlatModo();
+  chById('ch-txt').placeholder=chS.cur==='arya'?(chS.platicar?'Platica conmigo…':'Escribe o dicta · / para comandos'):'Escribe un mensaje o pega un link';
   chRenderAtt(); chCmdMenu(); chRenderLog(true); if(!chS.draft){ chS.pick=false; } chRenderPick(); chRenderG();
 }
 function chRenderAtt(){ const a=chById('ch-att'); if(a) a.innerHTML=chS.att.map((x,i)=>'<span class="ch-chip">'+chEsc(x.n)+' <button data-a="rmatt" data-id="'+i+'" aria-label="Quitar">✕</button></span>').join(''); }
@@ -231,6 +232,7 @@ function chAryaLog(){
   const lastR=chS.replies[chS.replies.length-1], ec=chEncCtx();
   chS.items.filter(x=>x.origen==='arya'&&x.user_id===me).map(x=>({ts:x.ts,x})).concat(chS.replies.map(r=>({ts:r.ts,r})),chDeArya(chS.msgs,me).map(a=>({ts:a.ts,a}))).sort((a,b)=>tms(a.ts)-tms(b.ts)).forEach(o=>{
     if(o.a){ h+=chBub('ch-arya',chLive(o.a.texto),'<span>Arya · '+chHora(o.a.ts)+'</span>'); return; }
+    if(o.r&&o.r.charla){ const r=o.r; h+=chBub('me',chEsc(r.cmd),'<span>'+chHora(r.ts)+'</span>')+'<div class="ch-m ch-sys">'+r.html+'</div>'; return; }
     if(o.r){ const r=o.r; h+=chBub('me',chEsc(r.cmd),'<span>'+chHora(r.ts)+'</span>')+'<div class="ch-m ch-sys" data-rid="'+r.id+'">'+(r.pick?chRangeForm(r):chReplyBody(r,r===lastR))+'</div>'; return; }
     const x=o.x;
     const cp=store.project(x.proyecto_id)||{}, cc=store.client(x.cliente_id)||{};
@@ -459,37 +461,13 @@ function chShowRange(rid){
   if(!r.from||!r.to||r.from>r.to){ r.err='Pon las dos fechas, la primera antes que la segunda.'; return chRenderLog(); }
   r.html=chPendRes(r.pick,'fechas',r.from,r.to); r.pick=''; chRenderLog(true);
 }
-/* [ARYA · REPORTES] /midia, /ayer y /equipo: las mismas reglas que Arya usa en Supabase (se lee su archivo), sin IA */
-let chAryaMod=null;
-async function chAryaReportes(){
-  if(!chAryaMod){
-    const r=await fetch('supabase/functions/arya/index.ts'); if(!r.ok) throw new Error('no se pudo cargar Arya');
-    const env={SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY:SUPABASE_KEY};   // la llave pública del portal; sin clave de IA
-    chAryaMod=new Function('Deno',(await r.text())+'\nreturn {gestor,textoDia,textoEquipo,textoHoyEquipo,iso};')({env:{get:k=>env[k]},serve(){}});
-  }
-  return chAryaMod;
-}
-async function chAryaCmd(cmd){
-  const rep={id:'r'+Date.now()+cmd,ts:new Date().toISOString(),cmd,html:'Calculando…'}; chS.replies.push(rep);
-  const pinta=()=>{ chRenderLog(true); if(typeof mvLog==='function') mvLog(true); };   // en el celular el chat se pinta aparte
-  if(cmd!=='/midia'&&!isDireccion()){ rep.html='Solo Dirección puede ver al equipo.'; return pinta(); }
-  pinta();
-  try{
-    const A=await chAryaReportes(), g=await A.gestor(), ahora=new Date();
-    const t=cmd==='/ayer'?A.textoEquipo(g,ahora):cmd==='/equipo'?A.textoHoyEquipo(g,A.iso(ahora)):await A.textoDia(g,chMe(),A.iso(ahora),false);
-    rep.html=chEsc(t).replace(/\n/g,'<br>');
-  }catch(e){ console.warn(e); rep.html='No pude leer el gestor. Intenta otra vez.'; }
-  pinta();
-}
-/* [/ARYA · REPORTES] */
 function chCommand(txt){
   const cmd=txt.trim().split(/\s+/)[0].toLowerCase(); const ts=new Date().toISOString(); let body='';
-  if(cmd==='/midia'||cmd==='/ayer'||cmd==='/equipo'){ chAryaCmd(cmd); return; }
   if(cmd==='/now'){ const r=chNow(chNowItems(),Date.now()); body=r.empty?'<b>/now</b><br>Hoy no tienes actividades con hora. Día libre para lo importante.':'<b>/now</b> · '+chHora(ts)+'<br>'+r.lines.map(x=>({prev:'⏮ ',cur:'▶️ ',next:'⏭ ',gap:'☕ ',later:'· '}[x.k]||'')+chEsc(x.text)).join('<br>'); }
   else if(cmd==='/daily'||cmd==='/bt') body=chBriefCmd(cmd);
   else if(cmd==='/encargos') body=chEncargosCmd();
   else if(cmd==='/pendientes') body=chPendientes(txt.trim().slice(cmd.length).trim());
-  else body='No conozco ese comando. Tengo: <b>/daily</b>, <b>/bt</b>, <b>/now</b>, <b>/pendientes nombre</b>, <b>/encargos</b>, <b>/midia</b>, <b>/ayer</b> y <b>/equipo</b>.';
+  else body='No conozco ese comando. Tengo: <b>/daily</b>, <b>/bt</b>, <b>/now</b>, <b>/pendientes nombre</b> y <b>/encargos</b>.';
   chS.replies.push({id:'r'+Date.now(),ts,cmd:txt.trim(),html:body});
 }
 /* ---------------- Grupos: crear, miembros, quién lo leyó ---------------- */
@@ -594,6 +572,7 @@ async function chSend(){
   const t=chById('ch-txt'), txt=t.value.trim(); if((!txt&&!chS.att.length)||chS.busy||chS.cur==='new') return;
   if(chS.up){ shareToast('Espera un momento, todavía se están subiendo los archivos.'); return; }
   chS.busy=true; try{
+    if(chS.cur==='arya'&&chS.platicar&&txt&&!txt.startsWith('/')&&isDireccion()){ chPlaticar(txt); t.value=''; chGrow(); chS.att=[]; chS.busy=false; chRenderAll(); return; }
     if(chS.cur==='arya'&&txt.startsWith('/')){ chCommand(txt); t.value=''; chGrow(); chS.att=[]; chS.busy=false; chRenderAll(); return; }
     if(chS.cur==='arya'){ if(!txt) return; const row={id:uidf('ci_'),user_id:chMe(),creado_por:chMe(),tipo:'captura',origen:'arya',texto:txt,ts:new Date().toISOString(),hecho:false,editado:false}; if(!await chSaveItem(row)) return; }
     else{ const m=await chSendMsg(chS.cur,txt,chS.att.slice(),null); if(!m) return; }
