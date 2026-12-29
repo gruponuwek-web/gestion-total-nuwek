@@ -836,6 +836,14 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 .nwk-cal .d.ok{background:var(--st-vac);color:#fff}
 .nwk-cal .d.pide{background:#fff3d6;color:#b25e00;border:1px dashed #f0b44c}
 .nwk-cal .d.hoy{box-shadow:inset 0 0 0 2px #223c36}
+.nwk-bfil{gap:10px;margin:14px 0;flex-wrap:wrap}
+.nwk-blista{padding:4px 20px 8px}
+.nwk-bdia{font-weight:800;font-size:13px;padding:16px 0 6px;border-bottom:2px solid var(--line)}
+.nwk-bit{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.nwk-bit:last-child{border-bottom:0}
+.nwk-bit .det{font-size:13.5px;margin-top:3px}
+.nwk-bit .tag{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:var(--c);border:1px solid var(--c);border-radius:99px;padding:1px 8px}
+.nwk-bit time{font-weight:700;font-size:13px;color:var(--mut,#667);white-space:nowrap}
 .nwk-cel{display:flex;gap:18px;align-items:flex-start}
 .nwk-cel .ico{flex:0 0 72px;height:112px;border-radius:14px;background:#223c36;color:#fff;display:grid;place-items:center}
 .nwk-cel .kv{margin-top:14px}
@@ -3242,16 +3250,20 @@ function movePlace(ev){const p=PLACES.find(x=>x.id===S.selPlace),pt=svgPt(ev),ax
 function geoSet(id,k,v){const o=PLACES.find(x=>x.id===id),ant=o[k];if(String(ant)===String(v))return;if(k==='nombre'){if(!v.trim())return render();o.nombre=v.trim();log('Configuración',`Renombró geocerca "${ant}" → "${o.nombre}"`)}else if(k==='tipo'){o.tipo=v;const r={oficina:50,cliente:80,sucursal:60}[v.toLowerCase()];let x='';if(r&&o.radio!==r){x=` · radio ${o.radio} → ${r} m`;o.radio=r}log('Configuración',`Geocerca ${o.nombre}: tipo ${ant} → ${v}${x}`)}render()}
 function newPlace(){const id='p'+(PLACES.length+1);PLACES.push({id,nombre:'Nuevo lugar',tipo:'Cliente',dir:'',x:200,y:100,radio:80});S.selPlace=id;log('Configuración','Alta de geocerca "Nuevo lugar"');render()}
 /* Bitácora */
+/* la bitácora se lee como una historia: por día, quién y qué hizo */
+const BIT_GRUPOS=[['','Todo',null],['cambios','Cambios',['Configuración','Ajuste','Receso','Celular','Invitación','Campo']],['checadas','Checadas',['Checada','Intento rechazado','Cierre tardío']],['aprob','Aprobaciones y firmas',['Solicitud','Aprobación','Corte','Firma quincenal']]];
+const BIT_COL={'Intento rechazado':'#e03131','Cierre tardío':'#f76707','Checada':'#2b9348','Aprobación':'#3b5bdb','Solicitud':'#0c8599','Firma quincenal':'#7c3aed','Corte':'#7c3aed','Configuración':'#495057'};
 function vBit(){
- const F=S.bitF||(S.bitF={de:'',a:'',u:'',t:'',p:''}),pN=F.p?E(F.p).nombre:'',tipos=[...new Set(S.log.map(l=>l.tipo))].sort(),users=[...new Set(S.log.map(l=>l.quien))].sort((a,b)=>a.localeCompare(b));
- const l=S.log.filter(x=>{const d=ymd(x.ts);return enPer(d)&&(!F.u||x.quien===F.u)&&(!F.t||x.tipo===F.t)&&(!F.p||x.quien===pN||(x.det||'').includes(pN))});
- const on=F.de||F.a||F.u||F.t||F.p,set=(k,v)=>`S.bitF.${k}=${v};render()`;
- const fil=`<tr class="bitf"><td></td>
-  <td><select class="inp ${F.u?'act':''}" onchange="${set('u','this.value')}"><option value="">Todos los usuarios</option>${users.map(u=>`<option ${F.u===u?'selected':''} value="${esc(u)}">${esc(u)}</option>`).join('')}</select></td>
-  <td><select class="inp ${F.t?'act':''}" onchange="${set('t','this.value')}"><option value="">Todos los tipos</option>${tipos.map(t=>`<option ${F.t===t?'selected':''} value="${esc(t)}">${esc(t)}</option>`).join('')}</select><select class="inp ${F.p?'act':''}" style="margin-top:6px" onchange="${set('p','this.value')}"><option value="">Todas las personas</option>${ALLP().map(e=>`<option value="${e.id}" ${F.p===e.id?'selected':''}>${esc(e.nombre)}</option>`).join('')}</select></td>
-  <td class="small mut" style="white-space:nowrap">${l.length} de ${S.log.length} registros${on?` · <a class="bitclr" onclick="S.bitF={de:'',a:'',u:'',t:'',p:''};render()">Quitar filtros</a>`:''}</td></tr>`;
- return `<div class="head"><div><h1>Auditoría</h1><div class="sub">Registra cada checada, intento rechazado, aprobación y cambio de configuración. Ningún registro se edita ni se borra.</div></div><div class="row"><span class="badge b-gray">${ic('lock',13)} Inalterable · solo lectura</span></div></div>
- <div class="card" style="overflow:auto"><table class="bittab"><tr><th>Fecha y hora (servidor)</th><th>Usuario</th><th>Tipo</th><th>Detalle</th></tr>${fil}${l.map(x=>`<tr><td style="white-space:nowrap">${fTs(x.ts)}</td><td>${esc(x.quien)}</td><td><span class="badge ${x.tipo==='Intento rechazado'?'b-red':x.tipo==='Checada'?'b-green':x.tipo==='Aprobación'?'b-blue':x.tipo==='Configuración'?'b-purple':'b-gray'}">${x.tipo}</span></td><td class="small">${esc(x.det)}</td></tr>`).join('')||`<tr><td colspan="4" class="pad mut" style="text-align:center">Ningún registro coincide con los filtros.</td></tr>`}</table></div>`;
+ const F=S.bitF||(S.bitF={g:'',p:''}),pN=F.p?E(F.p).nombre:'',g=BIT_GRUPOS.find(x=>x[0]===(F.g||''))||BIT_GRUPOS[0];
+ const l=S.log.filter(x=>enPer(ymd(x.ts))&&(!g[2]||g[2].includes(x.tipo))&&(!F.p||x.quien===pN||(x.det||'').includes(pN))).sort((a,b)=>b.ts-a.ts);
+ const dia=f=>f===TODAY?'Hoy':f===addD(TODAY,-1)?'Ayer':fDia(f);
+ const quien=n=>{const e=ALLP().find(x=>x.nombre===n);return e?av(e,34):`<div class="av" style="background:#adb5bd;width:34px;height:34px;font-size:11px">${ini(n)}</div>`};
+ let ult='';
+ const filas=l.map(x=>{const f=ymd(x.ts),cab=f!==ult?`<div class="nwk-bdia">${dia(f)}</div>`:'';ult=f;
+  return cab+`<div class="nwk-bit">${quien(x.quien)}<div class="grow" style="min-width:0"><div><b>${esc(x.quien)}</b> <span class="tag" style="--c:${BIT_COL[x.tipo]||'#495057'}">${esc(x.tipo)}</span></div><div class="det">${esc(x.det)}</div></div><time>${hm(x.ts)}</time></div>`}).join('');
+ return `<div class="head"><div><h1>Auditoría</h1><div class="sub">Quién hizo qué y cuándo. Solo se consulta: nada se puede editar ni borrar.</div></div></div>
+ <div class="row nwk-bfil"><div class="nwk-per-modo">${BIT_GRUPOS.map(([k,n])=>`<button class="${g[0]===k?'on':''}" onclick="S.bitF.g='${k}';render()">${n}</button>`).join('')}</div><span class="grow"></span><select class="inp" style="width:auto" onchange="S.bitF.p=this.value;render()"><option value="">Todas las personas</option>${ALLP().map(e=>`<option value="${e.id}" ${F.p===e.id?'selected':''}>${esc(e.nombre)}</option>`).join('')}</select></div>
+ <div class="card nwk-blista">${filas||'<p class="mut" style="text-align:center;padding:28px;margin:0">No hay movimientos con ese filtro.</p>'}</div>`;
 }
 /* Configuración */
 const METODOS={
