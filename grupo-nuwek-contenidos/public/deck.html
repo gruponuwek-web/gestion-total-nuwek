@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Presentación</title>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/nuwek.css?v=1.4.0">
+<link rel="stylesheet" href="/vendor/phosphor/regular/style.css?v=1.4.0">
+<link rel="stylesheet" href="/vendor/phosphor/fill/style.css?v=1.4.0">
+<link rel="stylesheet" href="/assets/public.css?v=1.4.0">
+<link rel="stylesheet" href="/assets/slides.css?v=1.4.0">
+<style>
+  body { background:#efefec; }
+  .bar { position:sticky; top:0; z-index:5; background:rgba(255,255,255,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+  .bar .in { max-width:1180px; margin:0 auto; padding:10px 16px; display:flex; align-items:center; gap:10px; }
+  #d-title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .bar .btn, .bar .pill { flex-shrink:0; }
+  @media (max-width:640px) { .bar .logo { display:none; } .bar .lbl { display:none; } .bar .btn { padding:8px 10px; } .stage { padding:0 8px; } .nav { width:36px; height:36px; } }
+  .stage { max-width:min(1260px, calc((100vh - 150px) * 16 / 9 + 120px)); margin:18px auto 0; padding:0 16px; display:grid; grid-template-columns:44px minmax(0,1fr) 44px; gap:12px; align-items:center; }
+  .nav { width:44px; height:44px; border-radius:50%; border:0; background:#fff; box-shadow:0 4px 16px rgba(0,0,0,.15); cursor:pointer; font-size:20px; display:grid; place-items:center; }
+  .nav:disabled { opacity:.25; cursor:default; }
+  @media (max-width:640px) { .stage { grid-template-columns:1fr; } .stage .nav { display:none; } }
+  .mnav { display:none; max-width:1180px; margin:10px auto 0; padding:0 16px; gap:8px; }
+  @media (max-width:640px) { .mnav { display:flex; } .mnav .btn { flex:1; } }
+  /* Vista de revisión de un post: arte grande + datos + aprobación, sin encimarse */
+  .pv { max-width:1180px; margin:18px auto 0; padding:0 16px; display:grid; gap:18px; grid-template-columns:1fr; align-items:start; }
+  @media (min-width:900px) { .pv { grid-template-columns:minmax(0,440px) minmax(0,1fr); } }
+  .pv-art { background:#f2f2f2; border-radius:22px; padding:16px; position:sticky; top:70px; }
+  @media (max-width:899px) { .pv-art { position:static; } }
+  .pv-art .mk { max-width:400px; margin:0 auto; }
+  .pv-side { display:grid; gap:14px; min-width:0; }
+  .pv-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .copybox { background:var(--soft); border-radius:14px; padding:12px 14px; white-space:pre-wrap; word-break:break-word; font-size:14.5px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-bottom:10px; }
+  .chips button { border:1px solid var(--line); background:#fff; font:inherit; font-size:12px; font-weight:800; padding:6px 10px; border-radius:999px; cursor:pointer; color:var(--mut); }
+  .chips button[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .verbar button { border-color:#eadc94; color:#1a2f2a; } .verbar button[aria-pressed="true"] { background:#223c36; border-color:#223c36; color:#fff; }
+  .pvnav { max-width:1180px; margin:14px auto 0; padding:0 16px; display:flex; align-items:center; gap:10px; }
+  .pvnav .grow { flex:1; }
+  .fb { max-width:1180px; margin:16px auto 0; padding:0 16px; display:grid; gap:16px; grid-template-columns:1fr; }
+  @media (min-width:900px) { .fb { grid-template-columns:1fr 360px; } }
+  .react { display:flex; gap:8px; flex-wrap:wrap; }
+  .react button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; font-size:18px; line-height:1; cursor:pointer; display:flex; align-items:center; gap:6px; transition:transform .1s; }
+  .react button:active { transform:scale(.92); }
+  .react button.mine { border-color:#223c36; background:#fdfaea; }
+  .react button b { font-size:12px; color:var(--mut); }
+  .react button:hover { border-color:#f3da5d; }
+  .thumbs { max-width:1180px; margin:16px auto 40px; padding:0 16px; display:flex; gap:10px; overflow-x:auto; }
+  .thumbs .th { flex:0 0 150px; border:2px solid transparent; border-radius:10px; padding:0; background:none; cursor:pointer; position:relative; }
+  .thumbs .th[aria-current="true"] { border-color:#223c36; }
+  .thumbs .th > * { pointer-events:none; }
+  .thumbs .th .tag { position:absolute; left:6px; bottom:6px; background:rgba(17,24,39,.8); color:#fff; font-size:10px; font-weight:800; padding:2px 6px; border-radius:6px; }
+  .thumbs .sl-frame { border-radius:8px; box-shadow:none; }
+  .cm { background:var(--soft); border-radius:12px; padding:10px 12px; font-size:14px; }
+  .cm + .cm { margin-top:8px; }
+  .full { position:fixed; inset:0; background:#000; z-index:50; display:flex; align-items:center; justify-content:center; }
+  .full .fnav { position:fixed; top:50%; transform:translateY(-50%); width:52px; height:52px; border-radius:50%; border:0; background:rgba(255,255,255,.14); color:#fff; font-size:24px; cursor:pointer; z-index:51; display:grid; place-items:center; opacity:.35; transition:opacity .2s; }
+  .full .fnav:hover { opacity:1; } .full .fnav.l { left:14px; } .full .fnav.r { right:14px; }
+  .full .fclose { position:fixed; top:14px; right:14px; z-index:51; border:0; border-radius:10px; background:rgba(255,255,255,.14); color:#fff; padding:8px 12px; cursor:pointer; font-weight:800; }
+  .full .sl-frame { width:min(100vw, calc(100vh * 16 / 9)); border-radius:0; }
+  .print-all { display:none; }
+  @media print { body { background:#fff; } #app, .bar, .stage, .fb, .thumbs, .nav { display:none !important; } .print-all { display:block; } .print-all .pg { position:relative; width:1280px; height:720px; overflow:hidden; break-after:page; page-break-after:always; } .print-all .pg:last-child { break-after:auto; page-break-after:auto; } .print-all .sl { transform:none !important; } .mk-ar { display:none !important; } @page { size: 1280px 720px; margin:0; } }
+</style>
+</head>
+<body>
+<div class="bar noprint"><div class="in">
+  <div class="logo" style="font-size:15px"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div>
+  <strong id="d-title" class="grow" style="font-size:14px"></strong>
+  <span id="d-count" class="pill"></span>
+  <button class="btn light sm" onclick="fullscreen()" aria-label="Presentar"><i class="ph ph-presentation"></i> <span class="lbl">Presentar</span></button>
+  <button class="btn light sm" onclick="printAll()" aria-label="Descargar PDF"><i class="ph ph-file-pdf"></i> <span class="lbl">PDF</span></button>
+</div></div>
+<main id="app" aria-live="polite">
+  <div class="stage"><div class="skel" style="aspect-ratio:16/9"></div></div>
+</main>
+<div class="print-all" id="print-all"></div>
+<div id="toast-root"></div>
+<script src="/js/video-guard.js?v=1.4.0"></script>
+<script src="/js/mockups.js?v=1.4.0"></script>
+<script src="/js/live-public.js?v=1.4.0"></script>
+<script src="/js/pdf-export.js?v=1.4.0"></script>
+<script src="/js/slides.js?v=1.4.0"></script>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token = location.pathname.split('/').pop();
+const API = '/api/public/share/' + encodeURIComponent(token);
+let R = null, idx = 0;
+const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
+function toast(msg, kind='') { const r = document.getElementById('toast-root'); r.innerHTML = `<div class="toast ${kind}" role="status">${esc(msg)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => r.innerHTML = '', 3500); }
+const ctx = (i, interactive) => ({ theme: R.theme || 'nuwek', style: R.style || null, agency: R.agency, rangeLabel: SlideKit.rangeLabel(R), prevLabel: SlideKit.prevLabel(R), index: i + 1, total: R.slides.length, interactive });
+
+const ICONS = { Instagram: 'instagram-logo', Facebook: 'facebook-logo', TikTok: 'tiktok-logo', LinkedIn: 'linkedin-logo', X: 'x-logo', YouTube: 'youtube-logo' };
+let netSel = {}, verSel = {};
+const mine = () => { try { return JSON.parse(store.get('deck_reacts_' + token) || '{}'); } catch { return {}; } };
+function reactRow(fb, sid) {
+  const m = mine()[sid] || [];
+  return `<div class="react" role="group" aria-label="Reacciones">${['🔥','👍','❤️','👀','⚠️'].map(em => `<button class="${m.includes(em) ? 'mine' : ''}" onclick="react('${em}')" aria-label="Reaccionar ${em}" aria-pressed="${m.includes(em)}">${em} <b>${fb.reactions[em] || ''}</b></button>`).join('')}</div>`;
+}
+function statusPill(post) {
+  return post.review?.status === 'aprobado' ? `<span class="pill ok"><i class="ph ph-check-circle"></i> Aprobado${post.review.version && (post.versions || []).length > 1 ? ' (V' + post.review.version + ')' : ''}</span>` : post.review?.status === 'ajuste' ? '<span class="pill warn"><i class="ph ph-pencil-simple"></i> Cambios solicitados</span>' : '<span class="pill info">Pendiente de tu aprobación</span>';
+}
+function niceDate(d, t) { if (!d) return 'Fecha por definir'; const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }) + (t ? ' · ' + t : ''); }
+function postView(post, s, fb) {
+  const nets = post.networks || []; const cur = netSel[post.id] || nets[0];
+  const vs = post.versions || []; const v = verSel[post.id] || post.version || 1;
+  const assets = vs.find(x => x.n === v)?.assets || post.assets;
+  const copy = (post.copies || {})[cur] || post.copy;
+  const old = vs.length > 1 && v !== post.version;
+  const comments = (post.comments || []).filter(c => vs.length < 2 || (c.version || 1) === v);
+  return `<div class="pv">
+    <section class="pv-art" aria-label="Vista previa">
+      ${nets.length > 1 ? `<div class="chips" role="group" aria-label="Ver en">${nets.map(n => `<button aria-pressed="${n === cur}" onclick="netSel['${post.id}']='${esc(n)}'; render()"><i class="ph-fill ph-${ICONS[n] || 'share-network'}"></i> ${esc(n)}</button>`).join('')}</div>` : ''}
+      ${vs.length > 1 ? `<div class="chips verbar" role="group" aria-label="Versiones">${[...vs].reverse().map(x => `<button aria-pressed="${x.n === v}" onclick="verSel['${post.id}']=${x.n}; render()">V${x.n}${x.n === post.version ? ' · actual' : ''}</button>`).join('')}</div>` : ''}
+      ${Mockup.render({ assets, cover: v === post.version ? post.cover : null, copy, hashtags: post.hashtags, format: post.format }, cur, R.brand || { name: R.client.name })}
+    </section>
+    <div class="pv-side">
+      <div class="card pad">
+        <div class="pv-head">${nets.map(n => `<span class="pill brand"><i class="ph-fill ph-${ICONS[n] || 'share-network'}"></i> ${esc(n)}</span>`).join('')}<span class="pill">${esc(post.format || '')}</span><span style="margin-left:auto">${statusPill(post)}</span></div>
+        <h1 style="font-size:24px;margin:12px 0 4px">${esc(post.title || 'Publicación')}</h1>
+        <p class="small muted" style="margin:0 0 12px"><i class="ph ph-calendar-blank"></i> ${esc(niceDate(post.date, post.time))}${post.dateTentative ? ' · fecha tentativa' : ''}</p>
+        <div class="copybox">${esc(copy || 'Sin texto todavía.')}${post.hashtags ? '\n\n' + esc(post.hashtags) : ''}</div>
+        ${(post.script || []).length ? `<details style="margin-top:10px"><summary class="small" style="font-weight:800;cursor:pointer">Guion del video (${post.script.length} escenas)</summary><ol class="small">${post.script.map(x => `<li><b>${esc(x.txt)}</b>${x.vis ? `<br><span class="muted">${esc(x.vis)}</span>` : ''}</li>`).join('')}</ol></details>` : ''}
+      </div>
+      <div class="card pad stack">
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px"><strong style="font-size:14px">¿Qué te parece?</strong>${reactRow(fb, s.id)}</div>
+        ${old ? `<div class="banner"><i class="ph ph-clock-counter-clockwise"></i> Estás viendo la versión ${v}. Para aprobar o pedir cambios <a href="#" onclick="verSel['${post.id}']=${post.version}; render(); return false">ve a la versión actual</a>.</div>` : `
+        <div><label class="lbl" for="fb-text">Comentario o cambio que necesitas</label><textarea id="fb-text" rows="3" placeholder="Escribe aquí…"></textarea></div>
+        <div class="row" style="flex-wrap:wrap;gap:8px">
+          <input type="text" id="fb-name" value="${esc(store.get('review_name') || '')}" placeholder="Tu nombre" aria-label="Tu nombre" style="flex:1;min-width:150px" onchange="store.set('review_name', this.value)">
+          <button class="btn ok sm" onclick="send('aprobado', this)" ${post.review?.status === 'aprobado' && post.review?.version === post.version ? 'disabled' : ''}><i class="ph ph-check"></i> Aprobar</button>
+          <button class="btn danger sm" onclick="send('ajuste', this)"><i class="ph ph-pencil-simple"></i> Pedir cambios</button>
+          <button class="btn light sm" onclick="send(null, this)"><i class="ph ph-chat-circle"></i> Comentar</button>
+        </div>`}
+      </div>
+      <div class="card pad"><h2 style="font-size:14px;margin:0 0 8px">Comentarios${vs.length > 1 ? ` de la versión ${v}` : ''} (${comments.length})</h2>${comments.map(c => `<div class="cm"><strong>${esc(c.author)}</strong> <span class="tiny muted">${c.at ? new Date(c.at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : ''}</span><div style="white-space:pre-wrap">${esc(c.text)}</div></div>`).join('') || '<p class="small muted">Tus comentarios llegan directo a la agencia.</p>'}</div>
+    </div>
+  </div>`;
+}
+function render() {
+  const s = R.slides[idx];
+  document.getElementById('d-count').textContent = `${idx + 1} / ${R.slides.length}`;
+  const fb = R.feedback[s.id] || { reactions: {}, comments: [] };
+  const post = s.kind === 'post' ? R.posts?.[s.postId] : null;
+  const prev = `<button class="nav l" onclick="go(-1)" aria-label="Anterior" ${idx ? '' : 'disabled'}><i class="ph ph-caret-left"></i></button>`;
+  const next = `<button class="nav r" onclick="go(1)" aria-label="Siguiente" ${idx < R.slides.length - 1 ? '' : 'disabled'}><i class="ph ph-caret-right"></i></button>`;
+  document.getElementById('app').innerHTML = `
+    ${post ? `<div class="pvnav">${prev}<span class="grow small muted" style="text-align:center;font-weight:800">Publicación ${R.slides.slice(0, idx + 1).filter(x => x.kind === 'post').length} de ${R.slides.filter(x => x.kind === 'post').length} · usa las flechas para avanzar</span>${next}</div>${postView(post, s, fb)}`
+    : `<div class="stage">${prev}<div id="cur">${SlideKit.framed(SlideKit.render(R, s, ctx(idx, true)))}</div>${next}</div>
+    <div class="mnav"><button class="btn light" onclick="go(-1)" ${idx ? '' : 'disabled'}><i class="ph ph-caret-left"></i> Anterior</button><button class="btn light" onclick="go(1)" ${idx < R.slides.length - 1 ? '' : 'disabled'}>Siguiente <i class="ph ph-caret-right"></i></button></div>
+    <section class="fb" aria-label="Tu opinión sobre esta slide">
+      <div class="card pad stack">
+        ${reactRow(fb, s.id)}
+        <div><label class="lbl" for="fb-text">Comentario sobre esta slide</label><textarea id="fb-text" rows="2" placeholder="Escribe aquí…"></textarea></div>
+        <div class="row" style="flex-wrap:wrap;gap:8px">
+          <input type="text" id="fb-name" value="${esc(store.get('review_name') || '')}" placeholder="Tu nombre" aria-label="Tu nombre" style="flex:1;min-width:150px" onchange="store.set('review_name', this.value)">
+          <button class="btn sm" onclick="send(null, this)"><i class="ph ph-chat-circle"></i> Comentar</button>
+        </div>
+      </div>
+      <div class="card pad"><h2 style="font-size:14px;margin-bottom:8px">Comentarios</h2>${fb.comments.map(c => `<div class="cm"><strong>${esc(c.name)}</strong> <span class="tiny muted">${new Date(c.at).toLocaleString('es-MX', { dateStyle:'short', timeStyle:'short' })}</span><div>${esc(c.text)}</div></div>`).join('') || '<p class="small muted">Aún no hay comentarios en esta slide.</p>'}</div>
+    </section>`}
+    <nav class="thumbs" aria-label="Slides">${R.slides.map((x, i) => `<div class="th" role="button" tabindex="0" onclick="idx=${i}; render()" onkeydown="if(event.key==='Enter'){idx=${i}; render()}" aria-current="${i === idx}" aria-label="Slide ${i + 1}: ${esc(x.title)}">${SlideKit.framed(SlideKit.render(R, x, ctx(i, false)))}${x.kind === 'post' && R.posts?.[x.postId]?.review?.status === 'aprobado' ? '<span class="tag">✓ Aprobado</span>' : ''}</div>`).join('')}</nav>`;
+  requestAnimationFrame(() => SlideKit.fit(document));
+  const th = document.querySelector('.thumbs [aria-current="true"]'), box = th?.parentElement;
+  if (th && box) box.scrollTo({ left: th.offsetLeft - box.clientWidth / 2 + th.clientWidth / 2, behavior: 'smooth' }); // sin mover la página
+}
+function go(d) { idx = Math.max(0, Math.min(R.slides.length - 1, idx + d)); render(); }
+async function post(body) {
+  const r = await fetch(API + '/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slideId: R.slides[idx].id, ...body }) });
+  const d = await r.json(); if (!r.ok) throw new Error(d.error || 'No se pudo enviar');
+  R.feedback[R.slides[idx].id] = d.feedback; if (d.post) R.posts[d.post.id] = d.post; return d;
+}
+async function react(em) {
+  const sid = R.slides[idx].id; const m = mine(); const list = m[sid] || [];
+  if (list.includes(em)) return toast('Ya reaccionaste con ' + em);
+  try { await post({ emoji: em, name: document.getElementById('fb-name')?.value || '' }); m[sid] = [...list, em]; store.set('deck_reacts_' + token, JSON.stringify(m)); render(); } catch (e) { toast(e.message, 'bad'); }
+}
+async function send(decision, btn) {
+  const text = document.getElementById('fb-text').value.trim(); const name = document.getElementById('fb-name').value.trim();
+  if (!name) { document.getElementById('fb-name').focus(); return toast('Escribe tu nombre', 'bad'); }
+  if (decision === 'ajuste' && !text) return toast('Cuéntanos qué cambio necesitas', 'bad');
+  if (!decision && !text) return toast('Escribe tu comentario', 'bad');
+  btn.setAttribute('aria-busy', 'true');
+  try { await post({ text, decision, name }); store.set('review_name', name); toast(decision === 'aprobado' ? '¡Aprobado! Gracias.' : decision === 'ajuste' ? 'Enviamos tus cambios al equipo.' : 'Comentario enviado.', 'ok'); if (decision === 'aprobado' && idx < R.slides.length - 1) idx++; render(); }
+  catch (e) { toast(e.message, 'bad'); btn.removeAttribute('aria-busy'); }
+}
+function fullscreen() {
+  VideoGuard.pauseAll(); // el video de la página no sigue sonando debajo
+  const d = document.createElement('div'); d.className = 'full'; d.tabIndex = 0;
+  const paint = () => { d.innerHTML = SlideKit.framed(SlideKit.render(R, R.slides[idx], ctx(idx, true))) + `<button class="fnav l" aria-label="Anterior">‹</button><button class="fnav r" aria-label="Siguiente">›</button><button class="fclose">Salir (Esc)</button>`; requestAnimationFrame(() => SlideKit.fit(d)); };
+  const close = () => { document.fullscreenElement && document.exitFullscreen(); d.remove(); render(); };
+  paint(); document.body.appendChild(d); d.focus();
+  d.requestFullscreen?.().catch(() => {});
+  // Solo las flechas y el teclado cambian de slide: tocar un video lo reproduce
+  d.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; if (b.classList.contains('fclose')) return close(); if (b.classList.contains('fnav')) { go(b.classList.contains('l') ? -1 : 1); paint(); } };
+  d.onkeydown = (ev) => { if (ev.key === 'Escape') close(); else if (['ArrowRight', 'PageDown'].includes(ev.key)) { go(1); paint(); } else if (['ArrowLeft', 'PageUp'].includes(ev.key)) { go(-1); paint(); } };
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && d.isConnected) { d.remove(); render(); } }, { once: true });
+}
+async function printAll() {
+  try { await SlideKit.pdfDeck(R, R.slides, (i) => ctx(i, false)); }
+  catch (e) { if (!SlideKit.printDeck(R, R.slides, (i) => ctx(i, false))) alert('Permite las ventanas emergentes para descargar el PDF.'); }
+}
+document.addEventListener('keydown', (ev) => { if (document.querySelector('.full') || ['TEXTAREA', 'INPUT'].includes(document.activeElement?.tagName)) return; if (ev.key === 'ArrowRight') go(1); if (ev.key === 'ArrowLeft') go(-1); });
+addEventListener('resize', () => SlideKit.fit(document));
+// Si el cliente usa Ctrl+P / Imprimir del navegador, se imprimen todas las slides a color.
+function fillPrint() { if (!R) return; document.getElementById('print-all').innerHTML = R.slides.map((s, i) => `<div class="pg">${SlideKit.render(R, s, ctx(i, false))}</div>`).join(''); }
+addEventListener('beforeprint', fillPrint);
+(async () => {
+  try {
+    const r = await fetch(API); const d = await r.json(); if (!r.ok) throw new Error(d.error);
+    if (d.type !== 'deck') throw new Error('Este link no es de una presentación.');
+    R = d; R.feedback ||= {}; SlideKit.loadFonts(R.style); document.title = `${d.name} · ${d.client.name}`;
+    document.getElementById('d-title').textContent = `${d.client.name} · ${d.name}`;
+    if (!R.slides.length) throw new Error('La presentación no tiene slides visibles.');
+    render();
+    LivePublic.start(API, async () => { if (document.querySelector('.full')) return; const r2 = await fetch(API); if (!r2.ok) return; const d2 = await r2.json(); if (d2.type !== 'deck') return; const curId = R.slides[idx]?.id; R = d2; R.feedback ||= {}; idx = Math.max(0, R.slides.findIndex(x => x.id === curId)); render(); });
+  } catch (e) { document.getElementById('app').innerHTML = `<div class="state"><i class="ph ph-link-break" style="font-size:44px"></i><h1>Presentación no disponible</h1><p>${esc(e.message)}</p></div>`; }
+})();
+</script>
+</body>
+</html>

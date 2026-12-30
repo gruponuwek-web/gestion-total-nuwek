@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Reporte de resultados</title>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/nuwek.css?v=1.4.0">
+<link rel="stylesheet" href="/vendor/phosphor/regular/style.css?v=1.4.0">
+<link rel="stylesheet" href="/vendor/phosphor/fill/style.css?v=1.4.0">
+<link rel="stylesheet" href="/assets/public.css?v=1.4.0">
+<script src="/js/pdf-export.js?v=1.4.0"></script>
+<style>
+  .kpis { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin-top:14px; }
+  .kpi { background:var(--soft); border-radius:14px; padding:12px 14px; }
+  .kpi .v { font-size:22px; font-weight:900; letter-spacing:-.02em; }
+  .kpi .l { font-size:12px; color:var(--mut); font-weight:700; }
+  .net { margin-top:22px; }
+  .net-head { display:flex; align-items:center; gap:10px; }
+  .ico { width:36px; height:36px; border-radius:10px; display:grid; place-items:center; color:#fff; font-size:20px; flex-shrink:0; }
+  .bars { display:flex; align-items:flex-end; gap:6px; height:110px; margin-top:16px; padding-top:18px; }
+  .bars div { flex:1; background:linear-gradient(180deg,#f3da5d,#223c36); border-radius:6px 6px 0 0; position:relative; min-height:4px; }
+  .bars div span { position:absolute; top:-18px; left:50%; transform:translateX(-50%); font-size:10px; font-weight:800; color:var(--mut); white-space:nowrap; }
+  .bar-labels { display:flex; gap:6px; } .bar-labels span { flex:1; text-align:center; font-size:11px; color:var(--mut); font-weight:700; }
+  .notes { white-space:pre-wrap; font-size:15px; }
+  .res-sub { display:block; font-size:11px; color:var(--mut); font-weight:600; }
+  .kpi { position:relative; overflow:hidden; }
+  .kpi .d { font-size:11px; font-weight:900; margin-top:2px; } .kpi .d.up { color:#15803d; } .kpi .d.down { color:#b91c1c; } .kpi .d.eq { color:var(--mut); }
+  .kpi svg.sp { display:block; width:100%; height:26px; margin-top:6px; }
+  .insights { margin:14px 0 0; padding:0; list-style:none; display:grid; gap:6px; }
+  .insights li { background:#fdfaea; border-radius:10px; padding:8px 12px; font-size:13.5px; display:flex; gap:8px; align-items:flex-start; }
+  .insights li i { color:#223c36; font-size:16px; margin-top:1px; }
+  .chartbox { margin-top:14px; }
+  .chartbox svg { width:100%; height:auto; display:block; }
+  .mix { display:grid; grid-template-columns:1fr; gap:18px; align-items:center; }
+  @media (min-width:700px) { .mix { grid-template-columns:200px 1fr; } }
+  .legend { display:grid; gap:6px; font-size:13px; } .legend span { display:flex; align-items:center; gap:8px; } .legend b { margin-left:auto; }
+  .legend i { width:12px; height:12px; border-radius:3px; display:inline-block; }
+  .hbar { display:grid; grid-template-columns:minmax(0,1fr) 2fr auto; gap:10px; align-items:center; font-size:13px; margin-top:8px; }
+  .hbar .t { height:14px; border-radius:7px; background:linear-gradient(90deg,#86efac,#16a34a); }
+  .hbar .n { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:700; }
+</style>
+</head>
+<body>
+<main class="wrap" id="app" aria-live="polite">
+  <div class="logo"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div>
+  <div class="skel" style="height:40px;margin-top:24px;width:60%"></div>
+  <div class="skel" style="height:300px;margin-top:20px"></div>
+</main>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token = location.pathname.split('/').pop();
+const COLORS = { facebook:['#0866ff','facebook-logo'], instagram:['#d6249f','instagram-logo'], tiktok:['#111','tiktok-logo'], youtube:['#ff0000','youtube-logo'], linkedin:['#0a66c2','linkedin-logo'], x:['#111','x-logo'], whatsapp:['#25d366','whatsapp-logo'], ga4:['#e37400','chart-bar'] };
+function fmt(v, kind) {
+  if (v === null || v === undefined || v === '') return '—';
+  const n = Number(v);
+  if (kind === 'money') return '$' + n.toLocaleString('es-MX', { maximumFractionDigits: 2 });
+  if (kind === 'pct') return n.toLocaleString('es-MX', { maximumFractionDigits: 2 }) + '%';
+  if (kind === 'dec') return n.toLocaleString('es-MX', { maximumFractionDigits: 2 });
+  return n >= 100000 ? (n / 1000).toLocaleString('es-MX', { maximumFractionDigits: 1 }) + 'k' : n.toLocaleString('es-MX', { maximumFractionDigits: 1 });
+}
+const pctChange = (a, b) => (b ? (a - b) / Math.abs(b) * 100 : null);
+function sparkline(vals, color) {
+  if (vals.length < 2) return '';
+  const max = Math.max(...vals), min = Math.min(...vals), W = 120, H = 26, rng = max - min || 1;
+  const pts = vals.map((v, i) => `${(i / (vals.length - 1) * W).toFixed(1)},${(H - 3 - (v - min) / rng * (H - 6)).toFixed(1)}`).join(' ');
+  return `<svg class="sp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+}
+function kpiHtml(n, m, color) {
+  const vals = n.rows.map(r => Number(r.values[m.key])).filter(v => Number.isFinite(v));
+  const last = vals[vals.length - 1], prev = vals[vals.length - 2];
+  const ch = vals.length >= 2 ? pctChange(last, prev) : null;
+  const d = ch === null ? '' : `<div class="d ${Math.abs(ch) < 0.5 ? 'eq' : ch > 0 ? 'up' : 'down'}">${Math.abs(ch) < 0.5 ? '= igual' : (ch > 0 ? '▲ ' : '▼ ') + Math.abs(ch).toFixed(ch > -10 && ch < 10 ? 1 : 0) + '%'} <span style="font-weight:600;color:var(--mut)">vs mes anterior</span></div>`;
+  return `<div class="kpi"><div class="v">${fmt(m.total, m.fmt)}</div><div class="l">${esc(m.label)}</div>${d}${sparkline(vals, color)}</div>`;
+}
+function chartMetric(n) {
+  return n.metrics.find(x => x.key === n.chart?.metric) || n.metrics.find(x => ['views','reach','eng','sessions','sent'].includes(x.key) && x.fmt === 'num') || n.metrics.find(x => x.fmt === 'num') || n.metrics[0];
+}
+function chartSvg(n, color) {
+  const type = n.chart?.type || 'bars'; if (type === 'none' || n.rows.length < 2) return '';
+  const m = chartMetric(n); if (!m) return '';
+  const vals = n.rows.map(r => Number(r.values[m.key]) || 0); const labels = n.rows.map(r => r.mes);
+  const W = 720, H = 220, L = type === 'line' ? 34 : 10, R = type === 'line' ? 34 : 10, T = 24, B = 28, cw = W - L - R, ch = H - T - B; const max = Math.max(...vals) || 1;
+  const x = (i) => L + (type === 'line' ? i / (vals.length - 1) * cw : (i + .5) * cw / vals.length); const y = (v) => T + ch - v / max * ch;
+  let body = '';
+  for (let g = 1; g <= 3; g++) body += `<line x1="${L}" x2="${W - R}" y1="${T + ch * g / 4}" y2="${T + ch * g / 4}" stroke="#eef0f4"/>`;
+  if (type === 'line') {
+    const pts = vals.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+    body += `<polygon points="${x(0)},${T + ch} ${pts} ${x(vals.length - 1)},${T + ch}" fill="${color}" opacity=".12"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"/>`;
+    body += vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="#fff" stroke="${color}" stroke-width="2.5"/><text x="${x(i)}" y="${y(v) - 9}" text-anchor="middle" font-size="11" font-weight="800" fill="#475569">${fmt(v, m.fmt)}</text>`).join('');
+  } else {
+    const bw = Math.min(60, cw / vals.length * .62);
+    body += vals.map((v, i) => `<rect x="${x(i) - bw / 2}" y="${y(v)}" width="${bw}" height="${Math.max(2, T + ch - y(v))}" rx="6" fill="${color}" opacity="${i === vals.length - 1 ? 1 : .55}"/><text x="${x(i)}" y="${y(v) - 6}" text-anchor="middle" font-size="11" font-weight="800" fill="#475569">${fmt(v, m.fmt)}</text>`).join('');
+  }
+  body += labels.map((l, i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" font-weight="700" fill="#5c6661">${esc(l)}</text>`).join('');
+  return `<div class="chartbox"><p class="tiny muted" style="margin:0;font-weight:800">${esc(m.label)} por mes</p><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(m.label)} por mes">${body}</svg></div>`;
+}
+function insights(n) {
+  const out = []; if (n.rows.length < 2) return '';
+  const m = chartMetric(n); if (!m) return '';
+  const vals = n.rows.map(r => Number(r.values[m.key]) || 0);
+  const bi = vals.indexOf(Math.max(...vals));
+  out.push(`El mejor mes en <b>${esc(m.label.toLowerCase())}</b> fue <b>${esc(n.rows[bi].mes)}</b> con ${fmt(vals[bi], m.fmt)}.`);
+  const ch = pctChange(vals[vals.length - 1], vals[vals.length - 2]);
+  if (ch !== null) out.push(Math.abs(ch) < 0.5 ? `En ${esc(n.rows[n.rows.length - 1].mes)} se mantuvo igual que el mes anterior.` : `En ${esc(n.rows[n.rows.length - 1].mes)} ${ch > 0 ? 'creció' : 'bajó'} <b>${Math.abs(ch).toFixed(0)}%</b> frente a ${esc(n.rows[n.rows.length - 2].mes)}.`);
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  if (vals.length >= 3) out.push(`El promedio mensual es ${fmt(avg, m.fmt)}; el último mes está ${vals[vals.length - 1] >= avg ? '<b>por encima</b>' : '<b>por debajo</b>'} del promedio.`);
+  const er = n.metrics.find(x => x.key === 'engRate');
+  if (er && er.total !== null) out.push(`Tasa de interacción del periodo: <b>${fmt(er.total, 'pct')}</b> ${er.total >= 3 ? '(muy buena: arriba de 3%)' : er.total >= 1 ? '(dentro del promedio de 1% a 3%)' : '(baja: abajo de 1%, conviene probar más Reels y preguntas)'}.`);
+  return `<ul class="insights">${out.map(t => `<li><i class="ph-fill ph-lightbulb"></i><span>${t}</span></li>`).join('')}</ul>`;
+}
+function donut(parts) {
+  const total = parts.reduce((a, p) => a + p.v, 0); if (!total) return '';
+  let a0 = -Math.PI / 2; const R = 80, r = 50, C = 100;
+  const arcs = parts.map(p => { const a1 = a0 + p.v / total * Math.PI * 2; const big = a1 - a0 > Math.PI ? 1 : 0;
+    const P = (ang, rad) => `${(C + rad * Math.cos(ang)).toFixed(2)},${(C + rad * Math.sin(ang)).toFixed(2)}`;
+    const d = parts.length === 1 ? `M${C - R},${C} a${R},${R} 0 1,0 ${R * 2},0 a${R},${R} 0 1,0 -${R * 2},0 M${C - r},${C} a${r},${r} 0 1,1 ${r * 2},0 a${r},${r} 0 1,1 -${r * 2},0` : `M${P(a0, R)} A${R},${R} 0 ${big} 1 ${P(a1, R)} L${P(a1, r)} A${r},${r} 0 ${big} 0 ${P(a0, r)} Z`;
+    a0 = a1; return `<path d="${d}" fill="${p.c}" fill-rule="evenodd"/>`; }).join('');
+  return `<svg viewBox="0 0 200 200" style="max-width:200px;margin:0 auto" role="img" aria-label="Distribución por red">${arcs}<text x="100" y="98" text-anchor="middle" font-size="22" font-weight="900" fill="#0b0f0e">${fmt(total)}</text><text x="100" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#5c6661">total</text></svg>`;
+}
+function mixSection(org) {
+  for (const [key, label] of [['reach', 'Alcance'], ['eng', 'Interacciones'], ['views', 'Visualizaciones'], ['followers', 'Seguidores']]) {
+    const parts = org.map(n => { const m = n.metrics.find(x => x.key === key); return m && Number(m.total) > 0 ? { name: n.name, v: Number(m.total), c: (COLORS[n.network] || ['#223c36'])[0] } : null; }).filter(Boolean);
+    if (parts.length < 2) continue;
+    const total = parts.reduce((a, p) => a + p.v, 0);
+    return `<section class="card pad net" aria-labelledby="mix-h"><h2 id="mix-h">${label} por red social</h2>
+      <div class="mix" style="margin-top:12px">${donut(parts)}<div class="legend">${parts.map(p => `<span><i style="background:${p.c}"></i>${esc(p.name)}<b>${fmt(p.v)} · ${(p.v / total * 100).toFixed(0)}%</b></span>`).join('')}
+      <p class="tiny muted" style="margin:6px 0 0">${esc(parts.sort((a, b) => b.v - a.v)[0].name)} aporta la mayor parte del ${label.toLowerCase()} del periodo.</p></div></div></section>`;
+  }
+  return '';
+}
+function paidChart(p) {
+  const rows = p.campaigns.map(c => ({ n: c.campaign, v: Number(c.values.spend ?? 0), r: c.values.result, rl: c.resultLabel })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 8);
+  if (rows.length < 1 || !p.columns.some(c => c.key === 'spend')) return '';
+  const max = rows[0].v || 1;
+  return `<p class="tiny muted" style="margin:16px 0 0;font-weight:800">Inversión por campaña</p>${rows.map(x => `<div class="hbar"><span class="n" title="${esc(x.n)}">${esc(x.n)}</span><div class="t" style="width:${Math.max(3, x.v / max * 100)}%"></div><b>${fmt(x.v, 'money')}</b></div>`).join('')}`;
+}
+async function downloadPdf(btn) {
+  btn.disabled = true;
+  try { await PdfExport.blocks([...document.querySelectorAll('#app > .pdf-block, #app > section, #app > .card')], { filename: document.title }); }
+  catch (e) { alert('No se pudo generar el PDF (' + e.message + '). Se abrirá la impresión del navegador: activa "Gráficos de fondo".'); print(); }
+  finally { btn.disabled = false; }
+}
+async function load() {
+  const app = document.getElementById('app');
+  try {
+    const r = await fetch('/api/public/share/' + encodeURIComponent(token)); const d = await r.json(); if (!r.ok) throw new Error(d.error);
+    document.title = `Reporte · ${d.client.name}`;
+    const org = d.organic.map(n => { const [color, icon] = COLORS[n.network] || ['#223c36','chart-line']; return `
+      <section class="card pad net" aria-labelledby="n-${n.network}">
+        <div class="net-head"><div class="ico" style="background:${color}" aria-hidden="true"><i class="ph-fill ph-${icon}"></i></div><h2 id="n-${n.network}">${esc(n.name)}</h2></div>
+        <div class="kpis">${n.metrics.map(m => kpiHtml(n, m, color)).join('')}</div>
+        ${chartSvg(n, color)}
+        ${insights(n)}
+        ${n.rows.length > 1 ? `<details style="margin-top:14px"><summary class="small" style="cursor:pointer;font-weight:800">Ver detalle por mes</summary><div class="tbl" style="margin-top:8px"><table><thead><tr><th>Mes</th>${n.metrics.map(m => `<th>${esc(m.label)}</th>`).join('')}</tr></thead><tbody>${n.rows.map(row => `<tr><td><strong>${esc(row.mes)}</strong></td>${n.metrics.map(m => `<td>${fmt(row.values[m.key], m.fmt)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : ''}
+      </section>`; }).join('');
+    const paid = d.paid ? `
+      <section class="card pad net" aria-labelledby="paid-h">
+        <div class="net-head"><div class="ico" style="background:#16a34a" aria-hidden="true"><i class="ph-fill ph-megaphone"></i></div><h2 id="paid-h">Publicidad pagada</h2></div>
+        <div class="kpis"><div class="kpi"><div class="v">${fmt(d.paid.totals.spend,'money')}</div><div class="l">Inversión total</div></div><div class="kpi"><div class="v">${fmt(d.paid.totals.impressions)}</div><div class="l">Impresiones</div></div><div class="kpi"><div class="v">${fmt(d.paid.totals.clicks)}</div><div class="l">Clics</div></div></div>
+        ${paidChart(d.paid)}
+        <div class="tbl" style="margin-top:16px"><table><thead><tr><th>Campaña</th><th>Objetivo</th>${d.paid.columns.map(c => `<th>${esc(c.label)}</th>`).join('')}</tr></thead>
+        <tbody>${d.paid.campaigns.map(c => `<tr><td><strong>${esc(c.campaign)}</strong><span class="res-sub">${esc(c.platform)}</span></td><td>${esc(c.objective)}</td>${d.paid.columns.map(col => `<td>${fmt(c.values[col.key], col.fmt)}${col.key === 'result' || col.key === 'cost_per_result' ? `<span class="res-sub">${col.key === 'cost_per_result' ? 'por ' : ''}${esc(c.resultLabel.toLowerCase())}</span>` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <p class="tiny muted" style="margin-top:10px">El <strong>resultado</strong> de cada campaña se mide según su objetivo (por ejemplo: clics al sitio en tráfico, ThruPlays en video, mensajes en conversaciones).</p>
+      </section>` : '';
+    app.innerHTML = `
+      <div class="pdf-block"><div class="top"><div class="logo"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div><button class="btn light sm noprint" onclick="downloadPdf(this)"><i class="ph ph-file-pdf"></i> Descargar PDF</button></div>
+      <h1>Reporte de resultados</h1>
+      <p class="lead">${esc(d.client.name)} · ${esc(d.period)}${d.lastSync ? ` · datos actualizados el ${new Date(d.lastSync).toLocaleDateString('es-MX',{day:'numeric',month:'long'})}` : ''}</p>
+      ${d.hasDemo ? '<div class="banner warn noprint"><i class="ph ph-flask"></i> Este reporte incluye datos de demostración.</div>' : ''}</div>
+      ${d.notes ? `<section class="card pad" style="margin-top:16px" aria-labelledby="notes-h"><h2 id="notes-h">Resumen y próximos pasos</h2><div class="notes" style="margin-top:8px">${esc(d.notes)}</div></section>` : ''}
+      ${mixSection(d.organic)}${org}${paid}
+      ${!org && !paid ? '<div class="card state">Aún no hay métricas para mostrar.</div>' : ''}
+      <p class="foot">Generado con Grupo Nuwek el ${new Date(d.generatedAt).toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'})}</p>`;
+  } catch (e) {
+    app.innerHTML = `<div class="logo"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div><div class="state"><i class="ph ph-link-break" style="font-size:44px"></i><h1>Reporte no disponible</h1><p>${esc(e.message)}</p></div>`;
+  }
+}
+load();
+</script>
+</body>
+</html>

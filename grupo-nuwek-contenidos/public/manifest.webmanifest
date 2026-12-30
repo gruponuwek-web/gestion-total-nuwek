@@ -1,0 +1,22 @@
+{
+  "name": "Grupo Nuwek · Contenidos",
+  "short_name": "Nuwek",
+  "description": "Sistema de contenidos de Grupo Nuwek: parrillas, aprobaciones, conexiones y reportes de redes sociales.",
+  "lang": "es-MX",
+  "start_url": "/?app=1",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "background_color": "#f7f7f5",
+  "theme_color": "#1a2f2a",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Parrilla", "url": "/?view=parrilla", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Reportes", "url": "/?view=analytics", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Conexiones", "url": "/?view=connections", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

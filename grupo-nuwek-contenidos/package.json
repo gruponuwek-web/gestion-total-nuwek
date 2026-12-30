@@ -1,0 +1,25 @@
+{
+  "name": "grupo-nuwek-contenidos",
+  "version": "1.4.0",
+  "description": "Sistema de contenidos de Grupo Nuwek: parrillas, aprobaciones, conexiones y reportes de redes sociales",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node test/e2e.js && node test/providers.js",
+    "test:e2e": "node test/e2e.js",
+    "test:providers": "node test/providers.js",
+    "build:css": "tailwindcss -c tailwind.config.cjs -i src/css/input.css -o public/vendor/app.css --minify"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}

@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grupo Nuwek</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#1a2f2a">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+    
+    <link rel="stylesheet" href="/vendor/app.css?v=1.4.0">
+    <link rel="stylesheet" href="/assets/slides.css?v=1.4.0">
+    <link rel="stylesheet" href="/assets/nuwek.css?v=1.4.0">
+    <link rel="stylesheet" href="/vendor/phosphor/regular/style.css?v=1.4.0">
+    <link rel="stylesheet" href="/vendor/phosphor/fill/style.css?v=1.4.0">
+    <script src="/vendor/chart.umd.js?v=1.4.0" defer></script>
+    <style>
+      [data-ph]:empty:before { content: attr(data-ph); color:#9ca3af; }
+        .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .animate-fade-in { animation: fadeIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .glass-overlay { background: rgba(10, 20, 17, 0.62); backdrop-filter: blur(4px); }
+        button:disabled, button[aria-busy="true"] { opacity: .6; cursor: not-allowed; }
+        .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+        .drag-over { background-color: #fbf3c9 !important; border-color: #f3da5d !important; border-style: dashed !important; }
+    </style>
+    <style>
+      /* Celular: barra superior compacta, editor de posts que se desplaza completo y botones a la mano */
+      @media (max-width: 767px) {
+        header.h-16 { padding-left: 12px; padding-right: 12px; }
+        header.h-16 > div { gap: 8px; }
+        #view-title { font-size: 15px; line-height: 1.15; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #globalClientSelect { max-width: 46vw; font-size: 13px; padding-right: 26px; }
+        [aria-labelledby="ep-title"] { overflow-y: auto; }
+        [aria-labelledby="ep-title"] > div.flex-1 { flex: none; min-height: auto; display: block; }
+        [aria-labelledby="ep-title"] #ep-body { overflow: visible; }
+        [aria-labelledby="ep-title"] .ep-footer { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -6px 16px rgba(0,0,0,.06); }
+        [aria-labelledby="ep-title"] .ep-footer > button { flex: 1 1 30%; padding-left: 8px; padding-right: 8px; font-size: 13px; }
+        [aria-labelledby="ep-title"] .ep-footer > span { flex: 1 1 100%; }
+        #ep-title { font-size: 18px; }
+        [aria-labelledby="ep-title"] > header > div.flex { flex-direction: column-reverse; gap: 4px; }
+        [aria-labelledby="ep-title"] > header > div.flex > div:last-child { align-self: flex-end; }
+        [aria-labelledby="ep-title"] > header > div.flex > div.flex-1 { width: 100%; }
+        .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .dash-stats > div { padding: 16px; border-radius: 20px; }
+        .dash-stats > div p.text-4xl { font-size: 28px; }
+        .dash-stats > div > div:last-child { width: 40px; height: 40px; }
+      }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans h-screen flex overflow-hidden">
+
+    <aside id="app-sidebar" class="w-64 flex flex-col justify-between hidden md:flex z-50 relative shrink-0">
+        <div class="overflow-y-auto flex-1 no-scrollbar">
+            <div class="nw-side-head">
+                <span><img src="/brand/nuwek-horizontal-negativo.svg" alt="Grupo Nuwek"><span id="agency-badge" class="hidden mt-1 text-[10px] font-black rounded px-1.5 py-0.5 max-w-[11rem] truncate"></span></span>
+                <button onclick="toggleMobileSidebar()" class="md:hidden text-white p-2" aria-label="Cerrar menú"><i class="ph ph-x text-lg"></i></button>
+            </div>
+            <nav class="pb-4" aria-label="Navegación principal">
+                <div class="nw-side-label">Agencia</div>
+                <button onclick="switchView('dashboard')" class="nav-btn is-active" id="nav-dashboard">
+                    <i class="ph ph-squares-four text-lg"></i> Dashboard Global
+                </button>
+                <button onclick="switchView('clients')" class="nav-btn" id="nav-clients">
+                    <i class="ph ph-users text-lg"></i> Directorio Clientes
+                </button>
+
+                <div class="nw-side-label">Marca
+                    <div id="active-client-badge" class="hidden"></div>
+                </div>
+                <button onclick="switchView('strategy')" class="nav-btn" id="nav-strategy">
+                    <i class="ph ph-target text-lg"></i> Núcleo de Marca
+                </button>
+                <button onclick="switchView('content-manager')" class="nav-btn" id="nav-content-manager">
+                    <i class="ph ph-folder text-lg"></i> Content Manager
+                </button>
+                <button onclick="switchView('ideas')" class="nav-btn" id="nav-ideas">
+                    <i class="ph ph-lightbulb text-lg"></i> Lluvia de Ideas
+                </button>
+                <button onclick="switchView('parrilla')" class="nav-btn" id="nav-parrilla">
+                    <i class="ph ph-calendar-blank text-lg"></i> Parrilla & Planner
+                </button>
+                <button onclick="switchView('approvals')" class="nav-btn" id="nav-approvals">
+                    <i class="ph ph-check-circle text-lg"></i> Aprobaciones <span class="ml-auto bg-red-500 text-white shadow-sm py-0.5 px-2 rounded-full text-[10px] font-black hidden" id="approval-badge">0</span>
+                </button>
+                <button onclick="switchView('inbox')" class="nav-btn" id="nav-inbox">
+                    <i class="ph ph-chats-circle text-lg"></i> Bandeja <span class="ml-auto bg-white text-black shadow-sm py-0.5 px-2 rounded-full text-[10px] font-black hidden" id="inbox-badge">0</span>
+                </button>
+                <button onclick="switchView('analytics')" class="nav-btn" id="nav-analytics">
+                    <i class="ph ph-chart-line-up text-lg"></i> Reportes & BI
+                </button>
+                <button onclick="switchView('connections')" class="nav-btn" id="nav-connections">
+                    <i class="ph ph-plugs-connected text-lg"></i> Conexiones <span class="ml-auto bg-amber-400 text-black shadow-sm py-0.5 px-2 rounded-full text-[10px] font-black hidden" id="conn-badge">0</span>
+                </button>
+            </nav>
+        </div>
+        <div class="nw-side-foot shrink-0">
+            <button id="install-app" onclick="installApp()" class="hidden w-full items-center justify-center gap-2 bg-brand-400 hover:bg-white text-black text-sm font-black rounded-xl py-2.5"><i class="ph ph-download-simple"></i> Instalar como app</button>
+            <button onclick="openSettings()" class="nw-foot-btn"><i class="ph ph-gear-six text-lg"></i> Ajustes y respaldo</button>
+            <div class="flex items-center gap-3 bg-white p-3 rounded-xl nw-user">
+                <div class="w-9 h-9 rounded-full bg-brand-400 text-black flex items-center justify-center font-black text-sm shadow-md" aria-hidden="true"><i class="ph ph-cloud-check"></i></div>
+                <div class="min-w-0 flex-1">
+                    <p class="text-sm font-black text-gray-900 leading-tight">Equipo</p>
+                    <p class="flex items-center gap-1.5 min-w-0"><span id="live-dot" class="inline-block w-2 h-2 rounded-full bg-gray-300 shrink-0" title="Conectando…"></span><span id="save-status" role="status" class="text-[10px] font-bold text-gray-500 uppercase tracking-widest truncate">Cargando…</span></p>
+                </div>
+                <button id="logout-btn" onclick="logout()" class="hidden text-gray-400 hover:text-gray-900 p-1" title="Cerrar sesión" aria-label="Cerrar sesión"><i class="ph ph-sign-out text-lg"></i></button>
+            </div>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-screen overflow-hidden relative bg-[#f7f7f5]">
+        <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 z-10 shrink-0 relative shadow-sm nw-top">
+            <div class="flex items-center gap-4 min-w-0">
+                <button onclick="toggleMobileSidebar()" class="md:hidden text-gray-500 hover:text-gray-900"><i class="ph ph-list text-2xl"></i></button>
+                <h1 id="view-title" class="text-gray-900 tracking-tight">Dashboard General</h1>
+            </div>
+            
+            <div class="flex items-center gap-5">
+                <button onclick="shareParrillaForReview()" class="hidden md:flex items-center gap-2 text-xs font-black bg-brand-50 text-brand-700 px-4 py-2 rounded-xl hover:bg-brand-100 transition-all border border-brand-200 shadow-sm" title="Enviar la parrilla al cliente para aprobación">
+                    <i class="ph ph-paper-plane-tilt text-sm"></i> Enviar a aprobación
+                </button>
+
+                <div class="relative flex items-center bg-gray-50 rounded-xl p-1 border border-gray-200 shadow-inner">
+                    <label for="globalClientSelect" class="text-[10px] font-black text-gray-400 mx-3 uppercase tracking-widest hidden sm:block">Marca:</label>
+                    <select id="globalClientSelect" onchange="changeActiveClient(this.value)" class="text-sm border-none bg-white shadow-sm rounded-lg focus:ring-2 focus:ring-brand-500 text-gray-900 font-bold py-1.5 pl-3 pr-8 cursor-pointer outline-none transition-all">
+                        <option value="">Todas las marcas</option>
+                    </select>
+                </div>
+                
+                <div class="relative">
+                    <button id="notif-bell-btn" onclick="toggleNotifications()" class="w-10 h-10 rounded-xl bg-gray-50 border border-gray-200 text-gray-500 hover:text-brand-600 hover:border-brand-200 transition-all flex items-center justify-center relative">
+                        <i class="ph ph-bell text-xl pointer-events-none"></i>
+                        <span id="notif-badge-icon" class="hidden absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-white"></span>
+                    </button>
+                    <div id="notif-dropdown" class="hidden absolute right-0 mt-3 w-80 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 animate-fade-in overflow-hidden">
+                        <div class="px-5 py-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                            <h3 class="font-black text-gray-900 text-sm">Actividad Reciente</h3>
+                            <button onclick="toggleNotifications()" class="text-[10px] font-black uppercase tracking-widest text-brand-600 hover:text-brand-800 transition-colors bg-brand-50 px-2 py-1 rounded">Cerrar</button>
+                        </div>
+                        <div class="max-h-80 overflow-y-auto no-scrollbar" id="notif-list"></div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div id="main-content" class="flex-1 overflow-y-auto p-4 md:p-8 relative" tabindex="-1"></div>
+    </main>
+
+    <div id="modal-container"></div>
+    <div id="dialog-container"></div>
+    <div id="toast-container" class="fixed bottom-6 right-6 z-[200] flex flex-col gap-3 pointer-events-none"></div>
+    
+
+    <template id="tpl-dashboard">
+        <div class="max-w-[1500px] mx-auto flex flex-col h-full space-y-6 animate-fade-in pb-10">
+            <section class="nw-hero shrink-0" aria-labelledby="hero-t">
+                <div><h2 id="hero-t">Todo tu contenido,<br><b>en una sola dirección</b></h2><p>Planea, aprueba, publica y mide las redes de cada marca desde aquí.</p>
+                    <div class="acts"><button class="nw-cta" onclick="switchView('parrilla')">Planear contenido</button><button class="nw-cta alt" onclick="switchView('analytics')">Ver resultados</button></div></div>
+                <img class="jag" src="/brand/jaguar.svg" alt="">
+            </section>
+            <div id="dash-conn-alert" class="hidden"></div>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 shrink-0">
+                <div class="nw-kpi"><div class="min-w-0"><div class="l">Marcas activas</div><div class="v" id="dash-clients-count">0</div></div><img src="/brand/iconos/estrategia.svg" alt=""></div>
+                <div class="nw-kpi"><div class="min-w-0"><div class="l">Posts en parrilla</div><div class="v" id="dash-posts-count">0</div></div><img src="/brand/iconos/campana.svg" alt=""></div>
+                <div class="nw-kpi"><div class="min-w-0"><div class="l">Por hacer y ajustes</div><div class="v" id="dash-pending-count">0</div></div><img src="/brand/iconos/flujo.svg" alt=""></div>
+                <button class="nw-kpi" onclick="switchView('approvals')"><div class="min-w-0"><div class="l">Esperando al cliente</div><div class="v" id="dash-client-wait">0</div><div class="text-xs font-bold text-amber-800 mt-1" id="dash-client-changes"></div></div><img src="/brand/iconos/conversacion.svg" alt=""></button>
+                <div class="nw-kpi"><div class="min-w-0"><div class="l">Listos para publicar</div><div class="v" id="dash-ok-count">0</div></div><img src="/brand/iconos/aprobado.svg" alt=""></div>
+            </div>
+
+
+            <div class="flex-1 flex flex-col min-h-[600px] bg-white border border-gray-200 rounded-3xl shadow-sm overflow-hidden">
+                <div class="px-8 py-5 border-b border-gray-100 flex gap-8 items-center bg-gray-50/80 shrink-0">
+                    <button onclick="switchDashTab('kanban')" id="tab-kanban" class="pb-2 border-b-2 border-brand-600 text-brand-700 font-black text-sm transition-colors flex items-center gap-2">
+                        <i class="ph ph-kanban text-lg"></i> Mi Espacio (Tareas)
+                    </button>
+                    <button onclick="switchDashTab('calendar')" id="tab-calendar" class="pb-2 border-b-2 border-transparent text-gray-500 hover:text-gray-900 font-bold text-sm transition-colors flex items-center gap-2">
+                        <i class="ph ph-calendar-blank text-lg"></i> Calendario Global
+                    </button>
+                </div>
+                
+                <div id="dash-kanban-view" class="flex-1 p-4 md:p-8 bg-gray-50/30">
+                    <div class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-5 h-full">
+                        <div class="min-w-0 bg-gray-100/80 rounded-2xl p-5 flex flex-col border border-gray-200/80">
+                            <h3 class="text-[11px] font-black text-gray-500 uppercase tracking-widest mb-4 flex justify-between items-center">Por Hacer (Borradores)</h3>
+                            <div class="space-y-4 overflow-y-auto flex-1 no-scrollbar pb-10 min-h-[200px]" id="dash-col-borrador" ondrop="dropDashTask(event, 'borrador')" ondragover="allowDrop(event)"></div>
+                        </div>
+                        <div class="min-w-0 bg-gray-100/80 rounded-2xl p-5 flex flex-col border border-gray-200/80">
+                            <h3 class="text-[11px] font-black text-gray-500 uppercase tracking-widest mb-4 flex justify-between items-center">En Progreso (Ajustes)</h3>
+                            <div class="space-y-4 overflow-y-auto flex-1 no-scrollbar pb-10 min-h-[200px]" id="dash-col-ajuste" ondrop="dropDashTask(event, 'ajuste')" ondragover="allowDrop(event)"></div>
+                        </div>
+                        <div class="min-w-0 bg-gray-100/80 rounded-2xl p-5 flex flex-col border border-gray-200/80">
+                            <h3 class="text-[11px] font-black text-gray-500 uppercase tracking-widest mb-4 flex justify-between items-center">Hecho (Aprobados)</h3>
+                            <div class="space-y-4 overflow-y-auto flex-1 no-scrollbar pb-10 min-h-[200px]" id="dash-col-aprobado" ondrop="dropDashTask(event, 'aprobado')" ondragover="allowDrop(event)"></div>
+                        </div>
+                        <div class="min-w-0 bg-gray-100/80 rounded-2xl p-5 flex flex-col border border-gray-200/80">
+                            <h3 class="text-[11px] font-black text-gray-500 uppercase tracking-widest mb-4 flex justify-between items-center">Programados</h3>
+                            <div class="space-y-4 overflow-y-auto flex-1 no-scrollbar pb-10 min-h-[200px]" id="dash-col-programado" ondrop="dropDashTask(event, 'programado')" ondragover="allowDrop(event)"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="dash-calendar-view" class="hidden flex-1 p-8 flex flex-col min-h-0 bg-white">
+                    <div class="flex justify-between items-center mb-6 shrink-0 bg-gray-50 p-4 rounded-2xl border border-gray-200">
+                        <div>
+                            <h3 class="font-black text-gray-900 text-2xl capitalize tracking-tight" id="global-cal-month">Cargando...</h3>
+                            <p class="text-xs font-bold text-gray-500 mt-1">Todos los posts programados de tus marcas</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="changeGlobalMonth(-1)" class="p-2.5 rounded-xl bg-white hover:bg-gray-100 text-gray-800 border border-gray-300"><i class="ph ph-caret-left text-lg"></i></button>
+                            <button onclick="changeGlobalMonth(1)" class="p-2.5 rounded-xl bg-white hover:bg-gray-100 text-gray-800 border border-gray-300"><i class="ph ph-caret-right text-lg"></i></button>
+                        </div>
+                    </div>
+                    <div class="flex-1 border border-gray-200 rounded-2xl overflow-hidden flex flex-col shadow-sm">
+                        <div class="grid grid-cols-7 bg-gray-100 border-b border-gray-200 shrink-0">
+                            <div class="py-3 text-center text-[10px] font-black text-gray-500 uppercase tracking-widest">Dom</div>
+                            <div class="py-3 text-center text-[10px] font-black text-gray-500 uppercase tracking-widest">Lun</div>
+                            <div class="py-3 text-center text-[10px] font-black text-gray-500 uppercase tracking-widest">Mar</div>
+                            <div class="py-3 text-center text-[10px] font-black text-gray-500 uppercase tracking-widest">Mié</div>
+                            <div class="py-3 text-center text-[10px] font-black text-gray-500 uppercase tracking-widest">Jue</div>
+                            <div class="py-3 text-center text-[10px] font-black text-gray-500 uppercase tracking-widest">Vie</div>
+                            <div class="py-3 text-center text-[10px] font-black text-gray-500 uppercase tracking-widest">Sáb</div>
+                        </div>
+                        <div id="global-calendar-grid" class="flex-1 grid grid-cols-7 grid-rows-5 auto-rows-fr bg-gray-200 gap-px"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-clients">
+        <div class="max-w-7xl mx-auto animate-fade-in pb-12">
+            <div class="flex justify-between items-center mb-8 bg-white p-6 rounded-3xl border border-gray-200 shadow-sm">
+                <div><h2 class="text-2xl font-black text-gray-900 tracking-tight">Directorio de Clientes</h2><p class="text-sm font-medium text-gray-500 mt-1">Gestiona marcas, asigna presupuestos y accede a sus espacios.</p></div>
+                <button onclick="openModal('modal-client')" class="bg-brand-600 hover:bg-black text-white px-6 py-3 rounded-xl text-sm font-bold shadow-lg"><i class="ph ph-plus-circle text-lg"></i> Nuevo Cliente</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" id="clients-grid"></div>
+        </div>
+    </template>
+
+    <template id="tpl-strategy">
+        <div id="brand-root" class="max-w-6xl mx-auto animate-fade-in pb-12"></div>
+    </template>
+
+    <template id="tpl-content-manager">
+        <div id="cm-root" class="max-w-7xl mx-auto animate-fade-in pb-12"></div>
+    </template>
+
+    <template id="tpl-ideas">
+        <div id="ideas-root" class="max-w-7xl mx-auto animate-fade-in pb-12"></div>
+    </template>
+
+    <template id="tpl-parrilla">
+        <div id="parrilla-root" class="max-w-[1600px] mx-auto animate-fade-in pb-10"></div>
+    </template>
+
+    <template id="tpl-approvals">
+        <div id="approvals-root" class="max-w-[1500px] mx-auto animate-fade-in pb-10"></div>
+    </template>
+
+    <template id="tpl-analytics">
+        <div class="max-w-[1400px] mx-auto flex flex-col h-full animate-fade-in pb-10">
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 shrink-0 bg-white p-5 rounded-2xl border border-gray-200 shadow-sm gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 bg-brand-600 rounded-xl flex items-center justify-center text-white"><i class="ph ph-chart-polar text-2xl"></i></div>
+                    <div><h2 class="text-xl font-black text-gray-900">Reporte de Resultados</h2><p class="text-sm text-gray-500 font-bold" id="report-client-name">Selecciona un cliente</p><p class="text-[11px] text-gray-400 font-bold mt-0.5" id="ana-sync-meta"></p></div>
+                </div>
+                <div class="flex items-center gap-3 flex-wrap">
+                    <div class="bg-gray-50 rounded-lg p-1 border border-gray-200 flex" role="group" aria-label="Plataforma">
+                        <button onclick="switchAnalyticsPlatform('ambas')" id="plat-ambas" class="px-4 py-1.5 text-xs font-black rounded-lg bg-white shadow-sm text-brand-700">Todas</button>
+                        <button onclick="switchAnalyticsPlatform('fb')" id="plat-fb" class="px-4 py-1.5 text-xs font-black rounded-lg text-gray-500">FB</button>
+                        <button onclick="switchAnalyticsPlatform('ig')" id="plat-ig" class="px-4 py-1.5 text-xs font-black rounded-lg text-gray-500">IG</button>
+                    </div>
+                    <label for="analytics-period" class="sr-only">Periodo</label>
+                    <select id="analytics-period" onchange="changeAnalyticsPeriod(this.value)" class="text-sm bg-gray-50 border border-gray-200 rounded-lg py-2 px-3 font-bold text-gray-800">
+                        <option value="all">Todo lo sincronizado</option>
+                        <option value="3">Últimos 3 meses</option>
+                        <option value="1">Mes actual</option>
+                    </select>
+                    <button onclick="openActiveLinks('report')" class="bg-white border border-gray-300 hover:bg-gray-50 px-4 py-2 rounded-xl text-sm font-black flex items-center gap-2" title="Links de reportes y presentaciones que ya mandaste"><i class="ph ph-link"></i> Links activos</button>
+                    <button id="btn-sync-metrics" onclick="syncClientMetrics()" class="bg-brand-600 text-white hover:bg-brand-700 px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-colors"><i class="ph ph-arrows-clockwise"></i> Sincronizar</button>
+                </div>
+            </div>
+
+            <div class="flex gap-6 mb-6 border-b border-gray-200 px-2 shrink-0 overflow-x-auto no-scrollbar">
+                <button onclick="switchAnalyticsTab('resumen')" id="tab-ana-resumen" class="pb-3 text-sm font-black border-b-2 border-brand-600 text-brand-700 whitespace-nowrap">Resumen General</button>
+                <button onclick="switchAnalyticsTab('audiencias')" id="tab-ana-audiencias" class="pb-3 text-sm font-bold border-b-2 border-transparent text-gray-500 whitespace-nowrap">Audiencias y Demografía</button>
+                <button onclick="switchAnalyticsTab('organico')" id="tab-ana-organico" class="pb-3 text-sm font-bold border-b-2 border-transparent text-gray-500 whitespace-nowrap">Contenido Orgánico</button>
+                <button onclick="switchAnalyticsTab('pauta')" id="tab-ana-pauta" class="pb-3 text-sm font-bold border-b-2 border-transparent text-gray-500 whitespace-nowrap">Pauta (Ads)</button>
+                <button onclick="switchAnalyticsTab('redes')" id="tab-ana-redes" class="pb-3 text-sm font-bold border-b-2 border-transparent text-gray-500 whitespace-nowrap">Otras redes y Web</button>
+                <button onclick="switchAnalyticsTab('top')" id="tab-ana-top" class="pb-3 text-sm font-bold border-b-2 border-transparent text-gray-500 whitespace-nowrap"><i class="ph ph-trophy"></i> Top publicaciones</button>
+                <button onclick="switchAnalyticsTab('metricas')" id="tab-ana-metricas" class="pb-3 text-sm font-bold border-b-2 border-transparent text-gray-500 whitespace-nowrap"><i class="ph ph-list-magnifying-glass"></i> Todas las métricas</button>
+                <button onclick="switchAnalyticsTab('anuncios')" id="tab-ana-anuncios" class="pb-3 text-sm font-bold border-b-2 border-transparent text-gray-500 whitespace-nowrap"><i class="ph ph-megaphone"></i> Anuncios</button>
+                <button onclick="switchAnalyticsTab('presentaciones')" id="tab-ana-presentaciones" class="pb-3 text-sm font-bold border-b-2 border-transparent text-gray-500 whitespace-nowrap"><i class="ph ph-presentation-chart"></i> Presentaciones</button>
+                <button onclick="switchAnalyticsTab('cliente')" id="tab-ana-cliente" class="pb-3 text-sm font-bold border-b-2 border-transparent text-gray-500 whitespace-nowrap"><i class="ph ph-paper-plane-tilt"></i> Reporte al cliente</button>
+            </div>
+
+            <div id="analytics-no-client" class="bg-yellow-50 border border-yellow-200 text-yellow-800 p-5 rounded-2xl flex items-center gap-3 shrink-0 shadow-sm mb-6 hidden">
+                <i class="ph ph-warning-circle text-2xl"></i><p class="text-sm font-bold">Selecciona un cliente para ver sus métricas.</p>
+            </div>
+
+            <div id="analytics-scroll-container" class="flex-1 overflow-y-auto no-scrollbar hidden relative">
+                <div id="analytics-empty-banner" class="hidden"></div>
+                
+                <div id="ana-view-resumen" class="space-y-6 animate-fade-in">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-white border border-gray-200 border-t-4 border-t-brand-400 p-6 rounded-3xl text-center shadow-sm">
+                            <p class="text-[10px] font-black text-gray-600 uppercase tracking-widest mb-2">Total Seguidores</p>
+                            <p class="text-4xl font-black text-gray-900" id="res-followers">0</p>
+                            <p class="text-xs font-bold text-gray-500 mt-2">Dato actualizado</p>
+                        </div>
+                        <div class="bg-white border border-gray-200 border-t-4 border-t-brand-400 p-6 rounded-3xl text-center shadow-sm">
+                            <p class="text-[10px] font-black text-gray-600 uppercase tracking-widest mb-2">Alcance Total</p>
+                            <p class="text-4xl font-black text-gray-900" id="res-reach">0</p>
+                            <p class="text-xs font-bold text-gray-500 mt-2" id="res-reach-freq">Personas únicas</p>
+                        </div>
+                        <div class="bg-white border border-gray-200 border-t-4 border-t-brand-400 p-6 rounded-3xl text-center shadow-sm">
+                            <p class="text-[10px] font-black text-gray-600 uppercase tracking-widest mb-2">Gasto Ejecutado (Ads)</p>
+                            <p class="text-4xl font-black text-gray-900" id="res-spend">$0</p>
+                            <p class="text-xs font-bold text-gray-500 mt-2" id="res-spend-cpr">CPR Promedio: $0</p>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-3xl border border-gray-200 p-8 shadow-sm">
+                        <h3 class="font-black text-gray-900 mb-6 text-lg">Curva de Crecimiento (Interacciones)</h3>
+                        <div class="h-64 flex items-end gap-4 border-b border-gray-100 pb-4 px-4" id="growth-chart"></div>
+                        <div class="flex justify-between px-4 mt-2 text-xs font-bold text-gray-400 uppercase" id="growth-chart-labels"></div>
+                    </div>
+                </div>
+
+                <div id="ana-view-audiencias" class="space-y-6 hidden animate-fade-in">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white rounded-3xl border border-gray-200 p-8 shadow-sm">
+                            <h3 class="font-black text-gray-900 mb-6 text-lg">Distribución por Sexo y Edad</h3>
+                            <div id="demo-empty" class="hidden text-sm font-bold text-gray-400 text-center py-16"></div><canvas id="chart-demographics" height="250" role="img" aria-label="Seguidores por edad y sexo"></canvas>
+                        </div>
+                        <div class="bg-white rounded-3xl border border-gray-200 p-8 shadow-sm flex flex-col items-center">
+                            <h3 class="font-black text-gray-900 mb-6 text-lg w-full text-left">Resumen Sexo</h3>
+                            <div class="w-64 h-64"><canvas id="chart-gender"></canvas></div>
+                            <div class="w-full mt-6 grid grid-cols-2 gap-4" id="demo-top-locations"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="ana-view-organico" class="space-y-6 hidden animate-fade-in">
+                    <!-- Organico IG -->
+                    <div id="panel-org-ig" class="space-y-6 hidden">
+                        <h3 class="font-black text-gray-900 text-2xl mb-2"><i class="ph ph-instagram-logo text-brand-500"></i> Instagram</h3>
+                        <div class="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm">
+                            <div class="px-8 py-5 border-b border-gray-100 bg-yellow-50"><h4 class="font-black text-gray-900 text-lg">1. Métricas Alta Tensión (Éxito Real)</h4><p class="text-xs text-gray-600 mt-1">Demuestran interés genuino (Algoritmo IG prioriza guardados).</p></div>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                    <thead class="bg-white"><tr><th class="px-6 py-3 text-left font-black text-gray-500">Mes</th><th class="px-6 py-3 text-left font-black text-gray-500">Compartidos</th><th class="px-6 py-3 text-left font-black text-gray-500">Comentarios</th><th class="px-6 py-3 text-left font-black text-gray-500">Guardados</th><th class="px-6 py-3 text-left font-black text-gray-500">Me Gusta</th><th class="px-6 py-3 text-left font-black text-gray-500">Seguidores Ganados</th></tr></thead>
+                                    <tbody class="divide-y divide-gray-100" id="tb-ig-tension"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm">
+                            <div class="px-8 py-5 border-b border-gray-100 bg-brand-50"><h4 class="font-black text-gray-900 text-lg">2. Retención y Distribución (Reels & Feed)</h4><p class="text-xs text-gray-600 mt-1">Capacidad de retener atención y llegar a audiencia nueva.</p></div>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                    <thead class="bg-white"><tr><th class="px-6 py-3 text-left font-black text-gray-500">Mes</th><th class="px-6 py-3 text-left font-black text-gray-500">Vistas</th><th class="px-6 py-3 text-left font-black text-gray-500">Alcance</th><th class="px-6 py-3 text-left font-black text-gray-500">Eficiencia Ret. 3s</th><th class="px-6 py-3 text-left font-black text-gray-500">% Eng. x Alcance</th></tr></thead>
+                                    <tbody class="divide-y divide-gray-100" id="tb-ig-ret"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Organico FB -->
+                    <div id="panel-org-fb" class="space-y-6 hidden">
+                        <h3 class="font-black text-gray-900 text-2xl mb-2 mt-8"><i class="ph ph-facebook-logo text-blue-600"></i> Facebook</h3>
+                        <div class="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm">
+                            <div class="px-8 py-5 border-b border-gray-100 bg-yellow-50"><h4 class="font-black text-gray-900 text-lg">1. Métricas Alta Tensión (Generación de Debate)</h4><p class="text-xs text-gray-600 mt-1">FB premia conversaciones largas y compartidos orgánicos.</p></div>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                    <thead class="bg-white"><tr><th class="px-6 py-3 text-left font-black text-gray-500">Mes</th><th class="px-6 py-3 text-left font-black text-gray-500">Compartidos</th><th class="px-6 py-3 text-left font-black text-gray-500">Comentarios</th><th class="px-6 py-3 text-left font-black text-gray-500">Clics (Enlace)</th><th class="px-6 py-3 text-left font-black text-gray-500">Me Gusta</th></tr></thead>
+                                    <tbody class="divide-y divide-gray-100" id="tb-fb-tension"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm">
+                            <div class="px-8 py-5 border-b border-gray-100 bg-brand-50"><h4 class="font-black text-gray-900 text-lg">2. Retención y Distribución (Videos)</h4><p class="text-xs text-gray-600 mt-1">Score de distribución y retención superando el scrolleo inicial.</p></div>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                    <thead class="bg-white"><tr><th class="px-6 py-3 text-left font-black text-gray-500">Mes</th><th class="px-6 py-3 text-left font-black text-gray-500">Visualizaciones</th><th class="px-6 py-3 text-left font-black text-gray-500">Espectadores</th><th class="px-6 py-3 text-left font-black text-gray-500">Reprod. de video</th><th class="px-6 py-3 text-left font-black text-gray-500">Interacciones</th><th class="px-6 py-3 text-left font-black text-gray-500">Nuevos seguidores</th></tr></thead>
+                                    <tbody class="divide-y divide-gray-100" id="tb-fb-ret"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="ana-view-pauta" class="space-y-6 hidden animate-fade-in">
+                     <div class="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm">
+                        <div class="px-8 py-5 border-b border-gray-100 bg-brand-50 flex flex-wrap justify-between gap-3 items-center"><h3 class="font-black text-gray-900 text-lg">Rendimiento de campañas (Meta, Google y TikTok Ads)</h3><div id="ads-kpis" class="flex flex-wrap gap-2"></div></div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                <thead class="bg-white"><tr><th class="px-6 py-3 text-left font-black text-gray-500">Plataforma</th><th class="px-6 py-3 text-left font-black text-gray-500">Campaña / objetivo</th><th class="px-6 py-3 text-left font-black text-gray-500">Clics</th><th class="px-6 py-3 text-left font-black text-gray-500">Resultados</th><th class="px-6 py-3 text-left font-black text-gray-500">Impresiones</th><th class="px-6 py-3 text-left font-black text-gray-500">Alcance</th><th class="px-6 py-3 text-left font-black text-gray-500">CTR</th><th class="px-6 py-3 text-left font-black text-gray-500">Costo por resultado</th><th class="px-6 py-3 text-left font-black text-gray-500">Gasto</th></tr></thead>
+                                <tbody class="divide-y divide-gray-100" id="tb-ads"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="ana-view-redes" class="space-y-6 hidden animate-fade-in"><div id="redes-content"></div></div>
+                <div id="ana-view-cliente" class="space-y-6 hidden animate-fade-in"><div id="report-builder"></div></div>
+                <div id="ana-view-top" class="hidden animate-fade-in"><div id="top-root"></div></div>
+                <div id="ana-view-metricas" class="hidden animate-fade-in"><div id="explorer-root"></div></div>
+                <div id="ana-view-anuncios" class="hidden animate-fade-in"><div id="creatives-root"></div></div>
+                <div id="ana-view-presentaciones" class="hidden animate-fade-in"><div id="decks-root"></div></div>
+
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-inbox">
+        <div id="inbox-root" class="max-w-[1400px] mx-auto animate-fade-in pb-10"></div>
+    </template>
+    <template id="tpl-connections">
+        <div id="connections-root" class="max-w-[1400px] mx-auto animate-fade-in pb-10"></div>
+    </template>
+
+    <template id="modal-client">
+        <div class="fixed inset-0 glass-overlay flex items-center justify-center z-50 animate-fade-in" onclick="if(event.target === this) closeModal()">
+            <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-gray-200">
+                <div class="px-8 py-6 border-b border-gray-100 flex justify-between bg-gray-50">
+                    <h3 class="font-black text-gray-900 text-xl">Nuevo Cliente</h3>
+                    <button onclick="closeModal()" class="text-gray-400 hover:text-gray-900"><i class="ph ph-x text-lg"></i></button>
+                </div>
+                <div class="p-8 space-y-6">
+                    <div><label class="block text-[10px] font-black text-gray-500 uppercase mb-2">Nombre Marca</label><input type="text" id="new-client-name" class="w-full text-sm font-bold border-gray-300 rounded-xl p-4 border bg-gray-50 outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white"></div>
+                    <div><label class="block text-[10px] font-black text-gray-500 uppercase mb-2">Nicho</label><input type="text" id="new-client-niche" class="w-full text-sm font-bold border-gray-300 rounded-xl p-4 border bg-gray-50 outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white"></div>
+                </div>
+                <div class="px-8 py-5 bg-gray-50 border-t flex justify-end gap-3">
+                    <button onclick="closeModal()" class="px-6 py-3 text-sm font-black text-gray-600 bg-white border rounded-xl hover:bg-gray-100 transition-colors">Cancelar</button>
+                    <button onclick="createClient()" class="px-6 py-3 text-sm font-black text-white bg-brand-600 hover:bg-black rounded-xl transition-colors">Crear</button>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="modal-folder">
+        <div class="fixed inset-0 glass-overlay flex items-center justify-center z-50 animate-fade-in" onclick="if(event.target === this) closeModal()">
+            <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden border border-gray-200">
+                <div class="px-8 py-6 border-b border-gray-100 flex justify-between bg-gray-50">
+                    <h3 class="font-black text-gray-900 text-xl">Nueva Carpeta</h3>
+                    <button onclick="closeModal()" class="text-gray-400 hover:text-gray-900"><i class="ph ph-x text-lg"></i></button>
+                </div>
+                <div class="p-8 space-y-6">
+                    <div><label class="block text-[10px] font-black text-gray-500 uppercase mb-2">Nombre</label><input type="text" id="new-folder-name" class="w-full text-sm font-bold border-gray-300 rounded-xl p-4 border bg-gray-50 outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white"></div>
+                </div>
+                <div class="px-8 py-5 bg-gray-50 border-t flex justify-end gap-3">
+                    <button onclick="closeModal()" class="px-6 py-3 text-sm font-black text-gray-600 bg-white border rounded-xl hover:bg-gray-100 transition-colors">Cancelar</button>
+                    <button onclick="saveFolder()" class="px-6 py-3 text-sm font-black text-white bg-brand-600 hover:bg-black rounded-xl transition-colors">Crear</button>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="modal-confirm">
+        <div class="fixed inset-0 glass-overlay flex items-center justify-center z-[250] animate-fade-in">
+            <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden border border-gray-200 text-center p-8">
+                <div class="w-16 h-16 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4"><i class="ph ph-warning text-3xl"></i></div>
+                <h3 class="font-black text-gray-900 text-xl mb-2" id="confirm-title">¿Estás seguro?</h3>
+                <p class="text-sm font-medium text-gray-500 mb-8" id="confirm-msg">Esta acción no se puede deshacer.</p>
+                <div class="flex gap-3">
+                    <button onclick="closeConfirm()" class="flex-1 px-4 py-3 text-sm font-black text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors">Cancelar</button>
+                    <button id="confirm-btn" class="flex-1 px-4 py-3 text-sm font-black text-white bg-red-600 rounded-xl hover:bg-red-700 transition-colors">Eliminar</button>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    
+
+    
+    
+    
+
+
+    <script src="/js/nuwek-seed.js?v=1.4.0"></script>
+    <script>
+        const STORAGE_KEY = 'nuwek_panel_v1';
+        
+        let state = {
+            currentView: 'dashboard',
+            dashTab: 'kanban',
+            activeClientId: null,
+            analyticsFilter: { platform: 'ambas', period: 'ytd' },
+            notifications: [
+                
+            ],
+            clients: [] 
+        };
+
+        const defaultMockData = NUWEK_CLIENT; // js/nuwek-seed.js
+
+        let chartInst1 = null;
+        let chartInst2 = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            bootApp();
+            
+
+            document.addEventListener('click', (e) => {
+                const dropdown = document.getElementById('notif-dropdown');
+                const bellBtn = document.getElementById('notif-bell-btn');
+                if (dropdown && !dropdown.classList.contains('hidden')) {
+                    if (!dropdown.contains(e.target) && !bellBtn.contains(e.target)) {
+                        dropdown.classList.add('hidden');
+                    }
+                }
+            });
+        });
+
+        function getActiveClient() { return state.clients.find(c => c.id === state.activeClientId); }
+
+        function showToast(msg, type = "brand") {
+            const colors = { brand: 'bg-gray-900', green: 'bg-green-600', red: 'bg-red-600' };
+            const c = document.getElementById('toast-container');
+            const t = document.createElement('div');
+            t.className = `${colors[type] || colors.brand} text-white px-5 py-3 rounded-2xl shadow-xl font-bold text-sm animate-fade-in flex items-center gap-2`;
+            t.setAttribute('role', type === 'red' ? 'alert' : 'status');
+            t.innerHTML = type === 'green' ? `<i class="ph ph-check-circle text-lg"></i> ${esc(msg)}` : type === 'red' ? `<i class="ph ph-warning-circle text-lg"></i> ${esc(msg)}` : esc(msg);
+            c.appendChild(t);
+            setTimeout(() => { t.style.opacity=0; setTimeout(()=>t.remove(),300); }, type === 'red' ? 6000 : 3500);
+        }
+
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('app-sidebar');
+            if(sidebar.classList.contains('hidden')) {
+                sidebar.classList.remove('hidden');
+                sidebar.classList.add('absolute', 'inset-y-0', 'left-0', 'z-50', 'shadow-2xl', 'w-3/4');
+            } else {
+                sidebar.classList.add('hidden');
+                sidebar.classList.remove('absolute', 'inset-y-0', 'left-0', 'z-50', 'shadow-2xl', 'w-3/4');
+            }
+        }
+
+        let confirmCallback = null;
+        function closeConfirm() { document.getElementById('dialog-container').innerHTML = ''; confirmCallback = null; }
+        function openConfirm(title, msg, onConfirm, opts = {}) {
+            const c = document.getElementById('dialog-container');
+            const tpl = document.getElementById('modal-confirm');
+            if(c && tpl) {
+                c.innerHTML = tpl.innerHTML;
+                document.getElementById('confirm-title').textContent = title;
+                document.getElementById('confirm-msg').textContent = msg;
+                // El botón dice lo que de verdad va a pasar (antes siempre decía "Eliminar")
+                const ok = opts.ok || (/^(Eliminar|Quitar)/i.test(title) ? title.split(' ')[0] : /^Restaurar/i.test(title) ? 'Restaurar' : 'Confirmar');
+                const btn = document.getElementById('confirm-btn'); btn.textContent = ok;
+                if (opts.tone === 'brand') {
+                    btn.className = 'flex-1 px-4 py-3 text-sm font-black text-white bg-brand-600 rounded-xl hover:bg-brand-700 transition-colors';
+                    const ic = c.querySelector('.ph-warning'); if (ic) { ic.className = 'ph ' + (opts.icon || 'ph-paper-plane-tilt') + ' text-3xl'; ic.parentElement.className = 'w-16 h-16 bg-brand-50 text-brand-600 rounded-full flex items-center justify-center mx-auto mb-4'; }
+                }
+                confirmCallback = onConfirm;
+                document.getElementById('confirm-btn').onclick = () => {
+                    if(confirmCallback) confirmCallback();
+                    closeConfirm();
+                };
+            }
+        }
+
+        function destroyCharts() {
+            if(chartInst1) { chartInst1.destroy(); chartInst1 = null; }
+            if(chartInst2) { chartInst2.destroy(); chartInst2 = null; }
+        }
+
+        function switchView(viewId) {
+            if(state.currentView === 'analytics' && viewId !== 'analytics') destroyCharts();
+            
+            if(!document.getElementById(`tpl-${viewId}`)) viewId = 'dashboard'; // secciones que ya no existen
+            state.currentView = viewId; saveState();
+            const VIEW_TITLES = { dashboard:'Dashboard General', clients:'Directorio de Clientes', strategy:'Núcleo de Marca', 'content-manager':'Content Manager', ideas:'Lluvia de Ideas', parrilla:'Parrilla & Planner', approvals:'Aprobaciones', inbox:'Bandeja', analytics:'Reportes & BI', connections:'Conexiones' };
+            const vt = document.getElementById('view-title'); if (vt) vt.textContent = VIEW_TITLES[viewId] || 'Grupo Nuwek';
+            document.title = (VIEW_TITLES[viewId] || 'Panel') + ' · ' + (Server.me?.appName && !/^grupo nuwek$/i.test(Server.me.appName) ? Server.me.appName : 'Grupo Nuwek');
+            document.querySelectorAll('.nav-btn').forEach(b => b.removeAttribute('aria-current'));
+            document.getElementById(`nav-${viewId}`)?.setAttribute('aria-current', 'page');
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.className = "nav-btn";
+            });
+            const activeBtn = document.getElementById(`nav-${viewId}`);
+            if (activeBtn) activeBtn.className = "nav-btn is-active";
+            
+            const tpl = document.getElementById(`tpl-${viewId}`);
+            if(tpl) document.getElementById('main-content').innerHTML = tpl.innerHTML;
+            
+            bindViewLogic(viewId);
+            
+            if(window.innerWidth < 768) {
+               document.getElementById('app-sidebar').classList.add('hidden');
+            }
+        }
+
+        function changeActiveClient(id) {
+            state.activeClientId = id || null; saveState();
+            updateGlobalClientSelect(); 
+            switchView(state.currentView);
+        }
+
+        function updateGlobalClientSelect() {
+            const sel = document.getElementById('globalClientSelect');
+            if(sel) {
+                sel.innerHTML = '<option value="">Todas las marcas</option>';
+                state.clients.forEach(c => {
+                    sel.innerHTML += `<option value="${c.id}" ${c.id === state.activeClientId ? 'selected' : ''}>${c.name}</option>`;
+                });
+            }
+            const badge = document.getElementById('active-client-badge');
+            if(badge) {
+                const c = getActiveClient();
+                if(c) {
+                    badge.textContent = c.name;
+                    badge.className = ""; badge.title = c.name;
+                } else {
+                    badge.className = "hidden";
+                }
+            }
+        }
+
+        function updateBadges() {
+            let pending = 0;
+            state.clients.forEach(c => { pending += (c.parrilla||[]).filter(p=>p.status==='borrador'||p.status==='ajuste').length; });
+            const ab = document.getElementById('approval-badge');
+            if(ab) { ab.textContent = pending; ab.className = pending > 0 ? "ml-auto bg-red-500 text-white shadow-sm py-0.5 px-2 rounded-full text-[10px] font-black" : "hidden"; }
+            
+            const unread = state.notifications.filter(n=>!n.read).length + (typeof Server !== 'undefined' ? Server.notifications.filter(n=>!n.read).length : 0);
+            const nb = document.getElementById('notif-badge-icon');
+            if(nb) nb.className = unread > 0 ? "absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-white" : "hidden";
+        }
+
+        function toggleNotifications() {
+            const dropdown = document.getElementById('notif-dropdown');
+            if (!dropdown) return;
+            if (dropdown.classList.contains('hidden')) {
+                dropdown.classList.remove('hidden');
+                renderNotifications();
+            } else { dropdown.classList.add('hidden'); }
+        }
+
+
+        function toggleWarning(prefix) {
+            const w = document.getElementById(`no-client-warning-${prefix}`);
+            const root = document.getElementById(`${prefix}-content-root`);
+            const c = document.getElementById(`${prefix}-content`);
+            if(!getActiveClient()) { 
+                if(w) w.classList.remove('hidden'); 
+                if(c) c.classList.add('hidden'); 
+                if(root) root.classList.add('hidden');
+            } else { 
+                if(w) w.classList.add('hidden'); 
+                if(c) c.classList.remove('hidden'); 
+                if(root) root.classList.remove('hidden');
+            }
+        }
+
+        function bindViewLogic(vid) {
+            if(vid === 'dashboard') {
+                document.getElementById('dash-clients-count').textContent = state.clients.length;
+                let posts=0, pend=0;
+                state.clients.forEach(c=>{ posts+=(c.parrilla||[]).length; pend+=(c.parrilla||[]).filter(p=>p.status==='borrador'||p.status==='ajuste').length; });
+                document.getElementById('dash-posts-count').textContent = posts;
+                document.getElementById('dash-pending-count').textContent = pend;
+                document.getElementById('dash-ok-count').textContent = state.clients.reduce((n,c)=>n+(c.parrilla||[]).filter(p=>p.status==='aprobado'||p.status==='programado').length,0);
+                let wait=0, chg=0; state.clients.forEach(c=>(c.parrilla||[]).forEach(p=>{ if(p.review && p.review.sentAt && !p.review.status) wait++; if(p.review && p.review.status==='ajuste') chg++; }));
+                document.getElementById('dash-client-wait').textContent = wait;
+                document.getElementById('dash-client-changes').textContent = chg ? chg + ' con cambios solicitados' : '';
+                switchDashTab(state.dashTab);
+                renderDashTasks();
+            }
+            if(vid === 'clients') {
+                const grid = document.getElementById('clients-grid');
+                grid.innerHTML = state.clients.map(c=>`<div class="bg-white p-8 rounded-3xl border shadow-sm cursor-pointer hover:shadow-lg transition-all" onclick="document.getElementById('globalClientSelect').value='${c.id}'; changeActiveClient('${c.id}'); switchView('strategy');">${c.id==='nuwek' ? '<img src="/icons/icon-192.png" alt="" class="w-16 h-16 mb-4">' : `<div class="w-16 h-16 rounded-2xl bg-brand-600 text-brand-400 flex items-center justify-center text-2xl font-black mb-4">${esc(c.name.substring(0,2).toUpperCase())}</div>`}<div class="flex justify-between items-start"><h3 class="font-black text-xl text-gray-900">${esc(c.name)}</h3><button onclick="event.stopPropagation(); deleteClient('${c.id}')" class="text-gray-400 hover:text-red-600 transition-colors" aria-label="Eliminar marca"><i class="ph ph-trash text-lg"></i></button></div><p class="text-sm text-gray-500">${c.niche}</p><p class="text-xs font-bold text-brand-600 mt-4">${(c.parrilla||[]).length} posts planificados</p></div>`).join('');
+            }
+            if(vid === 'strategy') renderBrandView();
+            if(vid === 'content-manager') renderContentManager();
+            if(vid === 'ideas') renderIdeas();
+            if(vid === 'parrilla') renderParrilla();
+            if(vid === 'approvals') renderApprovals();
+            if(vid === 'connections') renderConnectionsView();
+            if(vid === 'inbox') renderInbox();
+            if(vid === 'analytics') {
+                const c = getActiveClient();
+                const warn = document.getElementById('analytics-no-client');
+                const scroll = document.getElementById('analytics-scroll-container');
+                if(!c) { warn.classList.remove('hidden'); scroll.classList.add('hidden'); document.getElementById('report-client-name').textContent='Selecciona un cliente'; }
+                else { warn.classList.add('hidden'); scroll.classList.remove('hidden'); document.getElementById('report-client-name').textContent=c.name; const per=document.getElementById('analytics-period'); if(per) per.value=state.analyticsFilter.period||'all'; switchAnalyticsTab(anaTab); updateAnalyticsHeader(); loadClientAnalytics(c.id).then(()=>{ if(state.currentView==='analytics' && getActiveClient()===c){ renderAnalyticsData(); updateAnalyticsHeader(); } }); }
+            }
+        }
+
+        let globalCalDate = new Date();
+        function switchDashTab(tab) {
+            state.dashTab = tab; saveState();
+            ['kanban','calendar'].forEach(t=>{
+                const btn = document.getElementById(`tab-${t}`);
+                if(btn) btn.className = tab===t ? "pb-2 border-b-2 border-brand-600 text-brand-700 font-black text-sm transition-colors flex items-center gap-2" : "pb-2 border-b-2 border-transparent text-gray-500 hover:text-gray-900 font-bold text-sm transition-colors flex items-center gap-2";
+                const view = document.getElementById(`dash-${t}-view`);
+                if(view) { if(tab===t) view.classList.remove('hidden'); else view.classList.add('hidden'); }
+            });
+            if(tab==='calendar') renderGlobalCalendar();
+        }
+        
+        function renderDashTasks() {
+            ['borrador', 'ajuste', 'aprobado', 'programado'].forEach(status => {
+                const col = document.getElementById(`dash-col-${status}`);
+                if(!col) return;
+                let html = '';
+                state.clients.forEach(c => {
+                    c.parrilla.filter(p => p.status === status).forEach(p => {
+                        let icon = p.platform.toLowerCase()==='instagram'?'instagram-logo':p.platform.toLowerCase()==='facebook'?'facebook-logo':p.platform.toLowerCase()==='tiktok'?'tiktok-logo':'share-network';
+                        html += `<div draggable="true" ondragstart="dragTask(event, '${c.id}', '${p.id}')" class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm mb-3 cursor-grab active:cursor-grabbing hover:border-brand-300 transition-colors" onclick="document.getElementById('globalClientSelect').value='${c.id}'; changeActiveClient('${c.id}'); switchView('parrilla'); setTimeout(()=>openEditPost('${p.id}'), 100)">
+                            <p class="text-xs font-black text-gray-900 mb-2 leading-tight">${esc(p.internalTitle||'Sin título')}</p>${reviewBadge(p)}
+                            <div class="flex justify-between items-center text-[10px] font-bold text-gray-400">
+                                <span class="flex items-center gap-1"><i class="ph ph-${icon} text-brand-500"></i> ${esc(c.name)}</span>
+                                <span>${p.date}</span>
+                            </div>
+                        </div>`;
+                    });
+                });
+                col.innerHTML = html || '<div class="text-gray-400 text-center text-sm p-4 border-2 border-dashed border-gray-200 rounded-xl">Arrastra tareas aquí</div>';
+            });
+        }
+
+        function dragTask(ev, clientId, postId) {
+            ev.dataTransfer.setData("text/plain", JSON.stringify({clientId, postId}));
+            ev.dataTransfer.effectAllowed = "move";
+        }
+        function allowDrop(ev) {
+            ev.preventDefault();
+            ev.dataTransfer.dropEffect = "move";
+            if(ev.target.classList.contains('min-h-[200px]')) ev.target.classList.add('drag-over');
+        }
+        function dropDashTask(ev, newStatus) {
+            ev.preventDefault();
+            document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            try {
+                const data = JSON.parse(ev.dataTransfer.getData("text/plain"));
+                const c = state.clients.find(x => x.id === data.clientId);
+                if(c) {
+                    const p = c.parrilla.find(x => x.id === data.postId);
+                    if(p && p.status !== newStatus) {
+                        p.status = newStatus;
+                        saveState();
+                        renderDashTasks();
+                        showToast(`Tarea movida a ${newStatus}`, 'brand');
+                    }
+                }
+            } catch(e) { console.error("Drop error", e); }
+        }
+        
+        document.addEventListener('dragover', (e) => {
+           if(e.target.classList && e.target.classList.contains('drag-over')) return;
+           document.querySelectorAll('.drag-over').forEach(el => {
+               if(el !== e.target) el.classList.remove('drag-over');
+           });
+        });
+
+        function changeGlobalMonth(off) { globalCalDate.setMonth(globalCalDate.getMonth()+off); renderGlobalCalendar(); }
+        function renderGlobalCalendar() {
+            const grid = document.getElementById('global-calendar-grid');
+            if(!grid) return;
+            const mNames = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+            document.getElementById('global-cal-month').textContent = `${mNames[globalCalDate.getMonth()]} ${globalCalDate.getFullYear()}`;
+            const y=globalCalDate.getFullYear(), m=globalCalDate.getMonth();
+            const fDay = new Date(y,m,1).getDay(), dInM = new Date(y,m+1,0).getDate();
+            
+            let all = []; state.clients.forEach(c=>{(c.parrilla||[]).forEach(p=>{if(p.date) all.push({...p, cName:c.name, cId:c.id});})});
+            let html='';
+            for(let i=0;i<fDay;i++) html+=`<div class="bg-gray-100/50 p-2 min-h-[120px]"></div>`;
+            for(let d=1;d<=dInM;d++){
+                let ds = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                let dp = all.filter(p=>p.date===ds);
+                let ph = dp.map(p=>{
+                    let icon = p.platform.toLowerCase()==='instagram' ? 'instagram-logo' : p.platform.toLowerCase()==='facebook' ? 'facebook-logo' : p.platform.toLowerCase()==='tiktok' ? 'tiktok-logo' : 'share-network';
+                    let bg = p.format.includes('Reel') ? 'bg-brand-100 text-brand-900 border-brand-200' : p.format.includes('Carrusel') ? 'bg-blue-100 text-blue-900 border-blue-200' : 'bg-brand-50 text-brand-900 border-brand-200';
+                    return `<div onclick="document.getElementById('globalClientSelect').value='${p.cId}'; changeActiveClient('${p.cId}'); switchView('parrilla'); setTimeout(()=>openEditPost('${p.id}'), 100)" class="text-[9px] ${bg} border p-1.5 mb-1.5 rounded-lg font-bold truncate cursor-pointer hover:shadow-md transition-all flex items-center gap-1.5" title="${p.cName}: ${p.internalTitle}"><i class="ph ph-${icon} text-[11px]"></i> ${p.cName}</div>`;
+                }).join('');
+                let isT = new Date().toDateString()===new Date(y,m,d).toDateString();
+                html+=`<div class="bg-white p-2 min-h-[120px] border-r border-b relative"><span class="${isT?'bg-brand-600 text-white rounded-lg w-6 h-6 flex items-center justify-center text-xs font-black shadow-md':'text-xs font-bold text-gray-400 pl-1'}">${d}</span><div class="mt-3 space-y-1">${ph}</div></div>`;
+            }
+            grid.innerHTML = html;
+        }
+
+        function createClient() {
+            const name = document.getElementById('new-client-name').value.trim();
+            if(!name) return showToast('Nombre de marca requerido', 'red');
+            const newC = { id: 'c'+Date.now(), name, niche: document.getElementById('new-client-niche').value.trim(), strategy: {}, folders: [], ideas: [], parrilla: [], analytics: { totalFollowers:0, monthly:[], ads:[] } };
+            state.clients.push(newC); state.activeClientId = newC.id;
+            saveState(); updateGlobalClientSelect(); closeModal(); switchView('strategy');
+            showToast('Marca Creada', 'green');
+        }
+        function deleteClient(id) { openConfirm('Eliminar Cliente', '¿Seguro que deseas borrar este cliente y todo su contenido? Esta acción no se puede recuperar.', () => { state.clients = state.clients.filter(c=>c.id!==id); if(state.activeClientId===id) state.activeClientId = state.clients.length>0?state.clients[0].id:null; saveState(); updateGlobalClientSelect(); showToast('Cliente eliminado','brand'); }); }
+        
+        function exportParrillaCSV() {
+            const c=getActiveClient(); if(!c || c.parrilla.length===0) return showToast('La parrilla está vacía','red');
+            let csv = "\uFEFFFecha,Plataforma,Formato,Pilar,Funnel,Titulo Interno,Copy Out,Hashtags,Contenido Grafico o Guion,Estado\n";
+            c.parrilla.forEach(p => { 
+                const cleanCopy = (p.copyOut||'').replace(/"/g, '""').replace(/\n/g, ' ');
+                let extraData = '';
+                if(p.format.includes('Reel')) { extraData = (p.scriptData||[]).map((s,i)=>`Fila ${i+1}: ${s.txt} | Visual: ${s.vis}`).join(' // '); }
+                else if(p.format.includes('Carrusel')) { extraData = (p.carouselData||[]).map((s,i)=>`Slide ${i+1}: ${s.copy}`).join(' // '); }
+                else { extraData = `Copy in: ${p.img_copyin||''} | Detalles: ${p.img_details||''}`; }
+                const cleanExtra = extraData.replace(/"/g, '""').replace(/\n/g, ' ');
+
+                csv += `"${p.date}","${p.platform}","${p.format}","${p.pilar}","${p.funnel}","${p.internalTitle}","${cleanCopy}","${p.hashtags}","${cleanExtra}","${p.status}"\n`; 
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            if (link.download !== undefined) {
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                link.setAttribute("download", `Parrilla_${c.name.replace(/\s+/g,'_')}.csv`);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast('CSV Descargado exitosamente','green');
+            }
+        }
+
+        let anaTab = 'resumen';
+        function switchAnalyticsTab(tab) {
+            anaTab = tab;
+            ['resumen','audiencias','organico','pauta','redes','top','metricas','anuncios','presentaciones','cliente'].forEach(t=>{
+                const btn = document.getElementById(`tab-ana-${t}`);
+                if(btn) btn.className = tab===t ? "pb-3 text-sm font-black border-b-2 border-brand-600 text-brand-700 whitespace-nowrap transition-colors" : "pb-3 text-sm font-bold border-b-2 border-transparent text-gray-500 hover:text-gray-900 whitespace-nowrap transition-colors";
+                const v = document.getElementById(`ana-view-${t}`);
+                if(v) { if(tab===t) v.classList.remove('hidden'); else v.classList.add('hidden'); }
+            });
+            renderAnalyticsData();
+        }
+        
+        function switchAnalyticsPlatform(plat) {
+            state.analyticsFilter.platform = plat; saveState();
+            ['ambas','fb','ig'].forEach(t=>{
+                const btn = document.getElementById(`plat-${t}`);
+                if(btn) btn.className = plat===t ? "px-4 py-1.5 text-xs font-black rounded-lg bg-white shadow-sm text-brand-700 transition-all" : "px-4 py-1.5 text-xs font-black rounded-lg text-gray-500 hover:text-gray-900 transition-all";
+            });
+            renderAnalyticsData();
+        }
+
+    </script>
+    <script src="/js/sync.js?v=1.4.0"></script>
+    <script src="/js/connections.js?v=1.4.0"></script>
+    <script src="/js/analytics.js?v=1.4.0"></script>
+    <script src="/js/publish.js?v=1.4.0"></script>
+    <script src="/js/media-opt.js?v=1.4.0"></script>
+    <script src="/js/uploader.js?v=1.4.0"></script>
+    <script src="/js/files.js?v=1.4.0"></script>
+    <script src="/js/video-guard.js?v=1.4.0"></script>
+    <script src="/js/review-viewer.js?v=1.4.0"></script>
+    <script src="/js/review.js?v=1.4.0"></script>
+    <script src="/js/brand.js?v=1.4.0"></script>
+    <script src="/js/workspace.js?v=1.4.0"></script>
+    <script src="/js/report-builder.js?v=1.4.0"></script>
+    <script src="/js/post-editor.js?v=1.4.0"></script>
+    <script src="/js/mockups.js?v=1.4.0"></script>
+    <script src="/js/pdf-export.js?v=1.4.0"></script>
+    <script src="/js/slide-import.js?v=1.4.0"></script>
+    <script src="/js/grids.js?v=1.4.0"></script>
+    <script src="/js/doc-import.js?v=1.4.0"></script>
+    <script src="/js/brand-blocks.js?v=1.4.0"></script>
+    <script src="/js/brand-tools.js?v=1.4.0"></script>
+    <script src="/js/import-ui.js?v=1.4.0"></script>
+    <script src="/js/gdocs.js?v=1.4.0"></script>
+    <script src="/js/calendar.js?v=1.4.0"></script>
+    <script src="/js/best-times.js?v=1.4.0"></script>
+    <script src="/js/slides.js?v=1.4.0"></script>
+    <script src="/js/decks.js?v=1.4.0"></script>
+    <script src="/js/explorer.js?v=1.4.0"></script>
+    <script src="/js/app.js?v=1.4.0"></script>
+    <script src="/js/inbox.js?v=1.4.0"></script>
+<script>
+// Cuál agencia es este panel (cuando hay varias en la misma computadora): se ve siempre arriba a la izquierda
+(function agencyBadge() {
+  const n = typeof Server !== 'undefined' && Server.me && Server.me.appName;
+  if (!n) return setTimeout(agencyBadge, 800);
+  if (/^grupo nuwek$/i.test(n)) return;
+  const b = document.getElementById('agency-badge'); if (b) { b.textContent = n; b.title = n; b.classList.remove('hidden'); b.classList.add('inline-block'); }
+  if (!/·/.test(document.title)) document.title = n + ' · ' + document.title;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+/* Identidad de Grupo Nuwek (Guía de estilo gráfico para RRSS).
+   Verde #223c36 · Amarillo #f3da5d · Negro #000 · Naranja #fbb03b · Humo #f2f2f2 · Blanco
+   Títulos: Space Grotesk · Textos: Open Sans · Forma: rombo diagonal inclinado a la derecha. */
+@font-face { font-family:"Space Grotesk"; font-weight:300 700; font-display:swap; src:url(/vendor/fonts/space-grotesk-latin-ext-wght-normal.woff2) format("woff2"); unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0; }
+@font-face { font-family:"Space Grotesk"; font-weight:300 700; font-display:swap; src:url(/vendor/fonts/space-grotesk-latin-wght-normal.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family:"Open Sans"; font-weight:300 800; font-display:swap; src:url(/vendor/fonts/open-sans-latin-ext-wght-normal.woff2) format("woff2"); unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0; }
+@font-face { font-family:"Open Sans"; font-weight:300 800; font-display:swap; src:url(/vendor/fonts/open-sans-latin-wght-normal.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family:"Open Sans"; font-style:italic; font-weight:300 800; font-display:swap; src:url(/vendor/fonts/open-sans-latin-wght-italic.woff2) format("woff2"); }
+
+:root { --nw-green:#223c36; --nw-green-2:#1a2f2a; --nw-yellow:#f3da5d; --nw-orange:#fbb03b; --nw-black:#000; --nw-smoke:#f2f2f2; --nw-display:"Space Grotesk","Open Sans",system-ui,sans-serif; }
+h1,h2,h3,h4,button,summary,.btn,.pill,.lbl,.font-black,.sl-h,.sl-kicker { font-family:var(--nw-display); }
+.mk h1,.mk h2,.mk h3,.mk h4,.mk button,.mk .btn { font-family:inherit; }
+::selection { background:var(--nw-yellow); color:#000; }
+:focus-visible { outline:3px solid var(--nw-orange); outline-offset:2px; }
+
+/* Glifo: rombo diagonal que acompaña a los títulos */
+.nw-slash { display:inline-block; width:.42em; height:.95em; background:var(--nw-yellow); clip-path:polygon(55% 0,100% 0,45% 100%,0 100%); flex:none; }
+/* Etiqueta de sección (pestaña amarilla de la guía) */
+.nw-tab { display:inline-block; font-family:var(--nw-display); font-weight:600; background:var(--nw-yellow); color:#000; padding:.45rem 1.75rem .45rem 1rem; clip-path:polygon(0 0,100% 0,calc(100% - .8rem) 100%,0 100%); }
+/* Llamado a la acción con la forma de la marca */
+.nw-cta { display:inline-flex; align-items:center; gap:.5rem; font-family:var(--nw-display); font-weight:700; font-size:.875rem; color:#000; background:var(--nw-yellow); padding:.7rem 1.75rem; clip-path:polygon(.85rem 0,100% 0,calc(100% - .85rem) 100%,0 100%); transition:background .15s; }
+.nw-cta:hover { background:#fff; }
+.nw-cta.alt { background:#35574e; color:#fff; } .nw-cta.alt:hover { background:#fff; color:#000; }
+.nw-cta:focus-visible { outline:3px solid #000; outline-offset:-5px; }
+
+/* ---------- panel del equipo ---------- */
+#app-sidebar { background:var(--nw-green); color:#dfe7e4; border:0; }
+.nw-side-head { height:4.75rem; display:flex; align-items:center; justify-content:space-between; padding:0 1.25rem; position:sticky; top:0; background:var(--nw-green); z-index:10; border-bottom:1px solid rgba(255,255,255,.14); }
+.nw-side-head img { width:9.6rem; display:block; }
+.nw-side-label { font-family:var(--nw-display); font-size:11px; font-weight:600; letter-spacing:.09em; text-transform:uppercase; color:#a9bcb5; padding:0 1.25rem; margin:1.35rem 0 .45rem; display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.nav-btn { position:relative; display:flex; align-items:center; gap:.75rem; width:calc(100% - .75rem); min-height:42px; padding:.55rem 1.5rem .55rem 1.25rem; font-size:.875rem; font-weight:500; color:#dfe7e4; text-align:left; transition:background .15s,color .15s; clip-path:polygon(0 0,100% 0,calc(100% - .85rem) 100%,0 100%); }
+.nav-btn i { font-size:1.2rem; color:var(--nw-yellow); }
+.nav-btn:hover { background:rgba(255,255,255,.09); color:#fff; }
+.nav-btn.is-active { background:var(--nw-yellow); color:#000; font-weight:700; }
+.nav-btn.is-active i { color:#000; }
+.nav-btn:focus-visible { outline:3px solid #fff; outline-offset:-4px; } .nav-btn.is-active:focus-visible { outline-color:#000; }
+#active-client-badge { font-family:var(--nw-display); letter-spacing:0; text-transform:none; color:#fff; font-size:11px; font-weight:600; max-width:8rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#agency-badge { background:var(--nw-yellow); color:#000; }
+.nw-side-foot { border-top:1px solid rgba(255,255,255,.14); padding:1rem; display:grid; gap:.5rem; }
+.nw-side-foot .nw-foot-btn { display:flex; align-items:center; gap:.6rem; width:100%; font-size:.85rem; font-weight:500; padding:.5rem .35rem; color:#dfe7e4; border-radius:.5rem; } .nw-side-foot .nw-foot-btn:hover { color:#fff; background:rgba(255,255,255,.08); }
+#view-title { display:flex; align-items:center; gap:.6rem; font-size:1.2rem; font-weight:700; }
+#view-title::before { content:""; width:.5rem; height:1.35rem; background:var(--nw-yellow); clip-path:polygon(55% 0,100% 0,45% 100%,0 100%); flex:none; }
+.text-\[9px\] { font-size:10px; } .text-\[10px\] { font-size:11px; }
+.tracking-widest { letter-spacing:.06em; }
+
+.nw-hero { position:relative; overflow:hidden; background:var(--nw-green); color:#fff; border-radius:1rem; padding:1.75rem 2rem; display:flex; align-items:center; justify-content:space-between; gap:1.5rem; flex-wrap:wrap; }
+.nw-hero::after { content:""; position:absolute; top:0; bottom:0; right:0; width:min(36%,430px); background:var(--nw-yellow); clip-path:polygon(24% 0,100% 0,100% 100%,0 100%); }
+.nw-hero h2 { font-size:clamp(1.4rem,2.4vw,2rem); line-height:1.15; font-weight:300; } .nw-hero h2 b { font-weight:700; }
+.nw-hero p { color:#cfdad6; font-size:.9rem; margin-top:.5rem; max-width:46ch; }
+.nw-hero .acts { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:1.1rem; }
+.nw-hero > * { position:relative; z-index:1; }
+.nw-hero .jag { width:min(26%,290px); margin-right:.25rem; }
+@media (max-width:900px) { .nw-hero::after { width:5.5rem; opacity:1; clip-path:polygon(60% 0,100% 0,100% 100%,0 100%); } .nw-hero .jag { display:none; } .nw-hero { padding:1.4rem 1.25rem; } .nw-hero > div { padding-right:3rem; } }
+.nw-kpi { background:#fff; border:1px solid #e2e4e0; border-radius:1rem; padding:1.25rem; display:flex; align-items:center; justify-content:space-between; gap:.75rem; text-align:left; min-width:0; }
+button.nw-kpi:hover { border-color:var(--nw-green); }
+.nw-kpi .l { font-family:"Open Sans",sans-serif; font-size:.8rem; color:#5c6661; font-weight:600; line-height:1.25; } .nw-kpi .v { font-family:var(--nw-display); font-size:2.25rem; font-weight:700; line-height:1.1; color:#000; margin-top:.15rem; }
+.nw-kpi img { width:2.8rem; height:2.8rem; flex:none; }
+
+/* ---------- entrada ---------- */
+.nw-login { position:fixed; inset:0; z-index:400; display:grid; grid-template-columns:1.15fr 1fr; background:#fff; overflow:auto; }
+.nw-login .art { position:relative; background:var(--nw-green); color:#fff; padding:clamp(1.5rem,5vw,4.5rem); display:flex; flex-direction:column; justify-content:space-between; gap:2rem; clip-path:polygon(0 0,100% 0,82% 100%,0 100%); z-index:1; }
+.nw-login::before { content:""; position:absolute; top:0; bottom:0; left:0; width:57.5%; background:var(--nw-yellow); clip-path:polygon(0 0,100% 0,82% 100%,0 100%); }
+.nw-login .art .logo { width:min(300px,70%); } .nw-login .art .jag { width:min(420px,72%); }
+.nw-login .art h2 { font-weight:300; font-size:clamp(1.5rem,2.7vw,2.5rem); line-height:1.15; max-width:15em; } .nw-login .art h2 b { font-weight:700; color:var(--nw-yellow); }
+.nw-login form { align-self:center; justify-self:center; width:min(360px,86%); display:grid; gap:1.25rem; padding:2rem 0; position:relative; z-index:2; }
+.nw-login form h1 { font-size:1.75rem; font-weight:700; color:#000; }
+.nw-login label { font-size:.85rem; font-weight:600; display:block; margin-bottom:.4rem; }
+.nw-login input { width:100%; border:1.5px solid #cdd1cc; border-radius:.6rem; padding:.9rem 1rem; font-size:1rem; background:#fff; }
+.nw-login input:focus { outline:3px solid var(--nw-yellow); border-color:var(--nw-green); }
+.nw-login .go { background:var(--nw-green); color:#fff; font-weight:700; border-radius:.6rem; padding:.95rem; } .nw-login .go:hover { background:#000; }
+@media (max-width:820px) { .nw-login { grid-template-columns:1fr; grid-template-rows:auto 1fr; } .nw-login::before { display:none; } .nw-login .art { clip-path:polygon(0 0,100% 0,100% calc(100% - 2.5rem),0 100%); padding:1.75rem 1.5rem 4rem; gap:1.25rem; } .nw-login .art .jag { display:none; } .nw-login .art .logo { width:180px; } .nw-login form { align-self:start; } }
+
+/* ---------- páginas del cliente ---------- */
+.wrap .logo img, .bar .logo img, .foot img { display:block; width:168px; height:auto; }
+.bar .logo img { width:128px; }
+.wrap > .top, .pdf-block > .top { padding-bottom:16px; border-bottom:1px solid #000; }
+.wrap h1 { font-weight:700; }
+.wrap .lead { border-left:6px solid var(--nw-yellow); padding-left:12px; }
+.foot { text-transform:uppercase; letter-spacing:.05em; font-family:var(--nw-display); font-size:11px; }
+
+@media (max-width:767px) {
+  .nw-top { padding-left:1rem; padding-right:1rem; gap:.6rem; }
+  .nw-top > div { gap:.6rem; min-width:0; }
+  .nw-top > div:last-child { flex:none; }
+  #view-title { display:block; font-size:1rem; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #view-title::before { display:inline-block; height:1rem; margin-right:.4rem; vertical-align:-.1rem; }
+  .nw-top #globalClientSelect { max-width:9rem; font-size:.8rem; padding-left:.5rem; padding-right:1.6rem; background-position:right .3rem center; text-overflow:ellipsis; }
+}
+.nw-user { width:100%; max-width:100%; min-width:0; box-sizing:border-box; gap:.6rem; padding:.7rem; }
+.nw-user > div:nth-child(2) { width:0; }
+#save-status { display:block; flex:1; text-transform:none !important; font-size:.68rem !important; min-width:0; letter-spacing:.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

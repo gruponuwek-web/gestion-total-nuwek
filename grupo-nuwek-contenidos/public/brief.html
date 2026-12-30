@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Información de tu marca</title>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/nuwek.css?v=1.4.0">
+<link rel="stylesheet" href="/vendor/phosphor/regular/style.css?v=1.4.0">
+<link rel="stylesheet" href="/assets/public.css?v=1.4.0">
+<style> .q + .q { margin-top:18px; } .q .help { font-size:13px; color:var(--mut); margin:0 0 8px; } </style>
+</head>
+<body>
+<main class="wrap" id="app" aria-live="polite" style="max-width:720px">
+  <div class="logo"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div>
+  <div class="skel" style="height:300px;margin-top:24px"></div>
+</main>
+<div id="toast-root"></div>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token = location.pathname.split('/').pop();
+const API = '/api/public/share/' + encodeURIComponent(token);
+const DRAFT = 'brief_draft_' + token;
+let data = null;
+function toast(msg, kind='') { const r = document.getElementById('toast-root'); r.innerHTML = `<div class="toast ${kind}" role="status">${esc(msg)}</div>`; setTimeout(() => r.innerHTML = '', 4000); }
+function draft() { try { return JSON.parse(localStorage.getItem(DRAFT) || '{}'); } catch(e) { return {}; } }
+function saveDraft() { try { const o = {}; document.querySelectorAll('textarea[data-k]').forEach(t => o[t.dataset.k] = t.value); o.__name = document.getElementById('b-name').value; localStorage.setItem(DRAFT, JSON.stringify(o)); } catch(e) {} }
+function render(sent) {
+  const missing = data.fields.filter(f => !f.filled), done = data.fields.filter(f => f.filled);
+  const pct = Math.round(done.length / data.fields.length * 100); const d = draft();
+  document.getElementById('app').innerHTML = `
+    <div class="logo"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div>
+    <h1>Ayúdanos a conocer mejor a ${esc(data.client.name)}</h1>
+    <p class="lead">Con esta información creamos contenido más acertado para tu marca. Responde lo que puedas; no tienes que llenar todo hoy y tus respuestas se guardan en este dispositivo mientras escribes.</p>
+    ${sent ? '<div class="banner ok" role="status"><i class="ph ph-check-circle"></i> ¡Gracias! Recibimos tus respuestas.</div>' : ''}
+    <div class="card pad stack" style="margin-top:14px">
+      <div class="row" style="justify-content:space-between"><strong>Perfil de marca completo</strong><span class="small muted">${pct}%</span></div>
+      <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+    </div>
+    ${missing.length ? `<form class="card pad" style="margin-top:16px" onsubmit="event.preventDefault(); submitBrief(this)" oninput="saveDraft()">
+      <h2 style="margin-bottom:14px">Nos falta saber (${missing.length})</h2>
+      ${missing.map(f => `<div class="q"><label class="lbl" for="q-${f.key}">${esc(f.label)}</label><p class="help" id="h-${f.key}">${esc(f.question)}</p><textarea id="q-${f.key}" data-k="${f.key}" rows="3" aria-describedby="h-${f.key}">${esc(d[f.key] || '')}</textarea></div>`).join('')}
+      <div class="q"><label class="lbl" for="b-name">Tu nombre</label><input type="text" id="b-name" required value="${esc(d.__name || '')}" placeholder="Ej. Laura – Dirección"></div>
+      <button class="btn brand" style="margin-top:18px;width:100%"><i class="ph ph-paper-plane-tilt"></i> Enviar respuestas</button>
+    </form>` : '<div class="card state" style="margin-top:16px"><i class="ph ph-confetti" style="font-size:40px;color:#16a34a"></i><h2>¡Perfil completo!</h2><p>Tenemos toda la información que necesitamos.</p></div>'}
+    ${done.length ? `<details class="card pad" style="margin-top:16px"><summary style="cursor:pointer;font-weight:800">Lo que ya tenemos (${done.length})</summary>${done.map(f => `<div style="margin-top:12px"><div class="lbl">${esc(f.label)}</div><div class="small" style="white-space:pre-wrap">${esc(f.value)}</div></div>`).join('')}</details>` : ''}
+    <p class="foot">Grupo Nuwek · <a href="/privacy">Privacidad</a></p>`;
+}
+async function submitBrief(form) {
+  const answers = {}; form.querySelectorAll('textarea[data-k]').forEach(t => { if (t.value.trim()) answers[t.dataset.k] = t.value.trim(); });
+  if (!Object.keys(answers).length) return toast('Responde al menos una pregunta', 'bad');
+  const btn = form.querySelector('button'); btn.setAttribute('aria-busy', 'true');
+  try {
+    const r = await fetch(API + '/brief', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ answers, name: document.getElementById('b-name').value }) });
+    const d = await r.json(); if (!r.ok) throw new Error(d.error);
+    data = { ...data, ...d }; try { localStorage.removeItem(DRAFT); } catch(e) {}
+    render(true); scrollTo(0, 0);
+  } catch (e) { toast(e.message, 'bad'); btn.removeAttribute('aria-busy'); }
+}
+(async () => {
+  try { const r = await fetch(API); const d = await r.json(); if (!r.ok) throw new Error(d.error); if (d.type !== 'brief') throw new Error('Link no válido'); data = d; render(false); }
+  catch (e) { document.getElementById('app').innerHTML = `<div class="logo"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div><div class="state"><h1>Link no disponible</h1><p>${esc(e.message)}</p></div>`; }
+})();
+</script>
+</body>
+</html>

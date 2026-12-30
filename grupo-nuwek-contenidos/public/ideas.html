@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Tablero de ideas</title>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/nuwek.css?v=1.4.0">
+<link rel="stylesheet" href="/vendor/phosphor/regular/style.css?v=1.4.0">
+<link rel="stylesheet" href="/vendor/phosphor/fill/style.css?v=1.4.0">
+<link rel="stylesheet" href="/assets/public.css?v=1.4.0">
+<script src="/js/live-public.js?v=1.4.0"></script>
+<style>
+  .wrap { max-width:1280px; }
+  .board { display:grid; gap:16px; grid-template-columns:1fr; align-items:start; }
+  @media (min-width:820px) { .board { grid-template-columns:repeat(var(--cols), minmax(0,1fr)); } }
+  .col { background:#f2f2f2; border-radius:20px; padding:14px; min-height:200px; }
+  .col.over { outline:2px dashed #3f6a5f; outline-offset:-4px; }
+  .col h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--mut); margin:2px 4px 12px; display:flex; align-items:center; gap:8px; }
+  .col h2 b { margin-left:auto; background:#fff; border-radius:999px; padding:1px 9px; color:var(--ink); }
+  .note { border-radius:14px; padding:14px; box-shadow:0 1px 2px rgba(0,0,0,.06), 0 6px 16px rgba(0,0,0,.05); background:#fff; border-top:6px solid var(--nc, #f3da5d); }
+  .note + .note { margin-top:12px; }
+  .note[draggable="true"] { cursor:grab; }
+  .note h3 { font-size:15px; margin:0 0 6px; line-height:1.35; word-break:break-word; }
+  .note .meta { font-size:11px; color:var(--mut); font-weight:700; display:flex; gap:6px; flex-wrap:wrap; }
+  .note .tag { background:var(--soft); border-radius:6px; padding:2px 7px; }
+  .note .acts { display:flex; gap:6px; margin-top:10px; align-items:center; flex-wrap:wrap; }
+  .vote { border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 10px; font:inherit; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; gap:5px; align-items:center; }
+  .vote.on { background:#fbf3c9; border-color:#f3da5d; color:#1a2f2a; }
+  .cmts { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
+  .cmt { font-size:13px; background:var(--soft); border-radius:10px; padding:7px 10px; margin-top:6px; }
+  .cmt.cliente { background:#fef3c7; }
+  .add { display:grid; gap:10px; grid-template-columns:1fr; }
+  @media (min-width:820px) { .add { grid-template-columns:2fr 1fr 1fr auto; align-items:end; } }
+  .swatches { display:flex; gap:6px; }
+  .swatches button { width:22px; height:22px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px var(--line); cursor:pointer; }
+  .swatches button[aria-pressed="true"] { box-shadow:0 0 0 2px #111; }
+</style>
+</head>
+<body>
+<main class="wrap" id="app" aria-live="polite">
+  <div class="logo"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div>
+  <div class="skel" style="height:40px;margin-top:24px;width:60%"></div>
+  <div class="skel" style="height:360px;margin-top:20px"></div>
+</main>
+<div id="toast-root"></div>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token = location.pathname.split('/').pop();
+const API = '/api/public/share/' + encodeURIComponent(token);
+const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
+const COLORS = { violeta:'#3f6a5f', amarillo:'#f3da5d', verde:'#4ade80', azul:'#60a5fa', rosa:'#f472b6', naranja:'#fb923c' };
+let data = null, color = 'amarillo', open = {}, dragId = null;
+function toast(msg, kind='') { const r = document.getElementById('toast-root'); r.innerHTML = `<div class="toast ${kind}" role="status">${esc(msg)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => r.innerHTML = '', 3000); }
+const me = () => (document.getElementById('who')?.value || store.get('review_name') || '').trim();
+const COLS = () => data.mode === 'team' ? [['nueva', 'Ideas nuevas', 'lightbulb'], ['aprobada', 'Aprobadas', 'thumbs-up'], ['parrilla', 'Ya en la parrilla', 'calendar-check'], ['descartada', 'Descartadas', 'x-circle']] : [['nueva', 'Ideas nuevas', 'lightbulb'], ['aprobada', 'Aprobadas', 'thumbs-up'], ['parrilla', 'Ya en la parrilla', 'calendar-check']];
+
+function noteHtml(i) {
+  const mine = i.votes.some(v => v.toLowerCase() === me().toLowerCase());
+  const team = data.mode === 'team';
+  return `<article class="note" style="--nc:${COLORS[i.color] || '#f3da5d'}" ${team && i.status !== 'parrilla' ? `draggable="true" ondragstart="dragId='${i.id}'"` : ''} aria-labelledby="t-${i.id}">
+    <h3 id="t-${i.id}">${esc(i.title)}</h3>
+    ${i.notes ? `<p class="small muted" style="margin:0 0 8px;white-space:pre-wrap">${esc(i.notes)}</p>` : ''}
+    <div class="meta">${i.format ? `<span class="tag">${esc(i.format.replace(/ \d+:\d+$/, ''))}</span>` : ''}${i.pilar ? `<span class="tag">${esc(i.pilar)}</span>` : ''}${i.by ? `<span>por ${esc(i.by)}${i.from === 'cliente' ? ' (cliente)' : ''}</span>` : ''}</div>
+    <div class="acts">
+      <button class="vote ${mine ? 'on' : ''}" onclick="act('vote', { ideaId: '${i.id}' })" aria-pressed="${mine}" title="${i.votes.length ? esc(i.votes.join(', ')) : 'Vota por esta idea'}"><i class="ph${mine ? '-fill' : ''} ph-thumbs-up"></i> ${i.votes.length || ''} Me gusta</button>
+      <button class="vote" onclick="open['${i.id}']=!open['${i.id}']; render()" aria-expanded="${!!open[i.id]}"><i class="ph ph-chat-circle"></i> ${i.comments.length || ''} Comentar</button>
+      ${team && i.status === 'nueva' ? `<button class="vote" onclick="act('move', { ideaId: '${i.id}', status: 'aprobada' })"><i class="ph ph-check"></i> Aprobar</button>` : ''}
+      ${team && i.status !== 'descartada' && i.status !== 'parrilla' ? `<button class="vote" onclick="act('move', { ideaId: '${i.id}', status: 'descartada' })" title="Descartar"><i class="ph ph-x"></i></button>` : ''}
+      ${team && i.status === 'descartada' ? `<button class="vote" onclick="act('move', { ideaId: '${i.id}', status: 'nueva' })">Recuperar</button>` : ''}
+    </div>
+    ${open[i.id] ? `<div class="cmts">${i.comments.map(c => `<div class="cmt ${esc(c.from)}"><b>${esc(c.author)}</b> <span class="tiny muted">${new Date(c.at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}</span><div style="white-space:pre-wrap">${esc(c.text)}</div></div>`).join('')}
+      <div class="row" style="margin-top:8px;gap:6px"><label class="sr" for="c-${i.id}">Comentario</label><input type="text" id="c-${i.id}" placeholder="Escribe un comentario…" style="flex:1" onkeydown="if(event.key==='Enter') sendComment('${i.id}')"><button class="btn sm" onclick="sendComment('${i.id}')">Enviar</button></div></div>` : ''}
+  </article>`;
+}
+function render() {
+  const cols = COLS();
+  document.getElementById('app').innerHTML = `
+    <div class="logo"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div>
+    <h1>${esc(data.title || 'Tablero de ideas')}</h1>
+    <p class="lead">${esc(data.client.name)} · ${data.mode === 'team' ? 'Tablero del equipo: agrega ideas, vota, comenta y arrastra para aprobar o descartar.' : 'Comparte tus ideas con el equipo y vota por las que más te gusten. Todo se actualiza en vivo.'}</p>
+    <form class="card pad" style="margin-bottom:18px" onsubmit="event.preventDefault(); addIdea(this)">
+      <div class="add">
+        <div><label class="lbl" for="nt">Nueva idea</label><input type="text" id="nt" name="title" required maxlength="300" placeholder="Ej. Video mostrando el detrás de cámaras de una obra"></div>
+        <div><label class="lbl" for="nf">Formato</label><select id="nf" name="format"><option>Reel / Snack 9:16</option><option>Carrusel 4:5</option><option>Post único / Imagen 4:5</option><option>Story 9:16</option></select></div>
+        <div><label class="lbl" for="who">Tu nombre</label><input type="text" id="who" value="${esc(store.get('review_name') || '')}" placeholder="Tu nombre" onchange="store.set('review_name', this.value)"></div>
+        <button class="btn"><i class="ph ph-plus"></i> Agregar</button>
+      </div>
+      <div class="row" style="margin-top:10px;gap:12px;flex-wrap:wrap">
+        <input type="text" id="nn" name="notes" placeholder="Detalle o referencia (opcional)" style="flex:1;min-width:200px">
+        ${data.pillars.length ? `<select id="np" name="pilar" aria-label="Pilar"><option value="">Pilar (opcional)</option>${data.pillars.map(p => `<option>${esc(p)}</option>`).join('')}</select>` : ''}
+        <div class="swatches" role="group" aria-label="Color de la nota">${Object.entries(COLORS).map(([k, v]) => `<button type="button" style="background:${v}" aria-label="Color ${k}" aria-pressed="${color === k}" onclick="color='${k}'; render()"></button>`).join('')}</div>
+      </div>
+    </form>
+    <div class="board" style="--cols:${cols.length}">${cols.map(([st, label, ic]) => { const list = data.ideas.filter(i => i.status === st).sort((a, b) => b.votes.length - a.votes.length || (b.createdAt || 0) - (a.createdAt || 0));
+      return `<section class="col" ${data.mode === 'team' && st !== 'parrilla' ? `ondragover="event.preventDefault(); this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="this.classList.remove('over'); if(dragId) act('move', { ideaId: dragId, status: '${st}' }); dragId=null"` : ''} aria-label="${label}"><h2><i class="ph ph-${ic}"></i>${label}<b>${list.length}</b></h2>${list.map(noteHtml).join('') || '<p class="small muted" style="text-align:center;padding:20px 0">Aún no hay ideas aquí.</p>'}</section>`; }).join('')}</div>
+    <p class="small muted" style="text-align:center;margin:30px 0">Hecho con Grupo Nuwek · se actualiza en vivo</p>`;
+}
+async function act(action, body) {
+  const name = me(); if (!name) { toast('Escribe tu nombre arriba', 'bad'); document.getElementById('who')?.focus(); return; }
+  try {
+    const r = await fetch(API + '/ideas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, name, ...body }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'No se pudo guardar');
+    store.set('review_name', name); data = j; render(); return true;
+  } catch (e) { toast(e.message, 'bad'); }
+}
+async function addIdea(f) {
+  const ok = await act('add', { title: f.title.value, format: f.format.value, notes: document.getElementById('nn').value, pilar: document.getElementById('np')?.value || '', color });
+  if (ok) { toast('¡Idea agregada!', 'ok'); document.getElementById('nt').focus(); }
+}
+async function sendComment(id) { const el = document.getElementById('c-' + id); const text = el.value.trim(); if (!text) return; if (await act('comment', { ideaId: id, text })) { open[id] = true; render(); } }
+(async () => {
+  try {
+    const r = await fetch(API); const j = await r.json(); if (!r.ok || j.type !== 'ideas') throw new Error(j.error || 'Link no válido');
+    data = j; document.title = `Ideas · ${j.client.name}`; render();
+    LivePublic.start(API, async () => { const r2 = await fetch(API); if (r2.ok) { const d2 = await r2.json(); if (d2.type === 'ideas') { data = d2; render(); } } });
+  } catch (e) { document.getElementById('app').innerHTML = `<div class="logo"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div><div class="card state" style="margin-top:30px"><i class="ph ph-link-break" style="font-size:44px"></i><h2>No pudimos abrir el tablero</h2><p>${esc(e.message)}</p></div>`; }
+})();
+</script>
+</body>
+</html>

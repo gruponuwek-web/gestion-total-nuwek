@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Revisión de contenido</title>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/nuwek.css?v=1.4.0">
+<link rel="stylesheet" href="/vendor/phosphor/regular/style.css?v=1.4.0">
+<link rel="stylesheet" href="/vendor/phosphor/fill/style.css?v=1.4.0">
+<link rel="stylesheet" href="/assets/public.css?v=1.4.0">
+<script src="/js/video-guard.js?v=1.4.0"></script>
+<script src="/js/mockups.js?v=1.4.0"></script>
+<script src="/js/live-public.js?v=1.4.0"></script>
+<script src="/js/review-viewer.js?v=1.4.0"></script>
+<style>
+  .media { background:#0f1115; display:flex; align-items:center; justify-content:center; min-height:260px; position:relative; }
+  .media img, .media video { width:100%; max-height:560px; object-fit:contain; display:block; background:#0f1115; }
+  .media .empty { color:#94a3b8; text-align:center; padding:30px; font-size:14px; }
+  .thumbs { display:flex; gap:6px; padding:8px; background:#0f1115; overflow-x:auto; }
+  .thumbs button { border:2px solid transparent; border-radius:8px; padding:0; background:none; cursor:pointer; flex-shrink:0; }
+  .thumbs button[aria-current="true"] { border-color:#f3da5d; }
+  .thumbs img { width:52px; height:52px; object-fit:cover; border-radius:6px; display:block; }
+  .nav-arrow { position:absolute; top:50%; transform:translateY(-50%); width:38px; height:38px; border-radius:50%; border:0; background:rgba(255,255,255,.9); cursor:pointer; font-size:18px; display:grid; place-items:center; }
+  .nav-arrow.l { left:10px; } .nav-arrow.r { right:10px; }
+  .copy { white-space:pre-wrap; word-break:break-word; font-size:14px; }
+  .comments { padding:0 14px 12px; }
+  .cmt { background:var(--soft); border-radius:12px; padding:10px 12px; font-size:14px; }
+  .cmt.client { background:var(--brand-50); }
+  .cmt + .cmt { margin-top:8px; }
+  .tabs { display:flex; gap:6px; background:var(--soft); padding:4px; border-radius:12px; }
+  .tabs button { border:0; background:none; font:inherit; font-weight:800; font-size:13px; padding:8px 12px; border-radius:9px; cursor:pointer; color:var(--mut); }
+  .tabs button[aria-pressed="true"] { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .lightbox { position:fixed; inset:0; background:rgba(0,0,0,.92); display:flex; align-items:center; justify-content:center; z-index:60; padding:16px; }
+  .lightbox img { max-width:100%; max-height:100%; object-fit:contain; }
+  .lightbox button { position:absolute; top:14px; right:14px; }
+  details.extra { margin-top:12px; } details.extra summary { cursor:pointer; font-weight:800; font-size:13px; }
+  .verbar { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin:0 0 10px; }
+  .verbar button { border:1px solid #eadc94; background:#fff; font:inherit; font-size:12px; font-weight:800; padding:5px 10px; border-radius:10px; cursor:pointer; color:#1a2f2a; }
+  .verbar button[aria-pressed="true"] { background:#223c36; color:#fff; border-color:#223c36; }
+  .vb-n { display:inline-grid; place-items:center; min-width:16px; height:16px; border-radius:8px; background:#fde68a; color:#78350f; font-size:10px; margin-left:2px; }
+  .cmp { display:grid; grid-template-columns:1fr 1fr; gap:16px; max-width:780px; margin:0 auto; }
+  .cmp select { width:100%; margin-bottom:6px; font-size:12px; font-weight:800; padding:6px; }
+  .feedbox { background:#fff; border:1px solid var(--line); border-radius:18px; padding:14px; }
+  .daygroup { font-size:12px; font-weight:900; text-transform:uppercase; letter-spacing:.08em; color:var(--mut); margin:26px 0 10px; }
+  .pill.tc{background:#fbf3c9;color:#1a2f2a;font-size:10px;padding:1px 6px}
+  .pill.ok{background:#dcfce7;color:#15803d;font-size:10px;padding:1px 6px}
+  .cmt.res{opacity:.6}
+  .mk-wrap{position:relative}
+  .wmk{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:.14;z-index:4}
+  .wmk div{position:absolute;inset:-50%;display:flex;flex-wrap:wrap;gap:50px 70px;transform:rotate(-28deg);align-content:center;justify-content:center}
+  .wmk span{font-weight:900;font-size:15px;color:#111;white-space:nowrap}
+  /* Vista compacta: una línea de encabezado, el post completo en una pantalla y los botones siempre a la mano */
+  body{background:var(--bg)}
+  .wrap{padding:0 0 28px;max-width:1080px}
+  .hd{position:sticky;top:0;z-index:20;background:#fff;box-shadow:0 0 0 100vmax #fff;clip-path:inset(0 -100vmax -1px);border-bottom:1px solid var(--line);padding:8px 14px;display:flex;align-items:center;gap:10px}
+  .hd img{height:22px;width:auto;display:block;flex-shrink:0}
+  .hd .t{flex:1;min-width:0;line-height:1.2;border-left:1px solid var(--line);padding-left:10px}
+  .hd .t b,.hd .t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hd .t b{font-size:13.5px;font-weight:800}.hd .t span{font-size:11.5px;color:var(--mut)}
+  .hd .n{font-size:12px;font-weight:800;white-space:nowrap}
+  .hd .bar{position:absolute;left:0;right:0;bottom:-1px;height:3px}.hd .bar i{display:block;height:100%;background:#16a34a;transition:width .4s}
+  .tools{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px 0;overflow-x:auto;scrollbar-width:none}
+  .tools .tabs{flex-shrink:0;background:#e9ebe7}.tools .tabs button{padding:7px 11px;white-space:nowrap}.tools .btn{flex-shrink:0;white-space:nowrap}
+  .tnote{margin:8px 12px 0;font-size:13px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;white-space:pre-wrap}
+  .tnote summary{font-weight:800;cursor:pointer}
+  .daygroup{margin:14px 14px 6px;font-size:11px}
+  .post{margin:8px 0 0;border-radius:0;border-width:1px 0}
+  .p-head{padding:10px 14px 8px}
+  .p-head h2{font-size:16px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .p-head .meta{display:flex;gap:4px 8px;flex-wrap:wrap;align-items:center;margin-top:3px;font-size:12.5px;color:var(--mut)}
+  .mk-wrap{background:#f2f2f2;padding:8px 10px 10px}
+  .nettabs{display:flex;gap:6px;margin-bottom:8px;overflow-x:auto;scrollbar-width:none}
+  .nettabs button{flex-shrink:0;display:inline-flex;align-items:center;gap:5px;min-height:36px;border:1px solid var(--line);background:#fff;font:inherit;font-size:12.5px;font-weight:800;padding:0 11px;border-radius:999px;cursor:pointer;color:var(--mut)}
+  .nettabs button i{font-size:16px}
+  .nettabs button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .nettabs .zoomb{position:sticky;right:0;margin-left:auto;background:#f3da5d;border-color:#f3da5d;color:#0b0f0e}
+  .mk-wrap .mk-v{max-width:min(360px,calc((100vh - 235px)*.5625));max-width:min(360px,calc((100dvh - 235px)*.5625))}
+  .p-text{padding:10px 14px}.p-text>*+*{margin-top:8px}
+  .lab2{display:none}
+  .copy.clip{display:-webkit-box;-webkit-line-clamp:var(--lines,3);-webkit-box-orient:vertical;overflow:hidden}
+  .vermas{border:0;background:none;font:inherit;font-size:13px;font-weight:800;color:var(--brand);padding:6px 0;cursor:pointer;text-decoration:underline;margin-top:0!important}
+  .p-text h3,.comments h3{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 4px}
+  .p-text details.extra{margin-top:8px}
+  .p-bar{position:sticky;bottom:0;z-index:10;display:flex;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid var(--line)}
+  .p-bar .btn{min-height:46px;padding:0 12px}.p-bar .btn.sq{width:48px;padding:0;flex-shrink:0;font-size:20px;position:relative}
+  .p-bar .btn.ok[disabled]{opacity:1;background:var(--ok-bg);color:var(--ok)}
+  .foot{margin-top:18px}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.18);padding:12px 14px calc(14px + env(safe-area-inset-bottom))}
+  .sheet .sh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.sheet .sh b{font-size:15px;font-weight:900}
+  .sheet .x{border:0;background:var(--soft);width:36px;height:36px;border-radius:50%;font-size:16px;cursor:pointer;display:grid;place-items:center}
+  .sheet textarea,.sheet input{font-size:16px}.sheet textarea{min-height:92px}
+  .sheet .who{display:flex;align-items:center;gap:8px;margin:8px 0 10px;font-size:13px;color:var(--mut)}.sheet .who input{flex:1;padding:9px 12px}
+  .sheet .btn{width:100%;min-height:48px}
+  #toast-root .toast{bottom:calc(76px + env(safe-area-inset-bottom));z-index:70}
+  @media (max-width:759px){ .hd{padding:7px 12px;gap:8px} .hd img{height:15px} .hd .t{padding-left:8px} .only-wide{display:none!important} .post.txt-in-mock .p-text>.main{display:none} .post.txt-in-mock.no-extra .p-text{display:none} .mk-wrap .mk-label{display:none} }
+  @media (min-width:760px){
+    .wrap{padding:0 16px 40px}.hd{margin:0 -16px;padding:9px 20px}
+    .tools{padding:10px 0 0}.tnote{margin:10px 0 0}.daygroup{margin:16px 2px 6px}
+    .post{border-radius:var(--r);border-width:1px;margin-top:10px;--lines:12}
+    .post .post-grid{display:grid;grid-template-columns:minmax(0,46%) minmax(0,1fr);grid-template-areas:"prev head" "prev text" "prev bar" "prev comm";grid-template-rows:auto auto auto 1fr}
+    .post .mk-wrap{grid-area:prev;border-radius:17px 0 0 17px}.p-head{grid-area:head;padding:16px 18px 6px}.p-head h2{font-size:19px;-webkit-line-clamp:3}
+    .p-text{grid-area:text;padding:8px 18px}.p-bar{grid-area:bar;position:static;border:0;padding:8px 18px 12px;background:none}.comments{grid-area:comm;padding:8px 18px 16px}
+    .post.cmp-on .post-grid{display:block}
+    .post .mk-cap,.post .mk-fb .mk-txt,.post .mk-li .mk-txt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:0;margin-bottom:10px}
+    .post .mk-cap .mk-more,.post .mk-txt .mk-more{display:none}
+    .mk-wrap .mk:not(.mk-v){max-width:min(380px,calc((100vh - 330px)*.8))}
+    .mk-wrap .mk-v{max-width:min(360px,calc((100vh - 150px)*.5625))}
+    .feedbox{margin-top:10px}
+    .sheet{left:auto;right:24px;bottom:24px;width:400px;border-radius:18px;border:1px solid var(--line)}
+    #toast-root .toast{bottom:24px}
+  }
+  @media (min-width:1024px){ .post .post-grid{grid-template-columns:minmax(0,440px) minmax(0,1fr)} }
+  @media (max-height:520px) and (orientation:landscape){ .hd{position:static} }
+  @media print { .p-bar,.nettabs,.sheet{display:none!important} .copy.clip{display:block} }
+  body.nodl img,body.nodl video{-webkit-user-drag:none;user-select:none}
+</style>
+</head>
+<body>
+<main class="wrap" id="app" aria-live="polite">
+  <div class="logo" style="padding:16px 14px 0"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div>
+  <div class="skel" style="height:40px;margin-top:24px;width:60%"></div>
+  <div class="skel" style="height:420px;margin-top:20px"></div>
+</main>
+<div id="sheet-root"></div>
+<div id="toast-root"></div>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token = location.pathname.split('/').pop();
+const API = '/api/public/share/' + encodeURIComponent(token);
+const KEY = () => { try { return sessionStorage.getItem('sk_' + token) || ''; } catch (e) { return ''; } };
+const pfetch = (u, o = {}) => fetch(u, { ...o, headers: { ...(o.headers || {}), 'x-share-key': KEY() } });
+let data = null, filter = 'pending', slideIdx = {}, netSel = {}, view = 'posts', verSel = {}, cmpSel = {};
+const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
+const ICON = { Instagram:'instagram-logo', Facebook:'facebook-logo', TikTok:'tiktok-logo', LinkedIn:'linkedin-logo', X:'x-logo', YouTube:'youtube-logo', Threads:'threads-logo', Pinterest:'pinterest-logo' };
+const fmtName = (f) => ({ 'Reel / Snack 9:16':'Reel / Video', 'Carrusel 4:5':'Carrusel', 'Post único / Imagen 4:5':'Imagen', 'Story 9:16':'Story', 'Solo texto':'Solo texto' })[f] || f || '';
+const DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+
+function toast(msg, kind='') { const r = document.getElementById('toast-root'); r.innerHTML = `<div class="toast ${kind}" role="status">${esc(msg)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => r.innerHTML = '', 3500); }
+const isPending = p => !p.review || p.review.status !== 'aprobado';
+function statusPill(p) {
+  if (p.review?.status === 'aprobado') return `<span class="pill ok"><i class="ph ph-check-circle"></i> Aprobado</span>`;
+  if (p.review?.status === 'ajuste') return `<span class="pill warn"><i class="ph ph-pencil-simple"></i> Cambios solicitados</span>`;
+  return `<span class="pill info"><i class="ph ph-clock"></i> Pendiente de tu revisión</span>`;
+}
+function niceDate(d, t) {
+  if (!d) return 'Sin fecha';
+  const [y,m,dd] = d.split('-').map(Number); const dt = new Date(y, m-1, dd);
+  return `${DIAS[dt.getDay()]} ${dd} ${dt.toLocaleDateString('es-MX',{month:'short'})}${t ? ' · ' + t + ' h' : ''}`;
+}
+
+function mediaHtml(p) {
+  const list = p.assets || [];
+  if (!list.length) {
+    return `<div class="media"><div class="empty"><i class="ph ph-image" style="font-size:40px"></i><br>${p.link ? `El arte está en un enlace externo.<br><br><a class="btn light sm" href="${esc(p.link)}" target="_blank" rel="noopener">Abrir arte <i class="ph ph-arrow-square-out"></i></a>` : 'El arte final aún no se ha cargado.'}</div></div>`;
+  }
+  const i = Math.min(slideIdx[p.id] || 0, list.length - 1); const a = list[i];
+  let main;
+  if (/^video\//.test(a.type) || /\.(mp4|mov|webm|m4v)$/i.test(a.url)) { const vp = (i === 0 && p.cover && (p.cover.web || p.cover.url)) || a.poster || a.thumb; main = `<video src="${esc(a.url)}" controls playsinline ${vp ? `poster="${esc(vp)}" preload="none"` : 'preload="metadata"'}></video>`; }
+  else if (/^image\//.test(a.type) || /\.(jpe?g|png|gif|webp|avif)$/i.test(a.url)) main = `<img decoding="async" src="${esc(a.web || a.url)}" alt="Arte ${i+1} de ${list.length}: ${esc(p.title)}" style="cursor:zoom-in" onclick="zoom('${esc(a.url)}')">`;
+  else main = `<div class="empty"><i class="ph ph-file" style="font-size:40px"></i><br>${esc(a.name)}<br><br><a class="btn light sm" href="${esc(a.url)}" target="_blank" rel="noopener">Abrir archivo</a></div>`;
+  const arrows = list.length > 1 ? `<button class="nav-arrow l" onclick="slide('${p.id}',-1)" aria-label="Anterior"><i class="ph ph-caret-left"></i></button><button class="nav-arrow r" onclick="slide('${p.id}',1)" aria-label="Siguiente"><i class="ph ph-caret-right"></i></button>` : '';
+  const thumbs = list.length > 1 ? `<div class="thumbs">${list.map((x,j) => `<button onclick="slideTo('${p.id}',${j})" aria-label="Ver archivo ${j+1}" aria-current="${j===i}">${/^image\//.test(x.type) ? `<img src="${esc(x.thumb || x.url)}" alt="" loading="lazy">` : `<span style="display:grid;place-items:center;width:52px;height:52px;color:#fff"><i class="ph ph-${/^video/.test(x.type)?'play':'file'}"></i></span>`}</button>`).join('')}</div>` : '';
+  return `<div><div class="media">${main}${arrows}</div>${thumbs}</div>`;
+}
+
+const curVer = (p) => verSel[p.id] || p.version || 1;
+const assetsOf = (p, n) => (p.versions || []).find(v => v.n === n)?.assets || p.assets;
+function mockFor(p, n, cur) {
+  const post = { assets: assetsOf(p, n), cover: n === (p.version || 1) ? p.cover : null, copy: (p.copies && p.copies[cur]) || p.copy, hashtags: p.hashtags, format: (p.formats && p.formats[cur]) || p.format, link: p.link, storyLink: p.storyLink };
+  return window.Mockup ? Mockup.render(post, cur, data.brand || { name: data.client.name }) : mediaHtml(p);
+}
+function versionBar(p) {
+  const vs = p.versions || []; if (vs.length < 2) return '';
+  const sel = curVer(p); const cmp = cmpSel[p.id];
+  return `<div class="verbar" role="group" aria-label="Versiones del arte">${[...vs].reverse().map(v => `<button aria-pressed="${!cmp && sel === v.n}" onclick="cmpSel['${p.id}']=null; verSel['${p.id}']=${v.n}; rerenderPost('${p.id}')">V${v.n}${v.n === p.version ? ' · actual' : ''}${(p.comments || []).some(c => c.version === v.n) ? ` <span class="vb-n">${p.comments.filter(c => c.version === v.n).length}</span>` : ''}</button>`).join('')}<button aria-pressed="${!!cmp}" onclick="cmpSel['${p.id}']=cmpSel['${p.id}'] ? null : [${vs.length > 1 ? vs[vs.length - 2].n : 1}, ${p.version}]; rerenderPost('${p.id}')"><i class="ph ph-columns"></i> Comparar</button></div>`;
+}
+function previewHtml(p) {
+  const nets = (p.networks || [p.platform]).filter(Boolean);
+  const cur = netSel[p.id] || nets[0];
+  const vs = p.versions || [];
+  if (cmpSel[p.id]) {
+    const [a, b] = cmpSel[p.id]; const opt = (sel, side) => `<select aria-label="Versión ${side}" onchange="cmpSel['${p.id}'][${side === 'izquierda' ? 0 : 1}]=Number(this.value); rerenderPost('${p.id}')">${vs.map(v => `<option value="${v.n}" ${v.n === sel ? 'selected' : ''}>Versión ${v.n}${v.n === p.version ? ' (actual)' : ''}</option>`).join('')}</select>`;
+    return `<div class="mk-wrap">${tabsHtml(p, nets, cur === '__file' ? nets[0] : cur)}${versionBar(p)}<div class="cmp"><div>${opt(a, 'izquierda')}${mockFor(p, a, cur === '__file' ? nets[0] : cur)}</div><div>${opt(b, 'derecha')}${mockFor(p, b, cur === '__file' ? nets[0] : cur)}</div></div></div>`;
+  }
+  const n = curVer(p);
+  if (cur === '__file') return `<div class="mk-wrap">${tabsHtml(p, nets, cur)}${versionBar(p)}${mediaHtml({ ...p, assets: assetsOf(p, n) })}</div>`;
+  return `<div class="mk-wrap">${tabsHtml(p, nets, cur)}${versionBar(p)}${mockFor(p, n, cur)}</div>`;
+}
+function openViewer(id, focus) {
+  const p = data.posts.find(x => x.id === id); if (!p) return; openId = id;
+  const versions = (p.versions || []).length ? p.versions : [{ n: 1, assets: p.assets }];
+  ReviewViewer.open({
+    title: p.title || 'Publicación', versions, version: curVer(p), cover: p.cover, comments: p.comments || [], mode: 'client', focus,
+    name: store.get('review_name') || '', askName: true, onName: (v) => store.set('review_name', v),
+    security: data.security || {}, wmText: `${(store.get('review_name') || data.client.name)} · ${data.client.name} · Revisión`,
+    onSend: async (c) => { const post = await send(id, null, c.text, { anchor: c.anchor, drawing: c.drawing, parentId: c.parentId, version: c.version, nameOverride: 1 }); return post.comments; },
+    onResolve: async (cid, val) => { const r = await pfetch(API + '/resolve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId: id, commentId: cid, resolved: val, name: store.get('review_name') || '' }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || 'No se pudo'); const i = data.posts.findIndex(x => x.id === id); data.posts[i] = d.post; return d.post.comments; },
+    onDecide: async (decision, text) => { if (!(store.get('review_name') || '').trim()) throw new Error('Escribe tu nombre arriba de los comentarios'); await send(id, decision, text); },
+    onClose: () => { openId = null; if (data.posts.some(x => x.id === id)) rerenderPost(id); },
+  });
+}
+const tcode = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+function tabsHtml(p, nets, cur) {
+  const has = (p.assets || []).length; const short = nets.length > 2; // en teléfono, con muchas redes, solo la elegida lleva nombre
+  const tab = (id, icon, label, hide) => `<button aria-pressed="${cur === id}" aria-label="Ver en ${esc(label)}" onclick="netSel['${p.id}']='${esc(id)}'; rerenderPost('${p.id}')"><i class="${icon}"></i><span class="${hide && cur !== id ? 'lab2' : ''}">${esc(label)}</span></button>`;
+  return `<div class="nettabs" role="group" aria-label="Ver en">${nets.map(n => tab(n, `ph-fill ph-${ICON[n] || 'share-network'}`, n, short)).join('')}${has ? tab('__file', 'ph ph-image', 'Original', true) : ''}${has ? `<button class="zoomb" onclick="openViewer('${p.id}')" title="Marca en la imagen o en el segundo exacto del video"><i class="ph ph-magnifying-glass-plus"></i><span>Ampliar</span></button>` : ''}</div>`;
+}
+
+const openTxt = new Set();
+function toggleText(id) { openTxt.has(id) ? openTxt.delete(id) : openTxt.add(id); const el = document.getElementById('txt-' + id); el.classList.toggle('clip', !openTxt.has(id)); el.nextElementSibling.textContent = openTxt.has(id) ? 'Ver menos' : 'Ver más'; }
+// "Ver más" solo aparece si de verdad hay texto cortado
+function fitText() { document.querySelectorAll('.copy.clip').forEach(el => { el.nextElementSibling.hidden = el.scrollHeight <= el.clientHeight + 2; }); }
+addEventListener('resize', () => { clearTimeout(fitText.t); fitText.t = setTimeout(fitText, 150); });
+
+function postHtml(p) {
+  const vsel = curVer(p); const multi = (p.versions || []).length > 1;
+  const list = multi && !cmpSel[p.id] ? (p.comments || []).filter(c => (c.version || 1) === vsel) : (p.comments || []);
+  const old = multi && vsel !== p.version && !cmpSel[p.id];
+  const tops = list.filter(c => !c.parentId);
+  const one = (c, child) => `<div class="cmt ${c.fromClient ? 'client' : ''} ${c.resolved ? 'res' : ''}" ${c.anchor || c.drawing ? `onclick="openViewer('${p.id}','${c.id}')" style="cursor:pointer"` : ''}><div class="row tiny" style="justify-content:space-between"><strong>${esc(c.author)}${c.anchor?.t !== undefined ? ` <span class="pill tc"><i class="ph ph-clock"></i> ${tcode(c.anchor.t)}</span>` : ''}${c.anchor?.x !== undefined ? ' <span class="pill tc"><i class="ph ph-map-pin"></i> punto</span>' : ''}${c.drawing ? ' <span class="pill tc"><i class="ph ph-scribble-loop"></i> dibujo</span>' : ''}${c.resolved ? ' <span class="pill ok"><i class="ph ph-check"></i> Resuelto</span>' : ''}</strong><span class="muted">${multi ? `V${c.version || 1} · ` : ''}${esc(c.time || '')}</span></div><div style="white-space:pre-wrap">${esc(c.text || (c.drawing ? 'Marcó en la imagen' : ''))}</div>${child ? '' : ''}</div>`;
+  const cm = tops.map(c => one(c) + list.filter(r => r.parentId === c.id).map(r => `<div style="margin-left:18px">${one(r, true)}</div>`).join('')).join('');
+  const nets = (p.networks || [p.platform]).filter(Boolean); const cur = netSel[p.id] || nets[0];
+  const own = p.copies && p.copies[cur];
+  const fmt = (p.formats && p.formats[cur]) || p.format || ''; const story = /story/i.test(fmt); // las historias no llevan texto
+  const text = story ? '' : [own || p.copy, p.hashtags].filter(Boolean).join('\n\n');
+  // En teléfono el texto ya se lee dentro de la vista de la red; solo se repite aparte donde ahí no cabe (reels, historias, archivo)
+  const inMock = (cur !== '__file' || cmpSel[p.id]) && !['TikTok', 'YouTube'].includes(cur) && !/story/i.test(fmt) && !(/reel|9:16|video/i.test(fmt) && ['Instagram', 'Threads'].includes(cur));
+  const link = p.link && p.assets.length && !data.security?.noDownload;
+  const extra = p.script.length || p.slides.length || link;
+  const st = p.review?.status;
+  return `<article class="card post ${cmpSel[p.id] ? 'cmp-on' : ''} ${inMock ? 'txt-in-mock' : ''} ${extra ? '' : 'no-extra'}" id="post-${esc(p.id)}" aria-labelledby="t-${esc(p.id)}">
+    <div class="post-grid">
+      <header class="p-head">
+        <h2 id="t-${esc(p.id)}">${esc(p.title || 'Publicación')}</h2>
+        <div class="meta">${st ? statusPill(p) : ''}<span>${esc(fmtName(fmt))}</span><span>·</span><span>${p.date ? esc(niceDate(p.date, p.time)) : 'Fecha por definir'}</span>${p.date && p.dateTentative ? '<span class="pill">Fecha tentativa</span>' : ''}${p.pilar ? `<span class="only-wide">· ${esc(p.pilar)}</span>` : ''}</div>
+      </header>
+      ${previewHtml(p)}
+      <div class="p-text">
+        <div class="main">${text ? `${own ? `<h3>Texto para ${esc(cur)}</h3>` : ''}<div class="copy ${openTxt.has(p.id) ? '' : 'clip'}" id="txt-${esc(p.id)}">${esc(text)}</div><button class="vermas" onclick="toggleText('${p.id}')">${openTxt.has(p.id) ? 'Ver menos' : 'Ver más'}</button>` : `<p class="small muted" style="margin:0">${story ? 'Las historias se publican sin texto.' : 'Sin texto (copy) todavía.'}</p>`}</div>
+        ${p.script.length ? `<details class="extra"><summary>Guion del video (${p.script.length} escenas)</summary><ol class="small">${p.script.map(s => `<li><strong>${esc(s.txt)}</strong>${s.vis ? `<br><span class="muted">${esc(s.vis)}</span>` : ''}</li>`).join('')}</ol></details>` : ''}
+        ${p.slides.length ? `<details class="extra"><summary>Textos del carrusel (${p.slides.length} slides)</summary><ol class="small">${p.slides.map(s => `<li><strong>${esc(s.copy)}</strong>${s.vis ? `<br><span class="muted">${esc(s.vis)}</span>` : ''}</li>`).join('')}</ol></details>` : ''}
+        ${link ? `<p class="small" style="margin:8px 0 0"><a href="${esc(p.link)}" target="_blank" rel="noopener">Ver arte en alta calidad <i class="ph ph-arrow-square-out"></i></a></p>` : ''}
+      </div>
+      ${list.length ? `<div class="comments"><h3>Comentarios${multi && !cmpSel[p.id] ? ` de la versión ${vsel}` : ''} (${list.length})</h3>${cm}</div>` : ''}
+      <div class="p-bar">${old ? `<button class="btn grow" onclick="verSel['${p.id}']=${p.version}; rerenderPost('${p.id}')"><i class="ph ph-clock-counter-clockwise"></i> Ver la versión actual (V${p.version}) para responder</button>` : `
+        <button class="btn ok grow" onclick="decide('${p.id}','aprobado',this)" ${st === 'aprobado' ? 'disabled' : ''}><i class="ph ph-check"></i> ${st === 'aprobado' ? 'Aprobado' : 'Aprobar'}</button>
+        <button class="btn danger grow" onclick="decide('${p.id}','ajuste',this)"><i class="ph ph-pencil-simple"></i> Pedir cambios</button>
+        <button class="btn light sq" onclick="decide('${p.id}',null,this)" aria-label="Comentar" title="Solo comentar"><i class="ph ph-chat-circle"></i></button>`}</div>
+    </div></article>`;
+}
+
+let openId = null;
+function render() {
+  const app = document.getElementById('app');
+  const posts = data.posts;
+  const done = posts.filter(p => p.review?.status === 'aprobado').length;
+  const shown = filter === 'pending' ? posts.filter(isPending) : posts;
+  const pct = posts.length ? Math.round(done / posts.length * 100) : 0;
+  let groups = ''; let lastDay = null;
+  shown.forEach((p, i) => {
+    if (data.grid) groups += `<div class="daygroup">Publicación ${posts.indexOf(p) + 1} de ${posts.length}</div>`;
+    else if (posts.length > 1 && p.date !== lastDay) { groups += `<div class="daygroup">${p.date ? esc(niceDate(p.date)) : 'Fecha por definir'}</div>`; lastDay = p.date; }
+    groups += postHtml(p);
+  });
+  const igPosts = posts.filter(p => (p.networks || [p.platform]).includes('Instagram') && !/story/i.test(p.format || ''));
+  const pend = posts.length - done; const many = posts.length > 1;
+  const until = new Date(data.expiresAt).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+  const title = data.title || data.grid?.name || (many ? 'Parrilla de contenido' : 'Revisión de publicación');
+  app.innerHTML = `
+    <header class="hd"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"><h1 class="t" style="margin:0;font:inherit;letter-spacing:0"><b>${esc(data.client.name)}</b><span>${many ? esc(title) + ' · ' : ''}Responde antes del ${until}</span></h1>
+      <span class="n" title="Publicaciones aprobadas">${many ? `${done} de ${posts.length}<span class="only-wide"> aprobadas</span>` : done ? '<span class="pill ok">Aprobada</span>' : '<span class="pill info">Pendiente</span>'}</span>
+      ${many ? `<div class="bar" role="progressbar" aria-label="Avance" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>` : ''}</header>
+    ${data.grid?.note ? (data.grid.note.length > 110 ? `<details class="tnote"><summary>Nota del equipo</summary>${esc(data.grid.note)}</details>` : `<div class="tnote">${esc(data.grid.note)}</div>`) : ''}
+    ${many ? `<div class="tools noprint"><div class="tabs" role="group" aria-label="Filtro"><button aria-pressed="${view==='posts' && filter==='pending'}" onclick="view='posts'; setFilter('pending')">Pendientes (${pend})</button><button aria-pressed="${view==='posts' && filter==='all'}" onclick="view='posts'; setFilter('all')">Todas (${posts.length})</button>${igPosts.length > 1 ? `<button aria-pressed="${view==='feed'}" onclick="view='feed'; render()"><i class="ph ph-grid-four"></i> Feed<span class="only-wide"> de Instagram</span></button>` : ''}</div>
+      ${pend > 1 ? `<button class="btn light sm" onclick="approveAll(this)"><i class="ph ph-checks"></i> Aprobar todas</button>` : ''}</div>` : ''}
+    ${view === 'feed' ? `<div class="feedbox"><p class="mk-label">Así se verá tu perfil de Instagram (la más reciente queda arriba a la izquierda). Toca una para revisarla.</p>${Mockup.feed([...igPosts].reverse(), 'openFromFeed')}</div>` : shown.length ? groups : `<div class="card state" style="margin:14px 12px"><i class="ph ph-confetti" style="font-size:44px;color:#16a34a"></i><h2 style="margin-top:10px">¡Todo aprobado!</h2><p>No hay publicaciones pendientes. Gracias por tu revisión.</p><button class="btn light sm" onclick="setFilter('all')">Ver todas</button></div>`}
+    <p class="foot">Hecho con Grupo Nuwek · <a href="/privacy">Privacidad</a></p>`;
+}
+
+function setFilter(f) { filter = f; render(); }
+function openFromFeed(id) { view = 'posts'; filter = 'all'; render(); setTimeout(() => document.getElementById('post-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
+function slide(id, d) { const p = data.posts.find(x => x.id === id); slideIdx[id] = ((slideIdx[id] || 0) + d + p.assets.length) % p.assets.length; rerenderPost(id); }
+function slideTo(id, j) { slideIdx[id] = j; rerenderPost(id); }
+function rerenderPost(id) { const el = document.getElementById('post-' + id); const p = data.posts.find(x => x.id === id); if (el) el.outerHTML = postHtml(p); }
+function zoom(url) { const d = document.createElement('div'); d.className = 'lightbox'; d.innerHTML = `<img src="${esc(url)}" alt=""><button class="btn light sm" aria-label="Cerrar">Cerrar</button>`; d.onclick = () => d.remove(); document.body.appendChild(d); }
+
+async function send(postId, decision, text, extra) {
+  const name = (store.get('review_name') || '').trim();
+  const r = await pfetch(API + '/review', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ postId, decision, text, name, ...(extra || {}) }) });
+  const d = await r.json(); if (!r.ok) throw new Error(d.error || 'No se pudo enviar');
+  const i = data.posts.findIndex(p => p.id === postId); data.posts[i] = d.post; return d.post;
+}
+// Panel para escribir: aparece solo al responder, y pide el nombre únicamente la primera vez.
+// Vive fuera de la página, así que si llega una actualización no se borra lo escrito.
+const drafts = {};
+function closeSheet() { const t = document.getElementById('sh-text'); if (t && closeSheet.id) drafts[closeSheet.id] = t.value; const n = document.getElementById('sh-name')?.value.trim(); if (n) store.set('review_name', n); document.getElementById('sheet-root').innerHTML = ''; closeSheet.back?.focus?.({ preventScroll: true }); closeSheet.back = null; }
+function openSheet({ id, title, text, placeholder, cta, cls = '', run }) {
+  document.getElementById('sheet-root').innerHTML = ''; closeSheet.id = id; closeSheet.back = document.activeElement;
+  const name = store.get('review_name') || '';
+  const root = document.getElementById('sheet-root');
+  root.innerHTML = `<form class="sheet" role="dialog" aria-label="${esc(title)}"><div class="sh"><b>${esc(title)}</b><button type="button" class="x" aria-label="Cerrar" onclick="closeSheet()"><i class="ph ph-x"></i></button></div>
+    ${text ? `<textarea id="sh-text" rows="3" aria-label="${esc(title)}" placeholder="${esc(placeholder)}">${esc(drafts[id] || '')}</textarea>` : ''}
+    <div class="who"><label for="sh-name">${name ? 'Respondes como' : 'Tu nombre'}</label><input type="text" id="sh-name" value="${esc(name)}" placeholder="Ej. Laura, Dirección" maxlength="60" autocomplete="name"></div>
+    <button class="btn ${cls}">${cta}</button></form>`;
+  const form = root.firstElementChild; const btn = form.querySelector('.btn');
+  (document.getElementById(text ? 'sh-text' : 'sh-name')).focus({ preventScroll: true });
+  form.onkeydown = (e) => { if (e.key === 'Escape') closeSheet(); };
+  form.onsubmit = async (e) => {
+    e.preventDefault(); if (btn.getAttribute('aria-busy')) return;
+    const n = document.getElementById('sh-name'), t = document.getElementById('sh-text'); const v = t ? t.value.trim() : '';
+    if (t && !v) { t.focus(); return toast(cls === 'danger' ? 'Cuéntanos qué cambio necesitas' : 'Escribe tu comentario', 'bad'); }
+    if (!n.value.trim()) { n.focus(); return toast('Escribe tu nombre para saber quién responde', 'bad'); }
+    store.set('review_name', n.value.trim()); btn.setAttribute('aria-busy', 'true');
+    try { await run(v); if (t) t.value = ''; delete drafts[id]; closeSheet(); } catch (er) { toast(er.message, 'bad'); btn.removeAttribute('aria-busy'); }
+  };
+}
+async function decide(postId, decision, btn) {
+  const go = async (text) => {
+    await send(postId, decision, text);
+    toast(decision === 'aprobado' ? '¡Aprobado! Gracias.' : decision === 'ajuste' ? 'Enviamos tus cambios al equipo.' : 'Comentario enviado.', decision === 'ajuste' ? '' : 'ok');
+    render();
+  };
+  if (decision === 'ajuste') return openSheet({ id: postId, title: 'Pedir cambios', text: true, placeholder: 'Escribe el cambio que necesitas…', cta: 'Enviar cambios', cls: 'danger', run: go });
+  if (!decision) return openSheet({ id: postId, title: 'Comentar', text: true, placeholder: 'Escribe tu comentario…', cta: 'Enviar comentario', run: go });
+  if (!(store.get('review_name') || '').trim()) return openSheet({ id: postId, title: 'Aprobar publicación', cta: 'Aprobar', cls: 'ok', run: go });
+  btn.setAttribute('aria-busy', 'true');
+  try { await go(''); } catch (e) { toast(e.message, 'bad'); btn.removeAttribute('aria-busy'); }
+}
+function approveAll() {
+  const pend = data.posts.filter(isPending);
+  openSheet({ id: '__todas', title: `¿Aprobar las ${pend.length} publicaciones pendientes?`, cta: `Aprobar las ${pend.length}`, cls: 'ok', run: async () => { try { for (const p of pend) await send(p.id, 'aprobado', ''); toast('¡Todas aprobadas! Gracias.', 'ok'); } finally { render(); } } });
+}
+
+function applySecurity() {
+  const sec = data?.security || {};
+  document.body.classList.toggle('wm', !!sec.watermark); document.body.classList.toggle('nodl', !!sec.noDownload);
+  if (sec.noDownload) { document.querySelectorAll('video').forEach(v => { v.setAttribute('controlslist', 'nodownload'); v.setAttribute('disablepictureinpicture', ''); }); }
+  if (sec.watermark) document.querySelectorAll('.mk-wrap').forEach(w => { if (w.querySelector(':scope > .wmk')) return; const d = document.createElement('div'); d.className = 'wmk'; d.innerHTML = '<div>' + Array.from({ length: 30 }, () => `<span>${esc((store.get('review_name') || data.client.name) + ' · ' + data.client.name)}</span>`).join('') + '</div>'; w.appendChild(d); });
+}
+document.addEventListener('contextmenu', (ev) => { if (data?.security?.noDownload && ev.target.closest('img,video,.media,.mk-wrap')) ev.preventDefault(); });
+function askPassword(err) {
+  document.getElementById('app').innerHTML = `<div class="logo" style="padding:16px 14px 0"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div><div class="card pad" style="max-width:420px;margin:60px auto;text-align:center"><i class="ph ph-lock-key" style="font-size:44px;color:#223c36"></i><h1 style="font-size:22px">Link protegido</h1><p class="small muted">Escribe la contraseña que te compartió tu agencia.</p>${err ? `<p class="small" style="color:#b91c1c;font-weight:700">${esc(err)}</p>` : ''}<form onsubmit="event.preventDefault(); try { sessionStorage.setItem('sk_' + token, this.pw.value); } catch (e) {} load()"><input type="password" name="pw" autocomplete="off" autofocus style="margin:12px 0" aria-label="Contraseña"><button class="btn ok" style="width:100%">Entrar</button></form></div>`;
+}
+async function load() {
+  try {
+    const r = await pfetch(API); const d = await r.json();
+    if (r.status === 401 && d.needPassword) return askPassword();
+    if (!r.ok) throw new Error(d.error);
+    if (d.type !== 'review') throw new Error('Este link no es de revisión.');
+    data = d; document.title = `${d.client.name} · Revisión de contenido`;
+    if (!d.posts.some(isPending)) filter = 'all';
+    render();
+    LivePublic.start(API, async () => { const r2 = await pfetch(API); if (!r2.ok) return; const d2 = await r2.json(); if (d2.type === 'review') { data = d2; if (ReviewViewer.isOpen() && openId) { const op = data.posts.find(x => x.id === openId); if (op) ReviewViewer.update(op.comments || []); } else render(); } });
+    applySecurity();
+  } catch (e) {
+    if (KEY()) { try { sessionStorage.removeItem('sk_' + token); } catch (x) {} }
+    document.getElementById('app').innerHTML = `<div class="logo" style="padding:16px 14px 0"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div><div class="state"><i class="ph ph-link-break" style="font-size:44px"></i><h1>Link no disponible</h1><p>${esc(e.message)}</p></div>`;
+  }
+}
+const _render = render; render = function () { _render(); applySecurity(); fitText(); };
+const _rerender = rerenderPost; rerenderPost = function (id) { _rerender(id); applySecurity(); fitText(); };
+load();
+</script>
+</body>
+</html>

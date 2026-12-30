@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Conecta tus redes</title>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/nuwek.css?v=1.4.0">
+<link rel="stylesheet" href="/vendor/phosphor/regular/style.css?v=1.4.0">
+<link rel="stylesheet" href="/vendor/phosphor/fill/style.css?v=1.4.0">
+<style>
+   :root { --bg:#f7f7f5; --card:#fff; --ink:#0b0f0e; --mut:#5c6661; --line:#e2e4e0; --brand:#223c36; --brand-50:#fdfaea; --ok:#15803d; --ok-bg:#dcfce7; --warn:#a16207; --warn-bg:#fef9c3; --bad:#b91c1c; --bad-bg:#fee2e2; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Open Sans",system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:680px; margin:0 auto; padding:32px 16px 64px; }
+  .logo { font-weight:900; font-size:18px; letter-spacing:-.01em; text-transform:uppercase; }
+  .logo span { color:var(--brand); }
+  h1 { font-size:clamp(22px,5vw,30px); line-height:1.15; margin:24px 0 8px; font-weight:900; letter-spacing:-.02em; }
+  p.lead { color:var(--mut); margin:0 0 24px; line-height:1.55; }
+  .trust { display:flex; gap:12px; background:var(--brand-50); border:1px solid #eadc94; border-radius:16px; padding:14px 16px; margin-bottom:24px; font-size:14px; line-height:1.5; }
+  .trust i { font-size:22px; color:var(--brand); flex-shrink:0; }
+  .list { display:grid; gap:12px; }
+  .item { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; display:flex; gap:14px; align-items:flex-start; transition:border-color .2s, box-shadow .2s; }
+  .item:hover { border-color:#cbd5e1; box-shadow:0 6px 24px rgba(10,20,17,.05); }
+  .ico { width:44px; height:44px; border-radius:12px; display:grid; place-items:center; color:#fff; font-size:22px; flex-shrink:0; }
+  .body { flex:1; min-width:0; }
+  .name { font-weight:800; font-size:15px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .desc { color:var(--mut); font-size:13px; margin-top:4px; line-height:1.45; }
+  details { margin-top:8px; font-size:13px; color:var(--mut); }
+  summary { cursor:pointer; font-weight:600; color:var(--ink); }
+  summary:focus-visible { outline:2px solid var(--brand); outline-offset:2px; border-radius:4px; }
+  details ul { margin:6px 0 0; padding-left:18px; line-height:1.6; }
+  .pill { font-size:11px; font-weight:800; padding:3px 8px; border-radius:999px; }
+  .ok { background:var(--ok-bg); color:var(--ok); } .warn { background:var(--warn-bg); color:var(--warn); } .bad { background:var(--bad-bg); color:var(--bad); } .demo { background:#f2f2f2; color:#475569; }
+  .btn { display:inline-flex; align-items:center; gap:8px; border:0; border-radius:12px; padding:11px 16px; font-weight:800; font-size:14px; cursor:pointer; text-decoration:none; white-space:nowrap; transition:filter .15s, transform .05s; background:var(--brand); color:#fff; }
+  .btn:hover { filter:brightness(1.15); } .btn:active { transform:translateY(1px); }
+  .btn:focus-visible { outline:3px solid #f3da5d; outline-offset:2px; }
+  .btn.light { background:#f2f2f2; color:var(--ink); }
+  .btn[aria-busy="true"] { opacity:.7; pointer-events:none; }
+  .actions { flex-shrink:0; }
+  @media (max-width:520px) { .item { flex-wrap:wrap; } .actions { width:100%; } .btn { width:100%; justify-content:center; } }
+  .state { text-align:center; padding:48px 16px; color:var(--mut); }
+  .banner { border-radius:14px; padding:12px 14px; font-size:14px; font-weight:600; margin-bottom:16px; display:flex; gap:8px; align-items:center; }
+  .foot { margin-top:32px; font-size:12px; color:var(--mut); text-align:center; line-height:1.6; }
+  .foot a { color:var(--mut); }
+  .skel { height:84px; border-radius:18px; background:linear-gradient(90deg,#ececea,#f8f9fb,#ececea); background-size:200% 100%; animation:sh 1.2s infinite; }
+  @keyframes sh { to { background-position:-200% 0; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app" aria-live="polite">
+  <div class="logo" id="agency"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div>
+  <div class="list" style="margin-top:32px"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+</main>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token = location.pathname.split('/').pop();
+const STATUS = { active:['ok','Conectado'], expiring:['warn','Por vencer'], needs_reauth:['bad','Reconectar'], needs_selection:['ok','Conectado'], error:['bad','Error'] };
+
+async function load() {
+  const app = document.getElementById('app');
+  let data;
+  try {
+    const r = await fetch('/api/public/invite/' + encodeURIComponent(token));
+    data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+  } catch (e) {
+    app.innerHTML = `<div class="logo"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div><div class="state"><i class="ph ph-link-break" style="font-size:40px"></i><h1>Link no disponible</h1><p>${esc(e.message || 'No se pudo cargar.')}</p></div>`;
+    return;
+  }
+  const params = new URLSearchParams(location.search);
+  const just = params.get('connected');
+  const doneCount = data.providers.filter(p => p.connected.length).length;
+  app.innerHTML = `
+    <div class="logo"><img src="/brand/nuwek-horizontal.svg" alt="Grupo Nuwek"></div>
+    <h1>Conecta las redes de ${esc(data.clientName)}</h1>
+    <p class="lead">Con un clic por red, tu agencia podrá ver las estadísticas y publicar el contenido que apruebes. No compartes contraseñas: inicias sesión directamente en cada plataforma.</p>
+    ${just ? `<div class="banner ok" role="status"><i class="ph ph-check-circle"></i> ¡Listo! Se conectó ${esc((data.providers.find(p=>p.id===just)||{}).name || 'la cuenta')}.</div>` : ''}
+    <div class="trust"><i class="ph ph-shield-check"></i><div><strong>Seguro y reversible.</strong> Los accesos se guardan cifrados y puedes retirarlos cuando quieras desde la configuración de cada red. ${doneCount ? `<br><strong>${doneCount} de ${data.providers.length}</strong> redes conectadas.` : ''}</div></div>
+    <div class="list" role="list">
+      ${data.providers.map(p => {
+        const c = p.connected[0]; const st = c ? (STATUS[c.status] || STATUS.active) : null;
+        return `<article class="item" role="listitem">
+          <div class="ico" style="background:${esc(p.color)}" aria-hidden="true"><i class="ph-fill ph-${esc(p.icon)}"></i></div>
+          <div class="body">
+            <div class="name">${esc(p.name)} ${st ? `<span class="pill ${st[0]}">${st[1]}</span>` : ''} ${p.demo ? '<span class="pill demo">Demo</span>' : ''}</div>
+            <div class="desc">${c ? 'Cuenta: ' + esc(c.account) : esc(p.description)}</div>
+            <details><summary>¿Qué permisos se piden?</summary><ul>${p.permissions.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>
+          </div>
+          <div class="actions"><a class="btn ${c && c.status !== 'needs_reauth' ? 'light' : ''}" href="/oauth/start/${encodeURIComponent(p.id)}?invite=${encodeURIComponent(token)}" onclick="this.setAttribute('aria-busy','true')">
+            <i class="ph ph-${c ? 'arrows-clockwise' : 'plug'}"></i> ${c ? (c.status === 'needs_reauth' ? 'Reconectar' : 'Volver a conectar') : 'Conectar'}</a></div>
+        </article>`; }).join('')}
+    </div>
+    <p class="foot">Este link vence el ${new Date(data.expiresAt).toLocaleDateString('es-MX', { day:'numeric', month:'long' })}. · <a href="/privacy">Privacidad</a> · <a href="/data-deletion">Eliminar mis datos</a></p>`;
+}
+load();
+</script>
+</body>
+</html>
