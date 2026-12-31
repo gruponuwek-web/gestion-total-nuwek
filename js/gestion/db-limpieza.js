@@ -20,7 +20,7 @@ async function dbSaveLimpieza(estado){
 /* home office, vacaciones y faltas capturados en Jornadas (desde hoy en adelante) */
 async function dbLoadAusencias(desde){
   try{
-    return await sbAll(()=>sb.from('jornada_ausencias').select('id,persona_id,tipo,desde,hasta,estado').eq('estado','aprobada').in('tipo',['home','vacaciones','falta']).gte('hasta',desde).order('id'));
+    return await sbAll(()=>sb.from('jornada_ausencias').select('id,persona_id,tipo,desde,hasta,estado').eq('estado','aprobada').in('tipo',['home','vacaciones','falta','permiso']).gte('hasta',desde).order('id'));
   }catch(e){ console.warn('jornada_ausencias:',e&&e.message||e); return null; }
 }
 /* cambios de la empresa a los días festivos (se editan en Jornadas) */

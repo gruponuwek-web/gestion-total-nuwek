@@ -21,7 +21,7 @@ function rjdbFilas(x){
   x.turnos.forEach(t=>f.jornada_turnos.set(t.id,{id:t.id,nombre:t.nombre,tipo:t.tipo||'Diurno',dias:t.dias}));
   x.personas.forEach(p=>f.jornada_persona.set(p.pid,{persona_id:p.pid,jefe_id:p.jefePid||null,checa:p.checa,turno_id:p.turno||null,receso_on:!!p.recesoOn,receso_min:Math.max(0,Math.min(30,Math.round(p.receso||0)))}));
   x.vacaciones.forEach(v=>{const pedida=v.stage==='jefe'||v.stage==='rh';
-    f.jornada_ausencias.set(v.id,{id:v.id,persona_id:v.pid,tipo:'vacaciones',desde:v.fecha,hasta:v.fin||v.fecha,estado:pedida?'pedida':v.stage,etapa:pedida?v.stage:'',motivo:v.motivo||''})});
+    f.jornada_ausencias.set(v.id,{id:v.id,persona_id:v.pid,tipo:v.dado?'permiso':'vacaciones',desde:v.fecha,hasta:v.fin||v.fecha,estado:pedida?'pedida':v.stage,etapa:pedida?v.stage:'',motivo:v.motivo||''})});
   Object.entries(x.ho).forEach(([pid,dias])=>dias.forEach(d=>{const id=`ho_${pid}_${d}`;
     f.jornada_ausencias.set(id,{id,persona_id:pid,tipo:'home',desde:d,hasta:d,estado:'aprobada',etapa:'',motivo:''})}));
   Object.entries(x.faltas||{}).forEach(([pid,dias])=>dias.forEach(d=>{const id=`falta_${pid}_${d}`;
@@ -66,7 +66,7 @@ function rjdbLeer(d){
   (d.jornada_ausencias||[]).forEach(r=>{
     if(r.tipo==='home'&&r.estado==='aprobada'){ho[r.persona_id]=[...new Set([...(ho[r.persona_id]||[]),...rjdbDias(r.desde,r.hasta)])].sort()}
     else if(r.tipo==='falta'){faltas[r.persona_id]=[...new Set([...(faltas[r.persona_id]||[]),...rjdbDias(r.desde,r.hasta)])].sort()}
-    else if(r.tipo==='vacaciones')vacaciones.push({id:r.id,pid:r.persona_id,fecha:r.desde,fin:r.hasta,stage:r.estado==='pedida'?(r.etapa||'jefe'):r.estado,motivo:r.motivo||''});
+    else if(r.tipo==='vacaciones'||r.tipo==='permiso')vacaciones.push(Object.assign({id:r.id,pid:r.persona_id,fecha:r.desde,fin:r.hasta,stage:r.estado==='pedida'?(r.etapa||'jefe'):r.estado,motivo:r.motivo||''},r.tipo==='permiso'?{dado:true}:{}));
   });
   const g=(d.jornada_reglas||[]).find(r=>r.id==='global');
   return{turnos:d.jornada_turnos||[],personas,vacaciones,ho,faltas,reglas:(g&&g.data)||{}};
@@ -138,7 +138,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
     docs:documentos(),
     turnos:TURNOS,
     personas:ligados().map(e=>({pid:e.cat.id,jefePid:pidDe(e.jefe),checa:e.checa,turno:e.turno,recesoOn:e.recesoOn,receso:e.receso})),
-    vacaciones:S.reqs.filter(r=>r.tipo==='Vacaciones'&&pidDe(r.emp)).map(r=>({id:r.id,pid:pidDe(r.emp),fecha:r.fecha,fin:r.fin,stage:r.stage,motivo:r.motivo})),
+    vacaciones:S.reqs.filter(r=>r.tipo==='Vacaciones'&&pidDe(r.emp)).map(r=>({id:r.id,pid:pidDe(r.emp),fecha:r.fecha,fin:r.fin,stage:r.stage,motivo:r.motivo,dado:!!r.dado})),
     ho:Object.fromEntries(ligados().map(e=>[e.cat.id,[...(S.hoDays[e.id]||[])]])),
     faltas:Object.fromEntries(ligados().map(e=>[e.cat.id,[...(S.faltas[e.id]||[])]])),
     reglas:Object.fromEntries(REGLAS.map(r=>[r[0],r[4]()]))
@@ -161,7 +161,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
     });
     S.reqs=S.reqs.filter(r=>r.tipo!=='Vacaciones');
     d.vacaciones.forEach(v=>{const e=porPid[v.pid];if(!e)return;
-      S.reqs.push({id:v.id,tipo:'Vacaciones',emp:e.id,fecha:v.fecha,fin:v.fin,min:rjdbDias(v.fecha,v.fin).reduce((n,f)=>n+(pYmd(f).getDay()%6?cuentaVacacion(f):0),0),ts:pYmd(v.fecha)<now()?pYmd(v.fecha):now(),cat:'',motivo:v.motivo||'Vacaciones',stage:v.stage,msgs:[],hist:[]})});
+      S.reqs.push({id:v.id,tipo:'Vacaciones',emp:e.id,fecha:v.fecha,fin:v.fin,dado:!!v.dado,min:v.dado?0:rjdbDias(v.fecha,v.fin).reduce((n,f)=>n+(pYmd(f).getDay()%6?cuentaVacacion(f):0),0),ts:pYmd(v.fecha)<now()?pYmd(v.fecha):now(),cat:'',motivo:v.motivo||(v.dado?'Día dado':'Vacaciones'),stage:v.stage,msgs:[],hist:[]})});
     ligados().forEach(e=>{e.vacUsados=S.reqs.filter(r=>r.tipo==='Vacaciones'&&r.emp===e.id&&r.stage==='aprobada').reduce((n,r)=>n+r.min,0)});
   }
 

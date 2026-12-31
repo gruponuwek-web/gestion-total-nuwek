@@ -188,8 +188,8 @@ function lzSyncTareas(){
    No se captura aquí: viene de Jornadas (tabla jornada_ausencias); solo lo aprobado. */
 function lzAusDeJornadas(rows){
   if(!LZ||!Array.isArray(rows)) return;
-  LZ.aus=rows.filter(r=>r.estado==='aprobada'&&(r.tipo==='home'||r.tipo==='vacaciones'||r.tipo==='falta'))
-    .map(r=>({id:r.id,uid:r.persona_id,tipo:{home:'ho',vacaciones:'vac',falta:'falta'}[r.tipo],de:r.desde,a:r.hasta}))
+  LZ.aus=rows.filter(r=>r.estado==='aprobada'&&(r.tipo==='home'||r.tipo==='vacaciones'||r.tipo==='falta'||r.tipo==='permiso'))
+    .map(r=>({id:r.id,uid:r.persona_id,tipo:{home:'ho',vacaciones:'vac',permiso:'vac',falta:'falta'}[r.tipo],de:r.desde,a:r.hasta}))
     .sort((x,y)=>x.id<y.id?-1:x.id>y.id?1:0);
 }
 async function lzLeerFestivos(){ const x=typeof dbLoadFestivos==='function'?await dbLoadFestivos():null; if(x) festivosCargar(x); }

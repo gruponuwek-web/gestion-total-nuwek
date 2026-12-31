@@ -90,3 +90,12 @@ test('«No vino» se guarda y se vuelve a leer',()=>{
   assert.deepStrictEqual(c.upsert.map(r=>[r.id,r.tipo,r.desde]),[['falta_u1_2027-01-04','falta','2027-01-04']]);
   assert.deepStrictEqual(rjdbLeer({jornada_ausencias:c.upsert}).faltas,{u1:['2027-01-04']});
 });
+
+test('un día dado se guarda como permiso y regresa marcado como dado, no como vacaciones',()=>{
+  const b=base(); b.vacaciones=[{id:'r1',pid:'u1',fecha:'2027-01-08',fin:'2027-01-08',stage:'aprobada',motivo:'Día dado',dado:true}];
+  const r=[...rjdbFilas(b).jornada_ausencias.values()][0];
+  assert.strictEqual(r.tipo,'permiso');
+  assert.strictEqual(rjdbLeer({jornada_ausencias:[r]}).vacaciones[0].dado,true);
+  const v=rjdbLeer({jornada_ausencias:[Object.assign({},r,{tipo:'vacaciones'})]}).vacaciones[0];
+  assert.ok(!v.dado);
+});

@@ -653,6 +653,7 @@ const __animOnce={};
 function animOnce(k){ if(__animOnce[k]) return ''; __animOnce[k]=1; return ' anim-once'; }
 function animReset(k){ delete __animOnce[k]; }
 function renderBase(){
+  if(typeof gateSync==='function') gateSync();
   const app=document.getElementById('app');
   if(session){ saveSession(); saveNav(); setTimeout(syncUrl,0); }
   setTimeout(()=>{ if(document.getElementById('dir-q')) dirApply(); },0); setTimeout(mnRender,0); setTimeout(ppRender,0); setTimeout(mcpFit,0); setTimeout(()=>{ if(typeof chEnsure==='function') chEnsure(); },0); setTimeout(()=>{ if(session&&!trashBusy&&typeof dbLoadTrash==='function'){ trashBusy='1'; trashLoad(); } },0); setTimeout(notifUpdate,0); setTimeout(ensureAttNow,0); setTimeout(()=>{ nextBtnUpdate(); clockTick(); if(nextOpen) nextRender(); },0);
