@@ -60,11 +60,11 @@ test('el día queda por autorizar o no autorizado',()=>{
   assert.equal(rjHoMarca(false,sol('jefe')),'por autorizar'); assert.equal(rjHoMarca(false,sol('rechazada')),'no autorizado');
   assert.equal(rjHoMarca(false,sol('aprobada')),''); assert.equal(rjHoMarca(false,null),''); assert.equal(rjHoMarca(true,sol('rechazada')),'');
 });
-test('basta una aprobación: su jefe o RH, nunca la propia persona',()=>{
+test('basta una aprobación: su jefe o RH; lo propio solo Dirección',()=>{
   const p=(rol,esJefe,propio,stage)=>rjApruebaHO(rol,stage||'jefe',esJefe,propio);
   assert.equal(p('jefe',true),true); assert.equal(p('jefe',false),false);
   assert.equal(p('rh',false),true); assert.equal(p('admin',false),true);
-  assert.equal(p('rh',false,true),false); assert.equal(p('trabajador',false),false);
+  assert.equal(p('rh',false,true),false); assert.equal(p('jefe',true,true),false); assert.equal(p('admin',false,true),true); assert.equal(p('trabajador',false),false);
   assert.equal(p('admin',false,false,'aprobada'),false);
 });
 

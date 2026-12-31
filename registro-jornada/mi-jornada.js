@@ -19,7 +19,7 @@ function rjZona(gps,o,dist){
     if(h&&h.d<=o.radioHO) return {ok:true,lugar:'Home office · '+h.x.n,dist:h.d};
     if(o.libre) return {ok:true,fuera:true,lugar:'Home office · fuera de su domicilio',dist:h?h.d:null};
     return {ok:false,tipo:'Fuera de zona',lugar:'Fuera de tus ubicaciones',dist:h?h.d:null,det:'Día de home office: fuera de sus ubicaciones registradas',
-      msg:h?`Hoy es tu día de home office: solo puedes checar dentro de tus ubicaciones registradas. Estás a ${lejos(h.d)} de «${h.x.n}».`:'Hoy es tu día de home office y no tienes ubicaciones registradas. Pide a RH que registre tu domicilio.'};
+      msg:h?`Hoy es tu día de home office: solo puedes checar dentro de tus ubicaciones registradas. Estás a ${lejos(h.d)} de «${h.x.n}».`:'Hoy es tu día de home office y no tienes domicilio registrado. Toca «Estoy en home office» para registrarlo con tu GPS.'};
   }
   const of=cerca(o.places.filter(p=>String(p.tipo||'').toLowerCase()==='oficina'));
   if(of&&of.d<=of.x.radio) return {ok:true,lugar:of.x.nombre,dist:of.d};
@@ -31,7 +31,7 @@ function rjRecesoMin(l){ return Math.round((l||[]).reduce((t,r)=>t+(r.fin?(r.fin
 function rjHoSol(reqs,emp,f){ return reqs.find(r=>r.tipo==='Home office'&&r.emp===emp&&r.fecha===f)||null; }
 function rjEsHO(programado,sol,modo){ return !!(programado||modo==='home'||(sol&&sol.stage!=='rechazada')); }
 function rjHoMarca(programado,sol){ return !sol||(programado&&!sol.fuera)||sol.stage==='aprobada'?'':sol.stage==='rechazada'?'no autorizado':'por autorizar'; }
-function rjApruebaHO(rol,stage,esSuJefe,esPropio){ return (stage==='jefe'||stage==='rh')&&!esPropio&&(rol==='admin'||rol==='rh'||(rol==='jefe'&&!!esSuJefe)); }
+function rjApruebaHO(rol,stage,esSuJefe,esPropio){ return (stage==='jefe'||stage==='rh')&&(!esPropio||rol==='admin')&&(rol==='admin'||rol==='rh'||(rol==='jefe'&&!!esSuJefe)); }
 if(typeof module!=='undefined') module.exports={rjRol,rjZona,rjRecesoMin,rjHoSol,rjEsHO,rjHoMarca,rjApruebaHO};
 
 /* ---------------- unión con la pantalla ---------------- */

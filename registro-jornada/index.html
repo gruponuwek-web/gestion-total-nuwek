@@ -953,6 +953,7 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 @media(min-height:560px) and (min-width:621px) and (max-width:760px){body.nwk-fijo .layout.nwk .main{overflow:auto}}
 .nwk-ligas button{border:0;background:none;padding:0;font:600 .8rem 'Space Grotesk';color:var(--mut);cursor:pointer}
 .nwk-ligas button:hover{color:#223c36;text-decoration:underline}
+.nwk-rev{cursor:pointer;text-decoration:underline}
 @media(max-width:620px){.nwk-enc{display:none!important}.nwk-fila{grid-template-columns:10px 34px minmax(0,1fr);row-gap:4px}.nwk-fila .txt{grid-column:3}.nwk-horas{grid-column:1/-1}.nwk-horas>span::before{content:attr(data-l);display:block;font-size:.58rem;text-transform:uppercase;color:var(--mut)}}
 /* sin transiciones: marean al pasar de una pantalla a otra */
 .overlay,.overlay .dlg,.sheet,.sheet.full,.pbody.tabin,.toast{animation:none!important}
@@ -963,9 +964,9 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 <div id="toasts"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="../js/core/supabase-config.js"></script>
-<script src="../js/core/festivos.js?v=20261230r"></script>
-<script src="db-equipo.js?v=20261230r"></script>
-<script src="mi-jornada.js?v=20261230r"></script>
+<script src="../js/core/festivos.js?v=20261230s"></script>
+<script src="db-equipo.js?v=20261230s"></script>
+<script src="mi-jornada.js?v=20261230s"></script>
 <script>
 /* ============ utilidades ============ */
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -1360,8 +1361,21 @@ function hoAvisoDlg(){
  const m=openModal(`<div class="dh">Estoy en home office<button class="btn ghost sm" onclick="closeModal()">${ic('x',16)}</button></div><p class="mut small" style="margin:0 0 14px">${fuera?'Estás fuera de tus domicilios registrados: se guarda dónde estás.':'Hoy no lo tienes programado.'} Registras tu entrada ahora y ${me.jefe?'tu jefe directo o RH':'RH'} lo autoriza después.</p><div class="field"><label>Justificación <span style="color:var(--red)">*</span></label><textarea class="inp" id="hoj" placeholder="¿Por qué trabajas hoy desde casa?"></textarea></div><div id="hom" class="small" style="color:var(--red)"></div><button class="btn pri" id="hook" style="width:100%;justify-content:center;margin-top:8px">Enviar y registrar entrada</button>`);
  $m('#hook').onclick=()=>{const v=$m('#hoj').value.trim();if(v.length<5){$m('#hom').textContent='Escribe la justificación.';return $m('#hoj').focus()}
   const sol=solHO(WID())||crearReq('Home office',WID(),{min:0,motivo:v,pid:me.cat&&me.cat.id});
+   sol.gps={lat:g.lat,lng:g.lng};
    if(fuera){sol.fuera={lat:g.lat,lng:g.lng,dist:z.dist};sol.motivo=`${v} · Fuera de su domicilio${z.dist!=null?` (a ${(z.dist/1000).toFixed(1)} km)`:''} · ${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}`}
+  if(window.rjYo&&(rjYo()||{}).admin){sol.stage='aprobada';sol.hist.push({t:now(),quien:me.nombre,acc:'Autorizado (Dirección)'});S.hoDays[WID()]=[...new Set([...(S.hoDays[WID()]||[]),sol.fecha])].sort()}
   closeModal();render();doStep('ent')};
+}
+/* revisar un home office desde la tabla de Hoy: motivo, punto en el mapa y autorizar */
+function hoRevisarDlg(id){
+ const r=S.reqs.find(x=>x.id===id);if(!r)return;
+ const e=E(r.emp),p=r.gps||r.fuera,puedo=canAct(r),sinDom=!(e.hoLocs||[]).length;
+ openModal(`<div class="dh">Home office de ${esc(nomCorto(e))}<button class="btn ghost sm" onclick="closeModal()">${ic('x',16)}</button></div><div class="db">
+ <p class="mut small" style="margin-top:0">${fDia(r.fecha)} · pedido a las ${hm(r.ts)}</p><p>${esc(r.motivo||'Sin justificación')}</p>
+ <p class="small">${p?`${ic('pin',13)} <a href="https://maps.google.com/?q=${p.lat},${p.lng}" target="_blank" rel="noopener">Ver en el mapa dónde checó</a>`:'No se guardó la ubicación.'}</p>
+ ${puedo&&p&&sinDom?`<label class="small" style="display:flex;gap:8px;margin-bottom:12px"><input type="checkbox" id="hodom"> No tiene domicilio registrado: guardar este punto como su casa</label>`:''}
+ ${puedo?`<div class="row" style="justify-content:flex-end;gap:8px"><button class="btn red" onclick="closeModal();rechazar('${r.id}')">Rechazar</button><button class="btn pri" id="hook2">${ic('check',15)} Autorizar</button></div>`:'<p class="small mut">Lo autoriza su jefe directo o RH.</p>'}</div>`,{desk:true});
+ const b=$m('#hook2');if(b)b.onclick=()=>{if($m('#hodom')&&$m('#hodom').checked){e.hoLocs=[{n:'Casa',lat:p.lat,lng:p.lng,dir:'GPS del celular',src:'trab'}];saveHoLocs();log('Configuración',`Registró el domicilio de home office de ${e.nombre}`)}closeModal();aprobar(id)};
 }
 function campoDlg(){
  const me=ME(),n=nowMin(),d=n-toMin(me.ent);
@@ -1465,7 +1479,7 @@ function wChecar(){
  ${caH&&!w.ent?`<div class="alert small" style="margin-top:10px;background:#f7f3ff;border-color:#e2d6fb;color:#5b3aa8">${ic('car',16)}<div>Hoy tienes <b>día en campo</b> (asignado por ${caH.origen==='trab'?'ti':'RH'}): <b>${esc(caH.lugar)}</b>${caH.nota?' · '+esc(caH.nota):''}. Puedes registrar tu entrada desde donde estés; se guarda la ubicación donde checas.</div></div>`:''}
  ${ho&&w.modo!=='campo'&&!caH?`<div class="alert blue small" style="margin-top:10px">${ic('laptop',16)}<div>Hoy tienes <b>home office</b>${isHO(WID())?' (asignado por RH)':''}. Checa desde una de tus ubicaciones registradas.</div></div>`:''}
  <div class="pc wclk"><div class="lbl">Hora</div><div class="clock" id="clk">${hms(d)}</div><div class="wstat">${status}</div>${sched}${st!=='fin'?wDayLine(me):''}
- ${ns?`<div class="bbring ${S._okShow?'':'breathe'}"><button class="bigbtn ${ns.c}" onclick="checarAnim('${ns.k}')">${ic(ns.ic,34)}${ns.t}</button>${wOkHtml()}</div>${st==='sin'&&!caH&&!ho?`<button class="btn wcampo" onclick="campoDlg()">${ic('car',17)} Hoy estoy en campo</button>`:''}${st==='sin'&&!caH&&!ho&&!solHO(WID())?`<button class="btn wcampo" onclick="hoAvisoDlg()">${ic('laptop',17)} Estoy en home office</button>`:''}${st==='sin'&&!caH&&ho&&!zoneNow().ok?`<button class="btn wcampo" onclick="hoAvisoDlg()">${ic('laptop',17)} Estoy en otro lugar</button>`:''}${st==='manana'?`<button class="btn wcampo" onclick="doStep('sal')">${ic('door',17)} Registrar salida sin comida</button>`:''}`:S._okShow&&Date.now()<S._okShow.until?`<div class="bbring">${wOkHtml()}</div>`:`<div style="padding:26px 0 10px">${ic('check',44)}<div class="b" style="margin-top:6px">¡Listo por hoy!</div></div>`}
+ ${ns?`<div class="bbring ${S._okShow?'':'breathe'}"><button class="bigbtn ${ns.c}" onclick="checarAnim('${ns.k}')">${ic(ns.ic,34)}${ns.t}</button>${wOkHtml()}</div>${st==='sin'&&!caH&&!ho?`<button class="btn wcampo" onclick="campoDlg()">${ic('car',17)} Hoy estoy en campo</button>`:''}${st==='sin'&&!caH&&!ho&&!solHO(WID())?`<button class="btn wcampo" onclick="hoAvisoDlg()">${ic('laptop',17)} Estoy en home office</button>`:''}${st==='sin'&&!caH&&ho&&!zoneNow().ok?`<button class="btn wcampo" onclick="hoAvisoDlg()">${ic('laptop',17)} ${(me.hoLocs||[]).length?'Estoy en otro lugar':'Estoy en home office'}</button>`:''}${st==='manana'?`<button class="btn wcampo" onclick="doStep('sal')">${ic('door',17)} Registrar salida sin comida</button>`:''}`:S._okShow&&Date.now()<S._okShow.until?`<div class="bbring">${wOkHtml()}</div>`:`<div style="padding:26px 0 10px">${ic('check',44)}<div class="b" style="margin-top:6px">¡Listo por hoy!</div></div>`}
  </div>${campo}${comida}${recCard()}`;
 }
 function recCard(){
@@ -1969,7 +1983,9 @@ function horasDe(e,f){
  return [c.ent,receso,c.ci,ab&&ab.tipo==='comida'?no('no volvió'):c.cf,ab&&ab.estado==='sincerrar'&&reg.sal==null?no('sin salida'):c.sal||'—'];
 }
 const LP_HORAS=['Entrada','Receso','Comida','Regreso','Salida'];
-const modoChip=(e,f)=>{const[t,c]=modoDe(e,f);return `<span class="nwk-modo ${c}">${t}</span>`};
+const modoChip=(e,f)=>{const[t,c]=modoDe(e,f),r=solHO(e.id,f);
+ if(r&&(r.stage==='jefe'||r.stage==='rh'))return `<span class="nwk-modo ${c} nwk-rev" role="button" tabindex="0" onclick="event.stopPropagation();hoRevisarDlg('${r.id}')">${canAct(r)?'Home office · revisar ›':t}</span>`;
+ return `<span class="nwk-modo ${c}">${t}</span>`};
 function listaDia(emps,f){
  const rh=S.role!=='jefe', filas=emps.map(e=>diaDe(e,f)).sort((x,y)=>x.o-y.o||x.e.nombre.localeCompare(y.e.nombre,'es'));
  return `<div class="card nwk-lista"><div class="nwk-fila nwk-enc"><i></i><span></span><b></b><span class="txt">Modalidad</span><span class="nwk-horas">${LP_HORAS.map(x=>`<span>${x}</span>`).join('')}</span></div>${filas.map(x=>`<${rh?`button onclick="ficha('${x.e.id}','asistencias')"`:'div'} class="nwk-fila ${x.c}">
