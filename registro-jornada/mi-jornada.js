@@ -17,6 +17,7 @@ function rjZona(gps,o,dist){
   if(o.ho){
     const h=cerca(o.hoLocs);
     if(h&&h.d<=o.radioHO) return {ok:true,lugar:'Home office · '+h.x.n,dist:h.d};
+    if(o.libre) return {ok:true,fuera:true,lugar:'Home office · fuera de su domicilio',dist:h?h.d:null};
     return {ok:false,tipo:'Fuera de zona',lugar:'Fuera de tus ubicaciones',dist:h?h.d:null,det:'Día de home office: fuera de sus ubicaciones registradas',
       msg:h?`Hoy es tu día de home office: solo puedes checar dentro de tus ubicaciones registradas. Estás a ${lejos(h.d)} de «${h.x.n}».`:'Hoy es tu día de home office y no tienes ubicaciones registradas. Pide a RH que registre tu domicilio.'};
   }
@@ -29,7 +30,7 @@ function rjRecesoMin(l){ return Math.round((l||[]).reduce((t,r)=>t+(r.fin?(r.fin
 /* home office avisado desde el celular: se checa de una vez y se autoriza después (una sola aprobación) */
 function rjHoSol(reqs,emp,f){ return reqs.find(r=>r.tipo==='Home office'&&r.emp===emp&&r.fecha===f)||null; }
 function rjEsHO(programado,sol,modo){ return !!(programado||modo==='home'||(sol&&sol.stage!=='rechazada')); }
-function rjHoMarca(programado,sol){ return programado||!sol||sol.stage==='aprobada'?'':sol.stage==='rechazada'?'no autorizado':'por autorizar'; }
+function rjHoMarca(programado,sol){ return !sol||(programado&&!sol.fuera)||sol.stage==='aprobada'?'':sol.stage==='rechazada'?'no autorizado':'por autorizar'; }
 function rjApruebaHO(rol,stage,esSuJefe,esPropio){ return (stage==='jefe'||stage==='rh')&&!esPropio&&(rol==='admin'||rol==='rh'||(rol==='jefe'&&!!esSuJefe)); }
 if(typeof module!=='undefined') module.exports={rjRol,rjZona,rjRecesoMin,rjHoSol,rjEsHO,rjHoMarca,rjApruebaHO};
 

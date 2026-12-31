@@ -27,7 +27,22 @@ async function manana(d) {
 async function noche(d) {
   var sig = sumar(iso(d), 1), t;
   try { t = await textoDia(await gestor(), PARA, sig, true); } catch (e) { t = '🌙 No pude leer el gestor: ' + e.message; }
+  try { var e = await textoEntradas(iso(d)); if (e) t += '\n\n' + e; } catch (err) { t += '\n\nNo pude leer las entradas de hoy.'; }
   await enviar(PARA, t, 'arya_manana_' + sig);
+}
+/* quién registró su entrada hoy y desde dónde */
+async function textoEntradas(hoy) {
+  var j = await db('jornadas?select=persona_id,entrada,lat,lng&fecha=eq.' + hoy + '&order=entrada.asc');
+  if (!j.length) return '';
+  var docs = await db('jornada_docs?select=coleccion,id,data&coleccion=in.(dia,solicitud)&limit=1000&order=id.desc');
+  var gente = mapa(await leer('personal', 'id,name'));
+  return '📍 Entradas de hoy\n' + j.filter(function (r) { return r.entrada; }).map(function (r) {
+    var dia = docs.find(function (x) { return x.coleccion === 'dia' && x.id === r.persona_id + '_' + hoy; });
+    var ho = docs.find(function (x) { return x.coleccion === 'solicitud' && x.data && x.data.tipo === 'Home office' && x.data.pid === r.persona_id && String(x.data.fecha).slice(0, 10) === hoy; });
+    var lugar = ho && ho.data.fuera ? '⚠ Home office fuera de su domicilio' : (dia && dia.data && dia.data.ubicEnt && dia.data.ubicEnt.lugar) || (ho ? 'Home office' : 'sin lugar guardado');
+    var hora = new Date(r.entrada).toLocaleTimeString('es-MX', { timeZone: 'America/Mexico_City', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    return '• ' + ((gente[r.persona_id] || {}).name || r.persona_id) + ' ' + hora + ' · ' + lugar + (ho && ho.data.motivo ? ' · ' + ho.data.motivo : '') + (r.lat != null && r.lng != null ? '\n  https://maps.google.com/?q=' + r.lat + ',' + r.lng : '');
+  }).join('\n');
 }
 
 /* ---------- actividades del gestor ---------- */

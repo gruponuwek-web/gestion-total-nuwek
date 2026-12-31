@@ -67,3 +67,15 @@ test('basta una aprobación: su jefe o RH, nunca la propia persona',()=>{
   assert.equal(p('rh',false,true),false); assert.equal(p('trabajador',false),false);
   assert.equal(p('admin',false,false,'aprobada'),false);
 });
+
+test('con motivo, el home office se puede checar fuera del domicilio y queda marcado y por autorizar',()=>{
+  const {rjHoMarca}=require('../registro-jornada/mi-jornada.js');
+  const z=zona(5000,{ho:true,libre:true});
+  assert.equal(z.ok,true); assert.equal(z.fuera,true); assert.equal(z.lugar,'Home office · fuera de su domicilio'); assert.equal(z.dist,4000);
+  assert.equal(zona(5000,{ho:true}).ok,false);
+  assert.equal(zona(1000,{ho:true,libre:true}).fuera,undefined);
+  assert.equal(zona(null,{ho:true,libre:true}).ok,false);
+  assert.equal(rjHoMarca(true,{stage:'rh',fuera:{}}),'por autorizar');
+  assert.equal(rjHoMarca(true,{stage:'aprobada',fuera:{}}),'');
+  assert.equal(rjHoMarca(true,{stage:'rh'}),'');
+});

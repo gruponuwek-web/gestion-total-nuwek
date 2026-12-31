@@ -29,6 +29,8 @@ function arya(o={}){
       if(/persona=eq\.uso/.test(url)) return res(200,Array(o.usos||0).fill({id:'u'}));
       if(/persona=eq\.fallo/.test(url)) return res(200,Array(o.fallos||0).fill({id:'f'}));
       if(url.includes('openai')){ aIA.push(JSON.parse(opt.body)); return o.iaFalla?res(500,{}):res(200,{choices:[{message:{content:o.ia||'Preparar la propuesta'}}]}); }
+      if(url.includes('/jornada_docs')) return res(200,o.docs||[]);
+      if(url.includes('/jornadas?')) return res(200,o.jornadas||[]);
       if(url.includes('arya_platica')){ if(opt.method==='POST'){platicas.push(JSON.parse(opt.body));return res(201,null)} return res(200,o.platicas||[]); }
       if(url.includes('arya_manual')) return res(200,o.manual?[{texto:o.manual}]:[]);
       if(url.includes('arya_memoria')){ if(opt.method==='POST'){memoria.push(JSON.parse(opt.body));return res(201,null)} return res(200,o.memoria||[]); }
@@ -276,4 +278,13 @@ test('Tiempos agrupados por persona, por tarea y filtrados por cliente en el mes
 });
 test('Alguien del equipo solo ve sus propios tiempos',async()=>{
   const r=await tiempos({persona:'Beto',por:'persona'},{como:true}); assert.match(r,/• Ana/); assert.doesNotMatch(r,/Beto/);
+});
+
+test('el mensaje de la noche dice quién entró hoy y desde dónde',async()=>{
+  const p=arya({jornadas:[{persona_id:'u_car',entrada:'2027-01-12T15:05:00+00:00',lat:19.4,lng:-99.1}],
+    docs:[{coleccion:'solicitud',id:'r1',data:{tipo:'Home office',pid:'u_car',fecha:'2027-01-12',motivo:'Cuido a mi mamá',fuera:{dist:4000}}}]});
+  await p.run(`noche(${MARTES})`);
+  const t=JSON.stringify(p.enviados);
+  assert.ok(/Entradas de hoy/.test(t),t); assert.ok(/09:05/.test(t)); assert.ok(/fuera de su domicilio/.test(t));
+  assert.ok(/Cuido a mi mamá/.test(t)); assert.ok(/maps\.google\.com\/\?q=19\.4,-99\.1/.test(t));
 });

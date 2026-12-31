@@ -963,9 +963,9 @@ button.nwk-fila{cursor:pointer}button.nwk-fila:hover{background:#FAF8F1}
 <div id="toasts"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="../js/core/supabase-config.js"></script>
-<script src="../js/core/festivos.js?v=20261230q"></script>
-<script src="db-equipo.js?v=20261230q"></script>
-<script src="mi-jornada.js?v=20261230q"></script>
+<script src="../js/core/festivos.js?v=20261230r"></script>
+<script src="db-equipo.js?v=20261230r"></script>
+<script src="mi-jornada.js?v=20261230r"></script>
 <script>
 /* ============ utilidades ============ */
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -1307,7 +1307,7 @@ function wState(){const w=S.w;if(!w.ent)return'sin';if(w.sal)return'fin';if(w.ci
 function nextStep(){return{sin:{k:'ent',t:'Registrar entrada',ic:'in',c:'green'},manana:{k:'ci',t:'Salir a comida',ic:'coffee',c:'amber'},comida:{k:'cf',t:'Regresar de comida',ic:'in',c:'blue'},tarde:{k:'sal',t:'Registrar salida',ic:'door',c:'red'}}[wState()]}
 function zoneNow(){
  const me=ME(),ca=campoAs(WID()),g=window.__rjGps,o=PLACES[0];
- const z=rjZona(g,{campo:(S.w.modo==='campo'||ca)?(S.w.cliente||(ca&&ca.lugar)||''):null,ho:checaHO(WID()),hoLocs:me.hoLocs||[],places:PLACES,radioHO:S.cfg.radioHO},rjDistM);
+ const z=rjZona(g,{campo:(S.w.modo==='campo'||ca)?(S.w.cliente||(ca&&ca.lugar)||''):null,ho:checaHO(WID()),hoLocs:me.hoLocs||[],places:PLACES,radioHO:S.cfg.radioHO,libre:!!(solHO(WID())||{}).fuera},rjDistM);
  return Object.assign(z,g?rjLl2Xy(g.lat,g.lng):{x:o.x,y:o.y});
 }
 /* la posición real del celular, en las medidas del mapa */
@@ -1355,10 +1355,12 @@ function hoAvisoDlg(){
  const me=ME();
  if(diasAbiertos(me).length)return cierreTardio();
  const z=rjZona(window.__rjGps,{campo:null,ho:true,hoLocs:me.hoLocs||[],places:PLACES,radioHO:S.cfg.radioHO},rjDistM);
- if(!z.ok)return push('No puedes checar aquí',z.msg,'err');
- const m=openModal(`<div class="dh">Estoy en home office<button class="btn ghost sm" onclick="closeModal()">${ic('x',16)}</button></div><p class="mut small" style="margin:0 0 14px">Hoy no lo tienes programado. Registras tu entrada ahora y ${me.jefe?'tu jefe directo o RH':'RH'} lo autoriza después.</p><div class="field"><label>Justificación <span style="color:var(--red)">*</span></label><textarea class="inp" id="hoj" placeholder="¿Por qué trabajas hoy desde casa?"></textarea></div><div id="hom" class="small" style="color:var(--red)"></div><button class="btn pri" id="hook" style="width:100%;justify-content:center;margin-top:8px">Enviar y registrar entrada</button>`);
+ const g=window.__rjGps,fuera=!z.ok;
+ if(!g)return push('No puedes checar aquí',z.msg,'err');
+ const m=openModal(`<div class="dh">Estoy en home office<button class="btn ghost sm" onclick="closeModal()">${ic('x',16)}</button></div><p class="mut small" style="margin:0 0 14px">${fuera?'Estás fuera de tus domicilios registrados: se guarda dónde estás.':'Hoy no lo tienes programado.'} Registras tu entrada ahora y ${me.jefe?'tu jefe directo o RH':'RH'} lo autoriza después.</p><div class="field"><label>Justificación <span style="color:var(--red)">*</span></label><textarea class="inp" id="hoj" placeholder="¿Por qué trabajas hoy desde casa?"></textarea></div><div id="hom" class="small" style="color:var(--red)"></div><button class="btn pri" id="hook" style="width:100%;justify-content:center;margin-top:8px">Enviar y registrar entrada</button>`);
  $m('#hook').onclick=()=>{const v=$m('#hoj').value.trim();if(v.length<5){$m('#hom').textContent='Escribe la justificación.';return $m('#hoj').focus()}
-  if(!solHO(WID()))crearReq('Home office',WID(),{min:0,motivo:v});
+  const sol=solHO(WID())||crearReq('Home office',WID(),{min:0,motivo:v,pid:me.cat&&me.cat.id});
+   if(fuera){sol.fuera={lat:g.lat,lng:g.lng,dist:z.dist};sol.motivo=`${v} · Fuera de su domicilio${z.dist!=null?` (a ${(z.dist/1000).toFixed(1)} km)`:''} · ${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}`}
   closeModal();render();doStep('ent')};
 }
 function campoDlg(){
@@ -1463,7 +1465,7 @@ function wChecar(){
  ${caH&&!w.ent?`<div class="alert small" style="margin-top:10px;background:#f7f3ff;border-color:#e2d6fb;color:#5b3aa8">${ic('car',16)}<div>Hoy tienes <b>día en campo</b> (asignado por ${caH.origen==='trab'?'ti':'RH'}): <b>${esc(caH.lugar)}</b>${caH.nota?' · '+esc(caH.nota):''}. Puedes registrar tu entrada desde donde estés; se guarda la ubicación donde checas.</div></div>`:''}
  ${ho&&w.modo!=='campo'&&!caH?`<div class="alert blue small" style="margin-top:10px">${ic('laptop',16)}<div>Hoy tienes <b>home office</b>${isHO(WID())?' (asignado por RH)':''}. Checa desde una de tus ubicaciones registradas.</div></div>`:''}
  <div class="pc wclk"><div class="lbl">Hora</div><div class="clock" id="clk">${hms(d)}</div><div class="wstat">${status}</div>${sched}${st!=='fin'?wDayLine(me):''}
- ${ns?`<div class="bbring ${S._okShow?'':'breathe'}"><button class="bigbtn ${ns.c}" onclick="checarAnim('${ns.k}')">${ic(ns.ic,34)}${ns.t}</button>${wOkHtml()}</div>${st==='sin'&&!caH&&!ho?`<button class="btn wcampo" onclick="campoDlg()">${ic('car',17)} Hoy estoy en campo</button>`:''}${st==='sin'&&!caH&&!ho&&!solHO(WID())?`<button class="btn wcampo" onclick="hoAvisoDlg()">${ic('laptop',17)} Estoy en home office</button>`:''}${st==='manana'?`<button class="btn wcampo" onclick="doStep('sal')">${ic('door',17)} Registrar salida sin comida</button>`:''}`:S._okShow&&Date.now()<S._okShow.until?`<div class="bbring">${wOkHtml()}</div>`:`<div style="padding:26px 0 10px">${ic('check',44)}<div class="b" style="margin-top:6px">¡Listo por hoy!</div></div>`}
+ ${ns?`<div class="bbring ${S._okShow?'':'breathe'}"><button class="bigbtn ${ns.c}" onclick="checarAnim('${ns.k}')">${ic(ns.ic,34)}${ns.t}</button>${wOkHtml()}</div>${st==='sin'&&!caH&&!ho?`<button class="btn wcampo" onclick="campoDlg()">${ic('car',17)} Hoy estoy en campo</button>`:''}${st==='sin'&&!caH&&!ho&&!solHO(WID())?`<button class="btn wcampo" onclick="hoAvisoDlg()">${ic('laptop',17)} Estoy en home office</button>`:''}${st==='sin'&&!caH&&ho&&!zoneNow().ok?`<button class="btn wcampo" onclick="hoAvisoDlg()">${ic('laptop',17)} Estoy en otro lugar</button>`:''}${st==='manana'?`<button class="btn wcampo" onclick="doStep('sal')">${ic('door',17)} Registrar salida sin comida</button>`:''}`:S._okShow&&Date.now()<S._okShow.until?`<div class="bbring">${wOkHtml()}</div>`:`<div style="padding:26px 0 10px">${ic('check',44)}<div class="b" style="margin-top:6px">¡Listo por hoy!</div></div>`}
  </div>${campo}${comida}${recCard()}`;
 }
 function recCard(){
